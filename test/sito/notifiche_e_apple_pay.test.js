@@ -8,7 +8,7 @@ const { leggiComposto } = require('../../src/comune/asset_composti');
 
 aiuti.avvia(38486);
 const {
-  banco, biscotti, chiaviVapidProva, chiedi, erroriServer, form, iscrizioniPush, json, radice,
+  banco, biscotti, chiaviVapidProva, chiedi, dbFinto, erroriServer, form, iscrizioniPush, json, radice, utenteCorriere,
 } = aiuti;
 
 // Si comincia già entrati come installatore: le prime prove contano su una sessione aperta (nel file unico di prima la lasciavano le prove di accesso).
@@ -146,6 +146,66 @@ test('notifiche ad app chiusa: la notifica di prova senza dispositivi iscritti d
     assert.deepEqual(iscrizioniPush.map((x) => x.user_id), [9]);
   } finally {
     banco.attivo = false;
+    iscrizioniPush.length = 0;
+    await chiedi('/logout', { method: 'POST' });
+    biscotti.cookie = '';
+  }
+});
+
+test('avvisi del corriere (docs/piano-corrieri-web.md «Fase 4»): il Profilo ha l\'interruttore, il corriere si iscrive e la nuova consegna parte sia all\'app sia al browser', async () => {
+  const webPush = require(path.join(radice, 'src/logica/notifiche/web_push'));
+  const push = require(path.join(radice, 'src/logica/notifiche/push'));
+  const avvisi = require(path.join(radice, 'src/logica/corrieri/avvisi'));
+  const crypto = require('crypto');
+  const ecdh = crypto.createECDH('prime256v1');
+  ecdh.generateKeys();
+  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/corriere-1', keys: { p256dh: ecdh.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') } };
+  const prepareVero = dbFinto.prepare;
+  const inviaExpoVero = push.inviaAUtente;
+  iscrizioniPush.length = 0;
+  biscotti.cookie = '';
+  try {
+    assert.equal((await chiedi('/login', form({ profilo: 'corriere', email: utenteCorriere.email, password: 'password-corriere' }))).status, 302);
+    // il Profilo: la chiave del sito (le pagine del corriere sincronizzano l'iscrizione), l'interruttore col testo del corriere e i limiti di iPhone e Android
+    const t = await (await chiedi('/corriere/profilo')).text();
+    assert.match(t, new RegExp('<meta name="push-chiave" content="' + chiaviVapidProva.publicKey + '">'));
+    assert.match(t, /role="switch"[^>]*aria-label="Avvisi sul telefono"[^>]*data-abilita-notifiche/);
+    assert.match(t, /data-avvisi-cosa="quando c’è una nuova consegna da prendere"/);
+    assert.match(t, /data-notifiche-blocco/);
+    assert.match(t, /schermata Home[\s\S]*iOS 16\.4[\s\S]*Android/);
+    // si iscrive come gli altri ruoli
+    assert.equal((await chiedi('/api/push/iscrivi', json({ subscription: sub }))).status, 200);
+    assert.deepEqual(iscrizioniPush.map((x) => x.user_id), [utenteCorriere.id]);
+
+    // il banco conferma: al corriere libero partono la push Expo (app) e la Web Push (browser), col link al dettaglio
+    const expo = [];
+    push.inviaAUtente = async (id, dati) => { expo.push({ id, dati }); return 1; };
+    const consegne = [];
+    webPush.impostaInvio(async (iscrizione, payload) => { consegne.push({ endpoint: iscrizione.endpoint, payload: JSON.parse(payload) }); });
+    dbFinto.prepare = (sql) => {
+      if (/FROM request_responses rr JOIN distributors d/.test(sql)) return { get: async () => ({ nome: 'BOREA', filiale: 'Fegino' }) };
+      if (/u\.corriere_disponibile = 1/.test(sql)) return { all: async () => [{ id: utenteCorriere.id }] };
+      return prepareVero(sql);
+    };
+    assert.equal(await avvisi.avvisaNuovaRichiesta(41), 2, 'un avviso per canale');
+    assert.deepEqual(expo.map((x) => [x.id, x.dati.link]), [[utenteCorriere.id, '/corriere/richieste/41']]);
+    assert.equal(consegne.length, 1);
+    assert.equal(consegne[0].endpoint, sub.endpoint);
+    assert.deepEqual(consegne[0].payload, {
+      titolo: 'Nuova richiesta di consegna', testo: 'Ritiro da BOREA · Fegino. Tocca per vederla e accettarla.', link: '/corriere/richieste/41',
+      tag: 'consegna-41', id: null, tipo: 'nuova_consegna',
+    });
+
+    // un guasto della Web Push non tocca l'avviso dell'app (né la conferma del banco)
+    webPush.impostaInvio(async () => { throw Object.assign(new Error('giù'), { statusCode: 500 }); });
+    const erroriPrima = erroriServer.length;
+    const logVero = console.error;
+    console.error = () => {};
+    try { assert.equal(await avvisi.avvisaNuovaRichiesta(41), 1); } finally { console.error = logVero; }
+    erroriServer.length = erroriPrima;
+  } finally {
+    dbFinto.prepare = prepareVero;
+    push.inviaAUtente = inviaExpoVero;
     iscrizioniPush.length = 0;
     await chiedi('/logout', { method: 'POST' });
     biscotti.cookie = '';

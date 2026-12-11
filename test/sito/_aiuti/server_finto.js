@@ -23,11 +23,61 @@ const utente = {
   id: 1, ruolo: 'cliente', username: 'prova', ragione_sociale: 'Prova S.r.l.', zona: 'Genova', distributor_id: null, attivo: 1,
   password_hash: bcrypt.hashSync('password-di-prova', 4), indirizzo_consegna: 'Via Puggia 22/3, Genova',
 };
-// Un corriere (account dell'app dei corrieri, docs/app-corrieri.md): il suo nome utente è l'email, e il sito non lo fa entrare.
+// Un corriere (docs/app-corrieri.md): il suo nome utente è l'email; dal sito entra dal lato «Corriere» (docs/piano-corrieri-web.md, «Fase 1»).
 const utenteCorriere = {
   id: 3, ruolo: 'corriere', username: 'corriere@example.com', email: 'corriere@example.com', nome: 'Marco', cognome: 'Bianchi', ragione_sociale: 'Marco Bianchi',
   zona: 'Genova', distributor_id: null, attivo: 1, password_hash: bcrypt.hashSync('password-corriere', 4),
 };
+// Il supervisore dei corrieri: esiste solo nell'app, il sito non lo fa entrare da nessuno dei due lati.
+const utenteSupervisore = {
+  id: 4, ruolo: 'supervisore_corrieri', username: 'capo@example.com', email: 'capo@example.com', nome: 'Anna', cognome: 'Verdi', ragione_sociale: 'Anna Verdi',
+  zona: null, distributor_id: null, attivo: 1, password_hash: bcrypt.hashSync('password-capo', 4),
+};
+// I titolari dell'area admin (docs/piano-admin.md): jordy ha ancora la password iniziale (deve cambiarla), francesco no e ha l'email. Entrano solo
+// dall'indirizzo admin (test/sito/admin.test.js); `scritture` raccoglie quello che l'area admin scrive.
+const adminProva = {
+  utenti: [
+    { id: 901, ruolo: 'admin', username: 'jordy', email: '', ragione_sociale: 'Jordy', attivo: 1, deve_cambiare_password: 1, password_hash: bcrypt.hashSync('password-iniziale-1', 4) },
+    { id: 902, ruolo: 'admin', username: 'francesco', email: 'francesco@example.com', ragione_sociale: 'Francesco', attivo: 1, deve_cambiare_password: 0, password_hash: bcrypt.hashSync('password-francesco', 4) },
+  ],
+  scritture: [],
+};
+// Le letture e scritture dell'area admin (src/logica/admin/account.js, src/routes/admin): undefined = non è una query dei titolari, decide il resto del DB finto.
+function eseguiAdmin(s, p) {
+  const perId = (id) => adminProva.utenti.find((u) => u.id === Number(id));
+  if (/^SELECT \* FROM users WHERE username = \? AND attivo = 1/.test(s)) return adminProva.utenti.find((u) => u.username === p[0] && u.attivo === 1);
+  if (/^SELECT id, password_hash FROM users WHERE id = \?/.test(s) && perId(p[0])) return { id: perId(p[0]).id, password_hash: perId(p[0]).password_hash };
+  if (/^UPDATE users SET password_hash = \? WHERE id = \?/.test(s) && perId(p[1])) {
+    perId(p[1]).password_hash = p[0];
+    adminProva.scritture.push({ s, p });
+    return { changes: 1 };
+  }
+  if (/^SELECT id, username, email, ragione_sociale, deve_cambiare_password FROM users WHERE id = \? AND ruolo = 'admin'/.test(s)) return perId(p[0]) || null;
+  if (/^SELECT id FROM users WHERE id <> \? AND attivo = 1 AND \(lower\(username\) = \?/.test(s)) {
+    const tutti = [utente, utenteCorriere, utenteSupervisore, ...adminProva.utenti];
+    const altro = tutti.find((u) => u.id !== Number(p[0]) && u.attivo === 1 && (u.username.toLowerCase() === p[1] || (u.email && u.email.toLowerCase() === p[2])));
+    return altro ? { id: altro.id } : null;
+  }
+  if (/^UPDATE users SET email = \? WHERE id = \? AND ruolo = 'admin'/.test(s)) { perId(p[1]).email = p[0]; adminProva.scritture.push({ s, p }); return { changes: 1 }; }
+  if (/^UPDATE users SET deve_cambiare_password = 0 WHERE id = \? AND ruolo = 'admin'/.test(s)) { perId(p[0]).deve_cambiare_password = 0; adminProva.scritture.push({ s, p }); return { changes: 1 }; }
+  // Recupero della password: la ricerca dei titolari (ruolo 'admin') e il link di un titolare (ruoli ['admin']).
+  if (/^SELECT id, username, email, referente, ragione_sociale FROM users WHERE ruolo = \? AND attivo = 1/.test(s) && p[0] === 'admin') {
+    return adminProva.utenti.filter((u) => u.attivo === 1 && (u.username === String(p[1]).toLowerCase() || (u.email !== '' && u.email === String(p[2]).toLowerCase())));
+  }
+  if (/^SELECT r\.id AS recupero_id, u\.id, u\.username FROM recupero_password r JOIN users u/.test(s) && Array.isArray(p[1]) && p[1].includes('admin')) {
+    const l = accountProva.link.find((x) => x.token_hash === p[0] && !x.usato);
+    const u = l && adminProva.utenti.find((x) => x.id === l.user_id && x.attivo === 1);
+    return u ? { recupero_id: l.id, id: u.id, username: u.username } : null;
+  }
+  return undefined;
+}
+// I corrieri registrati dal sito durante le prove e le scritture di «Sei disponibile» (l'uscita lo spegne).
+const corrieriProva = { nuovi: [], disponibilita: [] };
+// Il corriere che si presenta con questa email, cercato come corrieri.utenteDaEmail: per nome utente (l'email) o per l'email del profilo.
+function utenteDaEmailProva(email) {
+  const tutti = [utente, utenteCorriere, utenteSupervisore, ...corrieriProva.nuovi];
+  return tutti.find((u) => u.attivo === 1 && (u.username === email || (u.email && u.email.toLowerCase() === email))) || null;
+}
 const config = { servizio_pct: '10', iva_pct: '22', finestra_conferma_min: '10', ordine_minimo: '33', spedizione_fissa: '5' };
 const registro = []; // le query viste, per controllare cosa NON è stato eseguito
 // Storico del cliente 1: richieste, righe e ordini. Si accende solo nelle prove che lo usano (storico.attivo), così
@@ -487,6 +537,8 @@ function eseguiIscrizioniPush(s, p) {
 function esegui(sql, p, modo) {
   const s = sql.replace(/\s+/g, ' ');
   registro.push(s.slice(0, 90));
+  const admin = eseguiAdmin(s, p);
+  if (admin !== undefined) return admin;
   if (/\biscrizioni_push\b/.test(s)) {
     const r = eseguiIscrizioniPush(s, p);
     if (r !== undefined) return modo === 'all' ? (Array.isArray(r) ? r : []) : Array.isArray(r) ? r[0] || null : r;
@@ -561,7 +613,23 @@ function esegui(sql, p, modo) {
   }
   if (/FROM config WHERE chiave/.test(s)) return config[p[0]] !== undefined ? { valore: config[p[0]] } : null;
   if (/^SELECT \* FROM distributors WHERE attivo = 1 ORDER BY nome/.test(s)) return modo === 'all' ? banchiAttiviProva.righe : banchiAttiviProva.righe[0] || null;
-  if (/FROM users WHERE username/.test(s)) return p[0] === 'prova' ? utente : p[0] === utenteCorriere.username ? utenteCorriere : null;
+  // Corrieri (src/logica/account/corrieri.js): ricerca per email, registrazione dal sito, «Sei disponibile».
+  if (/^SELECT \* FROM users WHERE attivo = 1 AND \(username = \? OR/.test(s)) return utenteDaEmailProva(p[0]);
+  if (/^INSERT INTO users \(ruolo, username, password_hash, ragione_sociale, nome, cognome, email\)/.test(s) && p[0] === 'corriere') {
+    if (utenteDaEmailProva(p[1])) throw Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
+    const id = 200 + corrieriProva.nuovi.length;
+    corrieriProva.nuovi.push({ id, ruolo: p[0], username: p[1], password_hash: p[2], ragione_sociale: p[3], nome: p[4], cognome: p[5], email: p[6], attivo: 1, zona: null, distributor_id: null });
+    return { changes: 1, lastInsertRowid: id };
+  }
+  if (/^UPDATE users SET corriere_disponibile = \? WHERE id = \?/.test(s)) { corrieriProva.disponibilita.push({ id: p[1], disponibile: p[0] }); return { changes: 1 }; }
+  if (/^SELECT \* FROM users WHERE id = \?/.test(s)) {
+    const nuovo = corrieriProva.nuovi.find((u) => u.id === Number(p[0]));
+    if (nuovo) return modo === 'get' ? nuovo : [nuovo];
+  }
+  if (/FROM users WHERE username/.test(s)) {
+    const trovato = [utente, utenteCorriere, utenteSupervisore, ...corrieriProva.nuovi].find((u) => u.username === p[0]);
+    return trovato || null;
+  }
   if (/FROM users WHERE id/.test(s)) return modo === 'get' ? utente : [];
   if (/FROM products WHERE attivo = 1 AND id IN/.test(s)) return p.map((id) => catalogo[id]).filter(Boolean);
   if (/FROM products WHERE attivo = 1 AND id = ANY/.test(s)) return (p[0] || []).filter((id) => catalogo[id]).map((id) => ({ id }));
@@ -666,7 +734,7 @@ function avvia(porta) {
   // chiavi Stripe e indirizzo del sito vuoti = spenti, come su un PC senza configurazione.
   for (const nome of ['STRIPE_SECRET_KEY', 'STRIPE_PUBLISHABLE_KEY', 'STRIPE_PUBLIC_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_MODO',
     'STRIPE_LIVE_SECRET_KEY', 'STRIPE_LIVE_PUBLISHABLE_KEY', 'STRIPE_LIVE_PUBLIC_KEY', 'STRIPE_LIVE_WEBHOOK_SECRET',
-    'STRIPE_TEST_SECRET_KEY', 'STRIPE_TEST_PUBLISHABLE_KEY', 'STRIPE_TEST_PUBLIC_KEY', 'STRIPE_TEST_WEBHOOK_SECRET', 'APP_URL', 'APPROVAZIONE_AUTOMATICA', 'DISTRIBUTORE_PREDEFINITO', 'PAGAMENTO_SIMULATO', 'PAGAMENTO_SIMULATO_FORZA', 'PAGAMENTO_APP_PROVA', 'PAGAMENTO_APP_PROVA_LIVE', 'FINESTRA_CONFERMA_SEC']) {
+    'STRIPE_TEST_SECRET_KEY', 'STRIPE_TEST_PUBLISHABLE_KEY', 'STRIPE_TEST_PUBLIC_KEY', 'STRIPE_TEST_WEBHOOK_SECRET', 'APP_URL', 'APPROVAZIONE_AUTOMATICA', 'DISTRIBUTORE_PREDEFINITO', 'PAGAMENTO_SIMULATO', 'PAGAMENTO_SIMULATO_FORZA', 'PAGAMENTO_APP_PROVA', 'PAGAMENTO_APP_PROVA_LIVE', 'FINESTRA_CONFERMA_SEC', 'ADMIN_HOST']) {
     process.env[nome] = '';
   }
   // Notifiche ad app chiusa: chiavi VAPID di prova (`chiaviVapidProva`, mai quelle del .env) e un contatto, così le rotte /api/push/... funzionano; l'invio vero è
@@ -709,7 +777,7 @@ function avvia(porta) {
 }
 
 module.exports = {
-  FILIALI, accountProva, anagraficaProva, articoliOrdine10, avvia, avvisiBanco, banchiAttiviProva, banco, bcrypt, biscotti, catalogo,
+  FILIALI, accountProva, adminProva, anagraficaProva, articoliOrdine10, avvia, avvisiBanco, banchiAttiviProva, banco, bcrypt, biscotti, catalogo,
   chiaviVapidProva, chiedi, config, consegnatoIl, dataProva, dbFinto, distributoreBanco, elencoClienti, erroriServer, esegui, eseguiBanco,
   eseguiIscrizioniPush, eseguiMaterialeProva, eseguiOrdineProva, eseguiRegistrazione, eseguiRicevute, eseguiRichiestaProva, eseguiStorico,
   eseguiStripe, fa, form, importiNuovi, iscritto, iscrizione, iscrizioniPush, json, legamiClienti, materialeProva, naive, nominatim,
@@ -717,4 +785,5 @@ module.exports = {
   registrazione, registro, ricevuteFinte, richiestaProva, richiesteBanco, richiesteTempiProva, rigaRichiestaProva, righeOrdineBanco,
   righeOrdineNuovo, righeOrdineProva, righeRichiesteBanco, ritiroTra, scrittureAnagrafica, scrittureOrdini, sessioni, storico,
   storicoBanco, stripeRighe, ultimiOrdini, ultimoOrdineRighe, utc, utente, utenteBanco, utenteCorriere, utentiClienti,
+  corrieriProva, utenteSupervisore,
 };

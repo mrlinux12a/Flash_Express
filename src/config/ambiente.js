@@ -36,4 +36,10 @@ if (process.env.SESSION_SECRET && process.env.SESSION_SECRET !== '0') return pro
 
 const segretoSessione = scegliSegretoSessione();
 
-module.exports = { radice, cartellaViste, cartellaPublic, PORT, HOST, segretoSessione };
+// L'indirizzo dell'area admin dei titolari (docs/piano-admin.md): ADMIN_HOST nel .env, solo il nome (es. admin.consegneincantiere.it; sul PC admin.localhost),
+// in minuscolo e senza porta. Vuoto = area admin spenta: nessun indirizzo la apre. Si rilegge a ogni chiamata (costa niente), così le prove la cambiano.
+function hostAdmin() {
+  return String(process.env.ADMIN_HOST || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/:].*$/, '');
+}
+
+module.exports = { radice, cartellaViste, cartellaPublic, PORT, HOST, segretoSessione, hostAdmin };

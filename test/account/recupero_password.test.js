@@ -35,7 +35,7 @@ const dbFinto = {
       }
       if (/^SELECT r\.id AS recupero_id, u\.id, u\.username FROM recupero_password r JOIN users u/.test(s)) {
         const l = link.find((x) => x.token_hash === p[0] && !x.usato && !x.scaduto);
-        const u = l && utenti.find((x) => x.id === l.user_id && x.attivo === 1 && ['cliente', 'corriere'].includes(x.ruolo));
+        const u = l && utenti.find((x) => x.id === l.user_id && x.attivo === 1 && p[1].includes(x.ruolo)); // p[1]: i ruoli ammessi
         return u ? { recupero_id: l.id, id: u.id, username: u.username } : null;
       }
       if (/^UPDATE recupero_password SET usato_il = NOW\(\) WHERE id = \? AND usato_il IS NULL AND scade_il > NOW\(\)/.test(s)) {
@@ -177,7 +177,7 @@ test('reimposta: cambia la password, chiude TUTTE le sessioni e gli accessi dell
   const codice = await nuovoLink();
   scritture.length = 0;
   const r = await recupero.reimposta(codice, { nuova: 'nuovapass123', ripeti: 'nuovapass123' });
-  assert.deepEqual(r, { ok: true, username: 'utente1' });
+  assert.deepEqual(r, { ok: true, id: 1, username: 'utente1' });
   assert.equal(scritture.length, 3);
   assert.match(scritture[0].s, /^UPDATE users SET password_hash = \? WHERE id = \?/);
   assert.ok(bcrypt.compareSync('nuovapass123', scritture[0].p[0]));
@@ -292,7 +292,7 @@ test('reimposta: il link di un corriere vale (nuova password scelta, link consum
   const codice = codiceDi(inviate[0]);
   assert.deepEqual(await recupero.accountDaCodice(codice), { recupero_id: 1, id: 5, username: 'marco@example.com' });
   const esito = await recupero.reimposta(codice, { nuova: 'password-nuova-1', ripeti: 'password-nuova-1' });
-  assert.deepEqual(esito, { ok: true, username: 'marco@example.com' });
+  assert.deepEqual(esito, { ok: true, id: 5, username: 'marco@example.com' });
   assert.deepEqual(await recupero.accountDaCodice(codice), null, 'il link si usa una volta sola');
   assert.ok(scritture.some((x) => /^UPDATE users SET password_hash/.test(x.s)), 'la password è stata scritta');
   assert.ok(scritture.some((x) => /^UPDATE app_tokens/.test(x.s)), 'gli accessi dell\'app sono stati revocati');
@@ -301,4 +301,15 @@ test('reimposta: il link di un corriere vale (nuova password scelta, link consum
   prepara([utente(7, { ruolo: 'distributore' })]);
   link.push({ id: 99, user_id: 7, token_hash: recupero.hashCodice('x'.repeat(43)), usato: false, scaduto: false });
   assert.equal(await recupero.accountDaCodice('x'.repeat(43)), null);
+});
+
+test('reimposta: il link di un titolare (admin) vale solo con i ruoli dell\'area admin, e quello di un installatore non vale là', async () => {
+  prepara([utente(8, { ruolo: 'admin', username: 'jordy', email: 'jordy@example.com' }), utente(9)]);
+  link.push({ id: 50, user_id: 8, token_hash: recupero.hashCodice('a'.repeat(43)), usato: false, scaduto: false });
+  link.push({ id: 51, user_id: 9, token_hash: recupero.hashCodice('c'.repeat(43)), usato: false, scaduto: false });
+  assert.equal(await recupero.accountDaCodice('a'.repeat(43)), null, 'sul sito degli installatori il link admin non vale');
+  assert.deepEqual(await recupero.accountDaCodice('a'.repeat(43), ['admin']), { recupero_id: 50, id: 8, username: 'jordy' });
+  assert.equal(await recupero.accountDaCodice('c'.repeat(43), ['admin']), null, 'nell\'area admin il link di un installatore non vale');
+  assert.deepEqual(await recupero.reimposta('a'.repeat(43), { nuova: 'password-nuova-1', ripeti: 'password-nuova-1' }), { ok: false, nonValido: true });
+  assert.deepEqual(await recupero.reimposta('a'.repeat(43), { nuova: 'password-nuova-1', ripeti: 'password-nuova-1' }, ['admin']), { ok: true, id: 8, username: 'jordy' });
 });

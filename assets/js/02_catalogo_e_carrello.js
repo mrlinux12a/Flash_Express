@@ -1302,6 +1302,8 @@
     try { window.localStorage.setItem(CHIAVE_AVVISI_TELEFONO, si ? 'sì' : 'no'); } catch (e) { /* senza memoria: vale solo finché la pagina resta aperta */ }
   }
   const pulsanteNotifiche = document.querySelector('[data-abilita-notifiche]');
+  // Di che cosa avvisano (lo stesso interruttore sta nel Profilo del corriere, views/corriere/profilo.ejs, che dice «quando c'è una nuova consegna da prendere»).
+  const cosaAvvisa = (pulsanteNotifiche && pulsanteNotifiche.getAttribute('data-avvisi-cosa')) || 'quando un banco risponde';
   const statoNotifiche = document.querySelector('[data-notifiche-stato]');
   const schedaNotifiche = document.querySelector('[data-notifiche-scheda]');
   function scriviStatoNotifiche(testo) {
@@ -1343,14 +1345,14 @@
     if (permesso === 'denied') {
       scriviStatoNotifiche('Bloccate dal telefono: segui i passi qui sotto.');
     } else if (!acceso) {
-      scriviStatoNotifiche('Spente: non ricevi avvisi quando un banco risponde.');
+      scriviStatoNotifiche('Spente: non ricevi avvisi ' + cosaAvvisa + '.');
     } else if (!pushDisponibile()) {
-      scriviStatoNotifiche("Accese: ti avvisiamo quando un banco risponde, con l'app in secondo piano.");
+      scriviStatoNotifiche('Accese: ti avvisiamo ' + cosaAvvisa + ", con l'app in secondo piano.");
     } else {
       scriviStatoNotifiche('Controllo le notifiche…');
       iscriviPush().then(function (ok) {
         scriviStatoNotifiche(ok
-          ? "Accese: ti avvisiamo quando un banco risponde, anche con l'app chiusa."
+          ? 'Accese: ti avvisiamo ' + cosaAvvisa + ", anche con l'app chiusa."
           : "Accese solo con l'app in secondo piano: non sono riuscito ad attivarle anche ad app chiusa. Riprova più tardi.");
       });
     }

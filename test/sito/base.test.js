@@ -29,7 +29,7 @@ test('accedi: testata, pillola, campi con occhio; senza la vecchia nota sui dist
   assert.match(t, /acc-occhiello">Flash Delivery</);
   assert.match(t, /Chiedi la disponibilità al banco e ricevi il materiale dove lavori\./);
   assert.doesNotMatch(t, /confronta tempi|distributori che indichi|i distributori dovranno/);
-  assert.match(t, /<nav class="acc-schede"[^>]*>\s*<a href="\/login" class="attiva"[^>]*>Accedi<\/a>\s*<a href="\/registrati">Registrati<\/a>/);
+  assert.match(t, /<nav class="acc-schede"[^>]*>\s*<a href="\/login" class="attiva"[^>]*>Accedi<\/a>\s*<a href="\/registrati"[^>]*>Registrati<\/a>/);
   assert.match(t, /<input type="text" id="username" name="username"[^>]*placeholder="es\. rossimpianti"[^>]*autocomplete="username"/);
   assert.match(t, /<input type="password" id="password" name="password"[^>]*autocomplete="current-password"/);
   assert.match(t, /data-mostra-password hidden aria-label="Mostra password" aria-pressed="false"/);

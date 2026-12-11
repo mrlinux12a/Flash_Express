@@ -1,10 +1,8 @@
-// I servizi che girano accanto al sito e partono con il server: il controllo periodico delle scadenze, il resoconto di Stripe e delle notifiche nel log e il
-// gruppo WhatsApp dei corrieri. Il processo in sé (errori, porta, chiusura) sta in processo.js.
+// I servizi che girano accanto al sito e partono con il server: il controllo periodico delle scadenze e il resoconto di Stripe, delle notifiche e dei corrieri
+// nel log. Il processo in sé (errori, porta, chiusura) sta in processo.js.
 const richieste = require('../logica/ordini/richieste');
-const flusso = require('../logica/ordini/flusso_cliente');
 const stripePagamenti = require('../logica/pagamenti/stripe_pagamenti');
 const webPush = require('../logica/notifiche/web_push');
-const whatsapp = require('../logica/whatsapp/whatsapp');
 const modalita = require('../logica/ordini/modalita_corrieri');
 const { descriviIndirizzoDatabase } = require('../comune/indirizzo_database');
 
@@ -35,12 +33,6 @@ function avviaControlloScadenze() {
   setInterval(controllaScadenze, 30 * 1000).unref();
 }
 
-// Controlla, prima di partire, che i corrieri arrivino da un solo posto: l'app (CORRIERI_APP=1) o il gruppo WhatsApp (WHATSAPP_ATTIVO=1), mai tutti e due
-// (ogni consegna andrebbe in due posti e due corrieri potrebbero prenderla). Ritorna il testo dell'errore, o null se va bene: se c'è, server.js non parte.
-function controllaModalitaCorrieri() {
-  return modalita.erroreConfigurazione();
-}
-
 // Scrive nel log come sono configurati il database, Stripe, le notifiche e i corrieri: meglio accorgersi di un .env sbagliato o incompleto all'avvio che al
 // primo cliente. Il database si scrive senza utente né password: con due ambienti sulla stessa macchina (docs/ambienti.md) è la prima riga da controllare.
 function descriviServizi() {
@@ -48,26 +40,19 @@ function descriviServizi() {
   if (stripePagamenti.attivo()) console.log('[stripe] ' + stripePagamenti.descrizioneModo());
   for (const avviso of stripePagamenti.controllaConfigurazione()) console.warn('[stripe] ' + avviso);
   console.log(webPush.descriviConfigurazione());
-  console.log(
-    '[corrieri] ' +
-      (modalita.appAttiva()
-        ? 'ambiente «app»: le consegne vanno ai corrieri nella loro app (CORRIERI_APP=1)'
-        : whatsapp.attivo()
-        ? 'ambiente «reale»: le consegne vanno al gruppo WhatsApp dei corrieri'
-        : 'nessun canale per i corrieri: il banco conferma e l\'ordine nasce subito')
-  );
+  console.log('[corrieri] le consegne vanno ai corrieri dell\'app e del sito');
 }
 
-// Avvia il gruppo WhatsApp dei corrieri: si collega solo con WHATSAPP_ATTIVO=1 (vedi src/logica/whatsapp/whatsapp.js).
+// Il gruppo WhatsApp dei corrieri non si collega più (docs/piano-corrieri-web.md, «Fase 0»): anche con WHATSAPP_ATTIVO=1 nel .env il server parte e lo
+// scrive solo nel log. Il codice di src/logica/whatsapp/ resta, spento: whatsapp.avvia() non si chiama.
 function avviaWhatsapp() {
-  // Cosa fare quando un corriere scrive "preso" o segna la consegna: lo decidono richieste.js e flusso_cliente.js, che qui si collegano al gruppo.
-  whatsapp.impostaAzioni({ corriereHaPreso: richieste.corriereHaPreso, segnaConsegnatoDalCorriere: flusso.segnaConsegnatoDalCorriere });
-  whatsapp.avvia();
+  if (modalita.whatsappIgnorato()) {
+    console.warn('[whatsapp] ignorato: le consegne vanno ai corrieri dell\'app e del web');
+  }
 }
 
 module.exports = {
   avviaControlloScadenze,
-  controllaModalitaCorrieri,
   descriviServizi,
   avviaWhatsapp,
 };

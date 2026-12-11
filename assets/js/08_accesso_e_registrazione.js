@@ -109,3 +109,49 @@
   mostra(corrente, false);
 })();
 
+
+/* Selettore del profilo (views/auth/login.ejs): «Installatore | Corriere» in cima all'accesso. Ci sono già tutti e due i moduli: qui si mostra quello
+   scelto senza ricaricare la pagina, si aggiornano i link che dipendono dal profilo (data-href-corriere / data-href-installatore) e l'indirizzo
+   (/login o /login?profilo=corriere, così un ricaricamento resta sullo stesso lato). Il messaggio d'errore dell'altro lato sparisce. Senza script le due
+   voci sono link normali e la pagina arriva già sul lato giusto. */
+(function () {
+  'use strict';
+  const radice = document.querySelector('[data-accesso-profili]');
+  if (!radice) return;
+  const voci = radice.querySelectorAll('[data-profilo-scelta]');
+
+  function scegli(profilo, conFocus) {
+    if (radice.getAttribute('data-profilo') === profilo) return;
+    radice.setAttribute('data-profilo', profilo);
+    voci.forEach(function (voce) {
+      const aperta = voce.getAttribute('data-profilo-scelta') === profilo;
+      voce.classList.toggle('attiva', aperta);
+      if (aperta) voce.setAttribute('aria-current', 'page');
+      else voce.removeAttribute('aria-current');
+    });
+    radice.querySelectorAll('[data-solo-profilo]').forEach(function (el) {
+      el.hidden = el.getAttribute('data-solo-profilo') !== profilo;
+    });
+    radice.querySelectorAll('[data-href-corriere]').forEach(function (link) {
+      if (!link.hasAttribute('data-href-installatore')) link.setAttribute('data-href-installatore', link.getAttribute('href'));
+      link.setAttribute('href', link.getAttribute(profilo === 'corriere' ? 'data-href-corriere' : 'data-href-installatore'));
+    });
+    const messaggio = radice.querySelector('[data-messaggio-accesso]');
+    if (messaggio) messaggio.remove();
+    try {
+      history.replaceState(null, '', profilo === 'corriere' ? '/login?profilo=corriere' : '/login');
+    } catch (e) { /* indirizzo non aggiornabile: la pagina funziona lo stesso */ }
+    if (conFocus) {
+      const campo = radice.querySelector('form:not([hidden]) input:not([type="hidden"])');
+      if (campo) campo.focus({ preventScroll: true });
+    }
+  }
+
+  voci.forEach(function (voce) {
+    voce.addEventListener('click', function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button > 0) return; // apri in un'altra scheda: lascia fare al browser
+      e.preventDefault();
+      scegli(voce.getAttribute('data-profilo-scelta'), false);
+    });
+  });
+})();

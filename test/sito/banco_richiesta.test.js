@@ -64,23 +64,13 @@ test('banco: richiesta da confermare, a due colonne con timer, pulsanti, cliente
     assert.ok(t.indexOf('ric-elimina-riga') > t.indexOf('ric-cliente'), 'in fondo');
     assert.match(t, /<form class="ric-elimina-riga" method="POST" action="\/distributore\/richieste\/177\/elimina" onsubmit="return confirm\([^"]*\)">\s*<button class="ric-elimina" type="submit"><svg[\s\S]*?<\/svg>Elimina dal banco<\/button>/);
 
-    // i passi dopo la conferma: col modulo WhatsApp spento sono due (non ci sono corrieri da avvisare)
+    // i passi dopo la conferma: sempre tre, perché la conferma aspetta sempre un corriere dell'app o del sito (docs/piano-corrieri-web.md, «Fase 0»),
+    // e quello da non anticipare ("non preparare ancora") c'è
     assert.match(t, /<h2 class="ric-h2" id="ric-passi-titolo">Cosa succede dopo la conferma<\/h2>/);
     assert.deepEqual([...t.matchAll(/<li class="ric-passo ric-passo-(\w+)( corrente)?"[^>]*>[\s\S]*?<strong>([^<]*)<\/strong>/g)].map((m) => [m[1], !!m[2], m[3]]),
-      [['arancio', true, 'Confermi la disponibilità'], ['verde', false, 'Prepari il materiale']]);
-    assert.doesNotMatch(t, /Avvisiamo i corrieri/);
-
-    // col modulo acceso: tre passi, e quello da non anticipare ("non preparare ancora") c'è
-    process.env.WHATSAPP_ATTIVO = '1';
-    try {
-      const t3 = await (await chiedi('/distributore/richieste/177')).text();
-      assert.deepEqual([...t3.matchAll(/<li class="ric-passo ric-passo-(\w+)( corrente)?"[^>]*>[\s\S]*?<strong>([^<]*)<\/strong>/g)].map((m) => [m[1], !!m[2], m[3]]),
-        [['arancio', true, 'Confermi la disponibilità'], ['viola', false, 'Avvisiamo i corrieri'], ['verde', false, 'Prepari il materiale']]);
-      assert.match(t3, /Non preparare ancora: aspetta che un corriere accetti la consegna\./);
-      assert.match(t3, /L.ordine compare in Da preparare con l.ora di ritiro\./);
-    } finally {
-      delete process.env.WHATSAPP_ATTIVO;
-    }
+      [['arancio', true, 'Confermi la disponibilità'], ['viola', false, 'Avvisiamo i corrieri'], ['verde', false, 'Prepari il materiale']]);
+    assert.match(t, /Non preparare ancora: aspetta che un corriere accetti la consegna\./);
+    assert.match(t, /L.ordine compare in Da preparare con l.ora di ritiro\./);
 
     // senza legame col cliente (non ha indicato questo banco) la scheda non si apre: niente link morto
     preparaRichiesta({ secondi: 241, legame: false });
@@ -253,14 +243,12 @@ test('banco: richiesta in attesa del corriere, con ora di conferma, Avanzamento 
     assert.match(t, /<h2 class="ric-h2" id="ric-passi-titolo">Cosa succede dopo la conferma<\/h2>/);
     assert.match(t, /<li class="ric-passo ric-passo-arancio corrente" aria-current="step">/);
 
-    // senza il modulo WhatsApp non c'è il passo dei corrieri: i passi sono due
+    // anche con WHATSAPP_ATTIVO tolto dal .env il passo dei corrieri resta: i corrieri dell'app e del sito ci sono sempre
     delete process.env.WHATSAPP_ATTIVO;
     preparaRichiesta({ secondi: 400, esito: 'confermato', corriere: 'in_attesa', trascorsi: 253 });
     t = await (await chiedi('/distributore/richieste/177')).text();
-    assert.equal((t.match(/<li class="ric-passo /g) || []).length, 2);
-    assert.deepEqual(fasi(t).map((f) => f[0]), ['fatto', 'corrente']);
-    assert.equal(fasi(t)[1][1], 'Da preparare');
-    assert.doesNotMatch(t, /<span data-da>/);
+    assert.equal((t.match(/<li class="ric-passo /g) || []).length, 3);
+    assert.deepEqual(fasi(t).map((f) => f[0]), ['fatto', 'corrente', 'futuro']);
   } finally {
     delete process.env.WHATSAPP_ATTIVO;
     richiestaProva.attivo = false;

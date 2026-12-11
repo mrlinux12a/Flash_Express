@@ -85,6 +85,12 @@ router.get('/corrieri/consegne/:id/riepilogo', richiedeCorriere, conErroriPrevis
   res.json(await consegne.riepilogo(req.utente.id, Number(req.params.id)));
 }));
 
+// Lo storico delle consegne completate, dalla più recente, a pagine di 20 (?pagina=2): { pagina, pagine, totale, consegne }. Lo usa la scheda «Storico» del sito
+// (docs/piano-corrieri-web.md «Fase 2»); nell'app la scheda è ancora un segnaposto.
+router.get('/corrieri/storico', richiedeCorriere, conErroriPrevisti(async (req, res) => {
+  res.json(await consegne.storico(req.utente.id, req.query.pagina));
+}));
+
 // Il telefono comunica il suo token push (Expo): è così che arriva la notifica «Nuova richiesta di consegna». Gemello di POST /dispositivi degli installatori.
 router.post('/corrieri/dispositivi', richiedeCorriere, async (req, res) => {
   const corpo = req.body || {};

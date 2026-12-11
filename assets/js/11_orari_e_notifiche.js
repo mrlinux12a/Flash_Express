@@ -78,11 +78,11 @@
 
 /* Entrando nell'app le notifiche di sistema già mostrate spariscono dalla tendina del telefono (richiesta esplicita del 21/10/2026): quando la pagina si apre o torna
    in primo piano (apertura dall'icona, tocco su una notifica, ritorno da un'altra app, tasto "indietro") si chiudono TUTTE quelle del sito, non solo la toccata. Chi
-   è dentro l'app vede già tutto sullo schermo. Vale per ogni ruolo e solo da collegati. Il service worker fa lo stesso al tocco su una notifica (public/sw.js).
+   è dentro l'app vede già tutto sullo schermo. Vale per ogni ruolo e solo da collegati (le pagine del corriere hanno `data-loggato="0"` e `data-corriere`). Il service worker fa lo stesso al tocco su una notifica (public/sw.js).
    `getNotifications` c'è su Android, su computer e su iPhone/iPad (web app installata); altrove non si fa niente. */
 (function () {
   'use strict';
-  if (!('serviceWorker' in navigator) || !document.body || document.body.dataset.loggato !== '1') return;
+  if (!('serviceWorker' in navigator) || !document.body || (document.body.dataset.loggato !== '1' && !document.body.hasAttribute('data-corriere'))) return;
   let inCorso = false;
   function pulisciTendina() {
     if (inCorso || document.visibilityState !== 'visible') return;

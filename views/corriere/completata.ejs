@@ -1,0 +1,25 @@
+<%
+  // «Consegna completata» del corriere (GET /corriere/completata/:id, docs/piano-corrieri-web.md «Fase 2»): il riepilogo con gli orari di ritiro e consegna, il
+  // tempo impiegato (dall'accettazione) rispetto alla stima e i km fatti (consegne.riepilogo, lo stesso dell'app).
+  const r = riepilogo;
+%>
+<%- include('../partials/corriere/inizio', { titolo, scheda }) %>
+  <section class="cor-completata">
+    <span class="cor-completata-icona" aria-hidden="true"><%- iconaSpunta %></span>
+    <h1 class="cor-titolo">Consegna completata</h1>
+    <p class="cor-fase-sotto">Ordine <%= r.codice %> consegnato. Ottimo lavoro!</p>
+  </section>
+
+  <section class="cor-scheda-box">
+    <dl class="cor-riepilogo">
+      <div><dt>Ritirato alle</dt><dd><%= r.ritirata_alle || '—' %></dd></div>
+      <div><dt>Consegnato alle</dt><dd><%= r.consegnata_alle || '—' %></dd></div>
+      <div><dt>Tempo impiegato</dt><dd><%= durata(r.tempo_effettivo_min) %><% if (r.tempo_stimato_min) { %> <span class="cor-riepilogo-stima">(stima <%= durata(r.tempo_stimato_min) %>)</span><% } %></dd></div>
+      <div><dt>Distanza</dt><dd><%= kmTesto(r.distanza_km) %></dd></div>
+    </dl>
+  </section>
+
+  <div class="cor-azione-fondo">
+    <a class="cor-btn cor-btn-grande" href="/corriere">Torna alle richieste</a>
+  </div>
+<%- include('../partials/corriere/fine') %>

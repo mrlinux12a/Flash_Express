@@ -2,6 +2,8 @@
 
 Richiesta del 06/11/2026: «due ambienti: uno quello reale, che tra poco andrà in test, con web app, WhatsApp per i corrieri e web banco; e un altro, separato: app mobile installatore, corrieri e web app banco». Confermata con «Sì, parti».
 
+**Aggiornamento del 10/12/2026 ([piano-corrieri-web.md](piano-corrieri-web.md), «Fase 0»): quanto scritto sotto su `CORRIERI_APP` e WhatsApp non vale più.** I corrieri dell'app (e, dalle prossime fasi, del sito) sono accesi in **ogni** installazione: `modalita_corrieri.appAttiva()` e `conCorriere()` rispondono sempre sì e non leggono il `.env`; le rotte `/api/v1/corrieri/*` esistono sempre; la conferma del banco aspetta sempre un corriere (`avvisi.avvisaNuovaRichiesta`), mai il gruppo WhatsApp. `WHATSAPP_ATTIVO=1` nel `.env` non accende più niente: il server parte, scrive `[whatsapp] ignorato: le consegne vanno ai corrieri dell'app e del web` e non chiama `whatsapp.avvia()` (il codice di `src/logica/whatsapp/` resta, spento). Il controllo «app e WhatsApp insieme: il server non parte» è stato tolto. Il seed automatico su database vuoto torna come prima. Le colonne del blocco «App dei corrieri» ora servono anche al reale: `scripts/verifica/ambiente.js` ne segnala la mancanza come errore; **sul database condiviso non sono ancora applicate** (si fa solo con il via esplicito, al momento di andare online). Dalla fase 1 il sito fa entrare e registrare i corrieri, dalla fase 2 (10/12/2026) hanno la loro area completa su `/corriere` (vedi il piano). Le prove dei corrieri si fanno sempre su un database `prova_…`: il `.env` del PC punta alla copia `prova_reale`.
+
 **Stato (06/11/2026):** il codice e gli strumenti ci sono e sono provati in locale (vedi «Come è stato provato, e cosa no»). **Nessun ambiente vero è stato toccato**: né il database condiviso (quello del reale), né la VPS. Il database nuovo, il server, il DNS e Stripe li prepari tu con i passi qui sotto; il codice nuovo è ancora solo sul PC (non è stato salvato in git).
 
 ## In breve
@@ -45,7 +47,7 @@ L'ambiente reale scrive invece `[corrieri] ambiente «reale»: le consegne vanno
 ## Regole da non rompere
 
 1. **Un `.env` per cartella, un database per `.env`.** Mai il `DATABASE_URL` del reale nella cartella dell'app, né il contrario. Dopo aver scritto un `.env`: `node scripts/verifica/ambiente.js --atteso app` (o `--atteso reale`), lanciato **dalla cartella** di quell'ambiente: dice a quale database parla, se il `.env` è dell'ambiente giusto e cosa manca. Non scrive niente e non stampa mai chiavi o password.
-2. **Il `.env` del PC non va toccato**: punta al database condiviso (il reale, dal tunnel `127.0.0.1:5433`). Non ci si scrive `CORRIERI_APP=1`: il server locale col `.env` del progetto scrive sul database vero. Per provare i corrieri si usa un database `prova_…` locale (sezione sotto).
+2. **Il `.env` del PC (dal 10/12/2026) punta alla copia locale `prova_reale`** (sezione «Copia del reale in locale»); il database vero sta in `REALE_DATABASE_URL` e lo legge solo lo script di copia. Prima puntava direttamente al database condiviso (dal tunnel `127.0.0.1:5433`) e il server locale scriveva sul vero.
 3. **L'ambiente app non ha nessuna chiave reale di Stripe**, nemmeno ferma in una riga che non si usa: `verifica/ambiente.js` lo segnala come errore. Solo `STRIPE_MODO=test` con le chiavi `STRIPE_TEST_…`.
 4. **`npm run seed` non si lancia** su nessuno dei due (riscrive le password demo del README). All'avvio l'ambiente app non lo fa neppure da solo.
 5. **Il database dell'app è in UTC** (`ALTER DATABASE … SET timezone TO 'UTC'`), come quello reale: i campi data senza fuso (`creato_il`, `consegnato_il`) si leggono come UTC e con un altro fuso si sfaserebbero di qualche ora. Lo script di copia e il controllo lo verificano.
@@ -72,8 +74,28 @@ TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/prova_corrieri nod
 (In PowerShell: `$env:TEST_DATABASE_URL = 'postgres://…'; node --test test/corrieri/app_corrieri_postgres.test.js`.)
 
 - Il test **svuota** utenti, banchi e prodotti del database che gli indichi. Per questo parte solo se l'indirizzo è sul computer stesso **e** il nome comincia per `prova_`; altrimenti viene saltato (è l'unico dei 655 test di `npm test` che salta, senza `TEST_DATABASE_URL`).
-- **Un server locale in modo «app»** (per guardare l'app mobile sul telefono o nell'anteprima web): crea una cartella **fuori dal progetto** con un suo `.env` (`DATABASE_URL` del database `prova_…`, `CORRIERI_APP=1`, `PORT=3100`, `SESSION_SECRET` qualsiasi, `HOST=0.0.0.0` solo se serve dal telefono) e lancia il server da lì: `cd quella-cartella` e `node C:\Users\SAMSUNG\lavoro\app2\APP.2\server.js`. Il `.env` del progetto (quello del database condiviso) non viene letto affatto. La prima riga del log deve nominare il database di prova. Nell'app: `EXPO_PUBLIC_API_URL=http://127.0.0.1:3100` (o l'indirizzo del PC sulla rete) in `mobile/.env.local`.
+- **Un server locale in modo «app»** (per guardare l'app mobile sul telefono o nell'anteprima web): crea una cartella **fuori dal progetto** con un suo `.env` (`DATABASE_URL` del database `prova_…`, `CORRIERI_APP=1`, `PORT=3100`, `SESSION_SECRET` qualsiasi, `HOST=0.0.0.0` solo se serve dal telefono) e lancia il server da lì: `cd quella-cartella` e `node C:\Users\SAMSUNG\lavoro\flash_express\app2\APP.2\server.js`. Il `.env` del progetto (quello del database condiviso) non viene letto affatto. La prima riga del log deve nominare il database di prova. Nell'app: `EXPO_PUBLIC_API_URL=http://127.0.0.1:3100` (o l'indirizzo del PC sulla rete) in `mobile/.env.local`.
 - Il catalogo si può portare nel database di prova con lo stesso script di copia (sezione «La copia del catalogo»), da un altro database locale.
+
+## Copia del reale in locale
+
+Richiesta del 10/12/2026: provare in locale con gli stessi dati della VPS. **I dati vanno solo dalla VPS al PC**: il database vero si copia (in sola lettura) in un database `prova_…` del PC, e niente di quello che si fa sulla copia torna indietro. Verso la VPS salgono solo il codice (git) e le modifiche allo schema (`applica_blocco_schema.js`, a secco e poi con `--applica`, dopo una copia): ricopiare il database del PC sulla VPS cancellerebbe ordini, pagamenti e iscrizioni nati nel frattempo.
+
+```powershell
+# con il tunnel SSH aperto (il DATABASE_URL del .env del progetto è il vero, su 127.0.0.1:5433)
+node scripts/db/copia_reale_in_locale.js
+# in più, una password uguale per tutti gli utenti della copia (per entrare come qualunque cliente, banco o corriere)
+node scripts/db/copia_reale_in_locale.js --password <una-password-di-prova>
+```
+
+`scripts/db/copia_reale_in_locale.js`:
+1. controlla che il database vero risponda (senza tunnel: «apri prima il tunnel SSH») e che la destinazione sia sul PC e si chiami `prova_…` (default `prova_reale`, `--a <nome>` per un altro); altrimenti si ferma senza toccare niente;
+2. `pg_dump` del vero in `backup/copie_reale/reale_<data>.dump` (fuori da git: dati di persone vere; `--senza-dump` lo cancella alla fine). Il file vale anche come copia di sicurezza prima di applicare uno schema;
+3. cancella e ricrea la destinazione (fuso UTC) e ci carica la copia con `pg_restore`;
+4. applica **tutto** `db/schema.sql` alla copia (sul PC si è amministratori, quindi passa anche `ricerca_simili`): la copia ha le colonne del codice di oggi anche quando sulla VPS non sono ancora applicate (per esempio quelle dei corrieri);
+5. rende la copia innocua: email finte `utente<id>@esempio.invalid` (anche banchi, ditte, sedi; `email_nuove_richieste` a 0), i corrieri entrano con `corriere<id>@esempio.invalid`; svuota `iscrizioni_push`, `dispositivi_push`, `app_tokens`, `session`, `recupero_password`; i pagamenti restano ma `payment_intent_id` diventa `copia_…`, così un server di prova con chiavi Stripe non può toccare un pagamento vero.
+
+**Dal 10/12/2026 il `.env` del progetto punta a `prova_reale`** (`DATABASE_URL`), quindi `npm start` dentro `APP.2` lavora sulla copia; il vero sta in `REALE_DATABASE_URL`, letto solo da questo script (`--da` lo sostituisce). Finché la prima copia non è fatta, `prova_reale` non esiste e il server locale non parte. Provato il 10/12/2026 copiando un database del PC (`minuteria`, tunnel chiuso): copia, schema, pulizia, accesso di un banco con la password di prova, registrazione di un corriere; e i due rifiuti (destinazione non `prova_`, tunnel chiuso). **Non ancora lanciato sul database vero.**
 
 ## Mettere in piedi l'ambiente «app» (sulla VPS)
 

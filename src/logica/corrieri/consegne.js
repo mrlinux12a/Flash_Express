@@ -388,6 +388,8 @@ async function accetta(corriere, rispostaId, pos) {
     return { ok: true, ordine_id: (await ordineAttivoId(corriere.id)) || null };
   }
   if (esito.esito !== 'preso') throw new ErroreCorriere(410, 'scaduta', 'Questa richiesta non è più disponibile.');
+  // Agli altri corrieri con la pagina aperta la scheda sparisce subito (docs/piano-corrieri-web.md «Fase 3»).
+  require('./avvisi').richiestaTolta(rispostaId, 'presa');
   return { ok: true, ordine_id: esito.ordineId || null };
 }
 
@@ -491,8 +493,55 @@ async function segnaConsegnato(corriere, ordineId) {
   return { ok: true, riepilogo: await riepilogo(corriere.id, ordineId) };
 }
 
+// ---------- Storico ----------
+
+const STORICO_PER_PAGINA = 20;
+
+// Le consegne completate dal corriere, dalla più recente, a pagine di 20 (scheda «Storico», docs/piano-corrieri-web.md «Fase 2»; serve anche all'app, dove oggi è
+// un segnaposto). Per ognuna: il codice dell'ordine, quando è stata consegnata, da quale banco a quale installatore e i km fatti (fino al banco + dal banco al
+// cantiere, come nel riepilogo). { pagina, pagine, totale, consegne: [...] }.
+async function storico(corriereId, pagina = 1) {
+  const p = Math.max(1, Math.floor(Number(pagina)) || 1);
+  const righe = await db
+    .prepare(
+      `SELECT o.id, o.consegnato_il, o.ritirato_il, o.corriere_risposto_il,
+              d.nome AS banco_nome, d.filiale AS banco_filiale, u.ragione_sociale AS installatore,
+              rr.corriere_km, rr.consegna_km,
+              COUNT(*) OVER () AS totale
+         FROM orders o
+         JOIN users u ON u.id = o.cliente_id
+         LEFT JOIN distributors d ON d.id = o.distributor_id
+         LEFT JOIN request_responses rr ON rr.request_id = o.request_id AND rr.distributor_id = o.distributor_id AND rr.corriere_id = o.corriere_id
+        WHERE o.corriere_id = ? AND o.consegnato_il IS NOT NULL
+        ORDER BY o.consegnato_il DESC, o.id DESC
+        LIMIT ? OFFSET ?`
+    )
+    .all(corriereId, STORICO_PER_PAGINA, (p - 1) * STORICO_PER_PAGINA);
+  const totale = righe.length ? Number(righe[0].totale) || 0 : 0;
+  return {
+    pagina: p,
+    pagine: Math.max(1, Math.ceil(totale / STORICO_PER_PAGINA)),
+    totale,
+    consegne: righe.map((r) => {
+      const km = (Number(r.corriere_km) || 0) + (Number(r.consegna_km) || 0);
+      const consegnata = format.istanteUtc(r.consegnato_il);
+      return {
+        ordine_id: r.id,
+        codice: '#' + r.id,
+        consegnata_il: consegnata ? consegnata.toISOString() : null,
+        consegnata_quando: format.dataOraRoma(r.consegnato_il, ' · '),
+        banco: [format.nomeCommerciale(r.banco_nome || ''), r.banco_filiale].filter(Boolean).join(' · '),
+        installatore: r.installatore || '',
+        distanza_km: km > 0 ? arrotonda1(km) : null,
+      };
+    }),
+  };
+}
+
 module.exports = {
   ErroreCorriere,
+  storico,
+  STORICO_PER_PAGINA,
   leggiPosizione,
   zonaDaIndirizzo,
   orariDelBanco,

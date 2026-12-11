@@ -12,7 +12,6 @@ const bcrypt = require('bcryptjs');
 process.env.LIMITE_RICHIESTE_DISATTIVATO = '1';
 process.env.APP_URL = '';
 // L'API dei corrieri esiste solo nell'ambiente «app» (docs/ambienti.md): qui si prova quello. Il comportamento senza (404) lo prova l'ultimo test del file.
-process.env.CORRIERI_APP = '1';
 
 const impronta = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
@@ -319,23 +318,19 @@ test('password-dimenticata: troppe richieste dalla stessa email -> 429', async (
   assert.equal(ultimo.status, 429);
 });
 
-// ---------------- ambiente senza l'app dei corrieri ----------------
+// ---------------- rotte sempre presenti ----------------
 
-test('senza CORRIERI_APP=1 nessuna rotta dei corrieri esiste (404, anche registrazione e accesso): l\'ambiente reale non cambia', async () => {
-  utenti.push(corriere());
+test('senza CORRIERI_APP nel .env le rotte dei corrieri ci sono lo stesso (docs/piano-corrieri-web.md, «Fase 0»)', async () => {
   const prima = process.env.CORRIERI_APP;
   delete process.env.CORRIERI_APP;
   try {
-    for (const percorso of ['/corrieri/registrati', '/corrieri/accedi', '/corrieri/password-dimenticata']) {
-      const r = await post(percorso, { nome: 'Marco', cognome: 'Bianchi', email: 'marco@example.com', password: 'password-giusta' });
-      assert.equal(r.status, 404, percorso);
-      assert.deepEqual(await r.json(), { errore: 'Risorsa non trovata.' });
-    }
-    assert.equal((await fetch(base + '/corrieri/me')).status, 404);
-    assert.equal((await fetch(base + '/corrieri/richieste')).status, 404);
-    assert.equal(utenti.length, 1, 'niente account creato');
-    assert.equal(inserimenti.length, 0, 'niente token');
+    // l'accesso risponde (credenziali sbagliate = 401, non 404) e le rotte protette chiedono il token (401, non 404)
+    const r = await post('/corrieri/accedi', { email: 'nessuno@example.com', password: 'password-sbagliata' });
+    assert.notEqual(r.status, 404);
+    assert.notEqual((await fetch(base + '/corrieri/me')).status, 404);
+    assert.notEqual((await fetch(base + '/corrieri/richieste')).status, 404);
   } finally {
-    process.env.CORRIERI_APP = prima;
+    if (prima === undefined) delete process.env.CORRIERI_APP;
+    else process.env.CORRIERI_APP = prima;
   }
 });

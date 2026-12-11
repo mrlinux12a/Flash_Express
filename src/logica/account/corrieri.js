@@ -1,16 +1,19 @@
-// Gli account dei corrieri (ruolo 'corriere', vedi docs/app-corrieri.md): registrazione dall'app e ricerca per email.
+// Gli account dei corrieri (ruolo 'corriere', vedi docs/app-corrieri.md): registrazione dall'app e dal sito, ricerca per email.
 //
 // Il corriere NON ha un nome utente scelto da lui: entra con l'email. Per non toccare la colonna `users.username` (obbligatoria e unica) ci si scrive
-// l'email in minuscolo: così l'unicità dell'email è garantita dal database, due registrazioni insieme non passano entrambe, e il login del sito (che
-// cerca per `username`) trova l'account e può dire "si usa dall'app". Un nome utente di un installatore non contiene mai una chiocciola (vedi
+// l'email in minuscolo: così l'unicità dell'email è garantita dal database, due registrazioni insieme non passano entrambe, e il login del sito dal lato
+// installatore (che cerca per `username`) trova l'account e può dire "non è un account installatore". Un nome utente di un installatore non contiene mai una chiocciola (vedi
 // anagrafiche.validaIscrizione), quindi i due insiemi non si sovrappongono.
 const bcrypt = require('bcryptjs');
 const db = require('../../../db');
 const { erroriNuovaPassword } = require('./password');
 
 const RUOLO_CORRIERE = 'corriere';
-// Ruoli che esistono solo nell'app: il sito non li fa entrare.
-const RUOLI_SOLO_APP = [RUOLO_CORRIERE, 'supervisore_corrieri'];
+// Ruoli che esistono solo nell'app: il sito non li fa entrare. Dal 10/12/2026 (docs/piano-corrieri-web.md, «Fase 1») il corriere entra anche dal sito;
+// resta fuori il supervisore, che non ha ancora un'area sua.
+const RUOLI_SOLO_APP = ['supervisore_corrieri'];
+// Gli account del mondo dei corrieri (il corriere e il suo supervisore): l'accesso degli installatori dell'app li rifiuta.
+const RUOLI_CORRIERI = [RUOLO_CORRIERE, ...RUOLI_SOLO_APP];
 const LUNGHEZZA_MASSIMA = 200; // come i dati anagrafici dell'installatore: nessun nome o email reale è più lungo
 const LUNGHEZZA_MASSIMA_NOME = 100;
 
@@ -32,6 +35,11 @@ function emailValida(testo) {
 // Il sito non è per questi ruoli.
 function eSoloApp(ruolo) {
   return RUOLI_SOLO_APP.includes(ruolo);
+}
+
+// Un account dei corrieri (corriere o supervisore), non un installatore né un banco.
+function eDeiCorrieri(ruolo) {
+  return RUOLI_CORRIERI.includes(ruolo);
 }
 
 // Controlla i dati della registrazione. Ritorna [{ testo, campi }] come la registrazione dell'installatore: il messaggio e i campi dell'app a cui si
@@ -94,4 +102,4 @@ async function utenteDaEmail(email) {
     .get(e, e, e);
 }
 
-module.exports = { RUOLO_CORRIERE, RUOLI_SOLO_APP, eSoloApp, normalizzaEmail, emailValida, validaRegistrazione, registra, utenteDaEmail };
+module.exports = { RUOLO_CORRIERE, RUOLI_SOLO_APP, RUOLI_CORRIERI, eSoloApp, eDeiCorrieri, normalizzaEmail, emailValida, validaRegistrazione, registra, utenteDaEmail };

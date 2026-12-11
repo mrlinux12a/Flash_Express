@@ -6,7 +6,7 @@
   const unOrdine = (n) => n + (n === 1 ? ' ordine' : ' ordini');
 %>
 <!DOCTYPE html>
-<html lang="it">
+<html lang="it"<%- typeof attrTemaBanco === 'string' ? attrTemaBanco : '' %>>
 <head>
   <%- include('../partials/comune/app_head', { titolo }) %>
 </head>

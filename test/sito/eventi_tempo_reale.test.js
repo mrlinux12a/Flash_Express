@@ -6,7 +6,7 @@ const aiuti = require('./_aiuti/server_finto');
 
 aiuti.avvia(38475);
 const {
-  banco, base, biscotti, chiedi, erroriServer, form, json,
+  banco, base, biscotti, chiedi, dbFinto, erroriServer, form, json, utenteCorriere,
 } = aiuti;
 
 // Si comincia già entrati come installatore: le prime prove contano su una sessione aperta (nel file unico di prima la lasciavano le prove di accesso).
@@ -133,6 +133,78 @@ test('eventi in tempo reale: anche il banco apre la connessione e riceve l\'even
     while (eventi.connessioniAperte(9) > 0 && Date.now() < scade) await new Promise((ok) => setTimeout(ok, 20));
     await chiedi('/logout', { method: 'POST' });
     banco.attivo = false;
+    biscotti.cookie = salvato;
+  }
+});
+
+test('eventi in tempo reale del corriere (docs/piano-corrieri-web.md «Fase 3»): la sua pagina riceve nuova_richiesta, richiesta_presa e consegna_annullata; l\'installatore no', async () => {
+  const eventi = require('../../src/logica/notifiche/eventi');
+  const avvisi = require('../../src/logica/corrieri/avvisi');
+  const push = require('../../src/logica/notifiche/push');
+  const salvato = biscotti.cookie;
+  biscotti.cookie = '';
+  const ac = new AbortController();
+  // un installatore collegato (connessione finta col suo ruolo): non deve ricevere niente dei corrieri
+  const delCliente = [];
+  const togliCliente = eventi.iscrivi(1, { write: (m) => delCliente.push(m), end() {} }, 'cliente');
+  const prepareVero = dbFinto.prepare;
+  const inviaVero = push.inviaAUtente;
+  try {
+    assert.equal((await chiedi('/login', form({ profilo: 'corriere', email: utenteCorriere.email, password: 'password-corriere' }))).status, 302);
+    const r = await chiedi('/api/eventi', { signal: ac.signal });
+    assert.equal(r.status, 200, 'il corriere apre il canale');
+    const lettore = r.body.getReader();
+    const decodifica = new TextDecoder();
+    let testo = '';
+    const leggiFinche = async (modello) => {
+      const scade = Date.now() + 3000;
+      while (!modello.test(testo) && Date.now() < scade) {
+        const { value, done } = await Promise.race([lettore.read(), new Promise((ok) => setTimeout(() => ok({ done: true }), 3000))]);
+        if (done) break;
+        testo += decodifica.decode(value);
+      }
+    };
+    await leggiFinche(/retry: 5000/);
+    assert.equal(eventi.connessioniAperte(utenteCorriere.id), 1);
+
+    // il banco conferma: avvisaNuovaRichiesta scrive 'nuova_richiesta' alle pagine dei corrieri liberi (qui il DB dice: libero solo il corriere di prova)
+    const pushInviate = [];
+    push.inviaAUtente = async (id, dati) => { pushInviate.push({ id, dati }); return 0; };
+    dbFinto.prepare = (sql) => {
+      if (/FROM request_responses rr JOIN distributors d/.test(sql)) return { get: async () => ({ nome: 'BOREA', filiale: 'Fegino' }) };
+      if (/u\.corriere_disponibile = 1/.test(sql)) return { all: async () => [{ id: utenteCorriere.id }] };
+      return prepareVero(sql);
+    };
+    await avvisi.avvisaNuovaRichiesta(41);
+    await leggiFinche(/event: nuova_richiesta\ndata: \{"risposta":41\}\n\n/);
+    assert.match(testo, /event: nuova_richiesta\ndata: \{"risposta":41\}\n\n/);
+    assert.deepEqual(pushInviate.map((x) => x.id), [utenteCorriere.id], 'e la notifica sul telefono, come prima');
+
+    // un altro corriere la prende: a tutte le pagine dei corrieri arriva 'richiesta_presa'
+    assert.equal(avvisi.richiestaTolta(41, 'presa'), 1);
+    await leggiFinche(/event: richiesta_presa\ndata: \{"risposta":41,"motivo":"presa"\}\n\n/);
+    assert.match(testo, /event: richiesta_presa\ndata: \{"risposta":41,"motivo":"presa"\}\n\n/);
+
+    // il banco elimina l'ordine della sua consegna: 'consegna_annullata' solo a lui
+    assert.equal(avvisi.consegnaAnnullata(utenteCorriere.id, 77), 1);
+    assert.equal(avvisi.consegnaAnnullata(null, 77), 0);
+    await leggiFinche(/event: consegna_annullata\ndata: \{"ordine":77\}\n\n/);
+    assert.match(testo, /event: consegna_annullata\ndata: \{"ordine":77\}\n\n/);
+
+    assert.deepEqual(delCliente, [], 'l\'installatore non riceve gli eventi dei corrieri');
+
+    // lo script del corriere li ascolta e tiene il controllo lento (8 s, 20 s a scheda nascosta)
+    const js = await (await fetch(base + '/app.js')).text();
+    for (const ev of ['nuova_richiesta', 'richiesta_presa', 'consegna_annullata']) assert.match(js, new RegExp("sorgente\\.addEventListener\\('" + ev + "'"), ev);
+    assert.match(js, /document\.hidden \? 20000 : 8000/);
+  } finally {
+    dbFinto.prepare = prepareVero;
+    push.inviaAUtente = inviaVero;
+    togliCliente();
+    ac.abort();
+    const scade = Date.now() + 2000;
+    while (eventi.connessioniAperte(utenteCorriere.id) > 0 && Date.now() < scade) await new Promise((ok) => setTimeout(ok, 20));
+    await chiedi('/logout', { method: 'POST' });
     biscotti.cookie = salvato;
   }
 });

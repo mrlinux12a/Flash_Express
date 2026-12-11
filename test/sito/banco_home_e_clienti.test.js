@@ -137,7 +137,8 @@ test('banco: stessa intestazione e stessa tendina su ogni pagina, senza "Punti v
   // intestazione e tendina così come stanno nella pagina (la voce attiva cambia da pagina a pagina)
   const testa = (t) => t.match(/<header class="banco-testa"[^>]*>[\s\S]*?<\/header>/)[0];
   const tendina = (t) => t.match(/<div class="tendina" data-menu-tendina hidden>[\s\S]*?<\/form>\s*<\/div>/)[0];
-  const senzaAttiva = (h) => h.replace(/ attiva"/g, '"').replace(/ aria-current="page"/g, '');
+  // ...e la pagina a cui torna la scelta dell'aspetto (il campo `torna` del modulo «Aspetto», che è l'indirizzo della pagina stessa)
+  const senzaAttiva = (h) => h.replace(/ attiva"/g, '"').replace(/ aria-current="page"/g, '').replace(/name="torna" value="[^"]*"/g, 'name="torna"');
   try {
     let r = await chiedi('/login', form({ username: 'banco', password: 'password-di-prova' }));
     assert.equal(r.status, 302);
@@ -160,7 +161,7 @@ test('banco: stessa intestazione e stessa tendina su ogni pagina, senza "Punti v
     // la barra e la scheda dell'utente sono identiche (a parte la voce attiva) su tutte le pagine
     for (const nome of Object.keys(pagine)) {
       assert.equal(senzaAttiva(testa(pagine[nome])), senzaAttiva(testa(pagine.home)), nome + ': intestazione');
-      assert.equal(tendina(pagine[nome]), tendina(pagine.home), nome + ': tendina');
+      assert.equal(senzaAttiva(tendina(pagine[nome])), senzaAttiva(tendina(pagine.home)), nome + ': tendina');
     }
     assert.match(testa(pagine.home), /class="banco-voce attiva" href="\/distributore"/);
     assert.match(testa(pagine.clienti), /class="banco-voce attiva" href="\/distributore\/clienti"/);

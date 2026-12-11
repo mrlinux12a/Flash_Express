@@ -31,12 +31,13 @@ if (motivoSalto) test('app dei corrieri su Postgres vero', { skip: motivoSalto }
 else eseguiProve();
 
 function eseguiProve() {
-  // L'ambiente di questa prova: l'ambiente «app», senza WhatsApp, senza chiamate alle mappe (il tragitto è la stima in linea d'aria) e con le push dirette a un invio
-  // finto. Va scritto PRIMA di caricare i moduli, che leggono il database dall'ambiente.
+  // L'ambiente di questa prova è quello del sito reale (docs/piano-corrieri-web.md, «Fase 0»): senza CORRIERI_APP e con WHATSAPP_ATTIVO=1 ancora nel .env, che
+  // non deve più contare niente. Senza chiamate alle mappe (il tragitto è la stima in linea d'aria) e con le push dirette a un invio finto. Va scritto PRIMA
+  // di caricare i moduli, che leggono il database dall'ambiente.
+  delete process.env.CORRIERI_APP;
   Object.assign(process.env, {
     DATABASE_URL: URL_PROVA,
-    CORRIERI_APP: '1',
-    WHATSAPP_ATTIVO: '0',
+    WHATSAPP_ATTIVO: '1',
     ROUTING_ATTIVO: '0',
     GOOGLE_MAPS_API_KEY: '',
     ROUTING_URL: '',
@@ -67,6 +68,14 @@ function eseguiProve() {
   const app = express();
   app.use(express.json());
   app.use('/api/v1', apiV1);
+  // Le rotte del corriere del SITO (docs/piano-corrieri-web.md «Fase 5»), con una sessione finta: l'intestazione `x-prova-corriere` dice chi è collegato.
+  // Il login vero del sito è provato altrove (test/sito/corrieri_sito.test.js); qui conta che la rotta, sullo stesso database, faccia quello che fa l'app.
+  app.use((req, res, next) => {
+    const id = Number(req.get('x-prova-corriere')) || 0;
+    req.session = { user: id ? { id, ruolo: 'corriere', username: 'prova@corriere', ragione_sociale: 'Marco Bianchi' } : null };
+    next();
+  });
+  app.use(require('../../src/routes/corriere'));
   let server;
   let base;
 
@@ -93,8 +102,27 @@ function eseguiProve() {
     return { status: r.status, json };
   };
   const conPos = (p) => `?lat=${p.lat}&lng=${p.lng}`;
+  // Un'azione JSON del sito (/corriere/api/…) fatta dal corriere `id`, con la sessione finta: { status, json }.
+  const sito = async (metodo, percorso, { id, corpo } = {}) => {
+    const r = await fetch(base.replace(/\/api\/v1$/, '') + percorso, { // `base` è l'indirizzo dell'API dell'app: il sito sta alla radice
+      method: metodo,
+      headers: { 'content-type': 'application/json', accept: 'application/json', ...(id ? { 'x-prova-corriere': String(id) } : {}) },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    });
+    let json = null;
+    try { json = await r.json(); } catch (e) { json = null; }
+    return { status: r.status, json };
+  };
   const notificheDi = (userId) => db.prepare('SELECT titolo, testo FROM notifications WHERE user_id = ? ORDER BY id').all(userId);
   const attendi = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Una pagina del sito aperta da un corriere (docs/piano-corrieri-web.md «Fase 3»): una connessione finta sul canale degli eventi, col ruolo 'corriere'.
+  // `eventi` raccoglie { tipo, dati } di quello che le arriva; `chiudi` la toglie.
+  const paginaAperta = (utenteId) => {
+    const eventiPagina = [];
+    const res = { write: (m) => { const t = /^event: (\S+)\ndata: (.*)\n\n$/.exec(m); if (t) eventiPagina.push({ tipo: t[1], dati: JSON.parse(t[2]) }); }, end() {} };
+    const chiudi = require('../../src/logica/notifiche/eventi').iscrivi(utenteId, res, 'corriere');
+    return { eventi: eventiPagina, chiudi };
+  };
   // Aspetta (al massimo 3 s) che una condizione diventi vera: le notifiche push partono senza che nessuno le aspetti.
   const finche = async (condizione) => {
     for (let i = 0; i < 60; i++) {
@@ -193,6 +221,8 @@ function eseguiProve() {
   // ---------------- la richiesta arriva ai corrieri ----------------
 
   test('il banco conferma: la richiesta aspetta un corriere, compare nell\'app e la notifica parte solo ai corrieri disponibili', async () => {
+    const pagA = paginaAperta(s.A.id);
+    const pagB = paginaAperta(s.B.id);
     const r = await richiestaConfermata();
     Object.assign(s, r);
     const risposta = await db.prepare('SELECT * FROM request_responses WHERE id = ?').get(r.rispostaId);
@@ -212,6 +242,14 @@ function eseguiProve() {
     assert.equal(s.invii[0].title, 'Nuova richiesta di consegna');
     assert.match(s.invii[0].body, /Ritiro da BOREA · Banco Genova Fegino/);
     assert.equal(s.invii[0].data.link, '/corriere/richieste/' + r.rispostaId);
+    // La pagina del sito aperta da A la riceve subito (Fase 3); quella di B (spento) no.
+    assert.deepEqual(pagA.eventi, [{ tipo: 'nuova_richiesta', dati: { risposta: r.rispostaId } }]);
+    assert.deepEqual(pagB.eventi, []);
+    pagA.chiudi();
+    pagB.chiudi();
+
+    // Con WHATSAPP_ATTIVO=1 nel .env niente parte verso il gruppo: nessun messaggio in coda.
+    assert.equal((await db.prepare('SELECT COUNT(*)::int AS n FROM whatsapp_messaggi WHERE request_id = ?').get(r.requestId)).n, 0, 'niente verso WhatsApp');
   });
 
   test('l\'elenco mostra la scheda: ditta e zona del ritiro, zona della consegna, tempo e km totali; B (spento) non vede niente', async () => {
@@ -280,14 +318,26 @@ function eseguiProve() {
     assert.equal(senzaPos.json.codice, 'posizione_mancante');
     const posFinta = await api('POST', `/corrieri/richieste/${s.rispostaId}/accetta`, { token: s.A.token, corpo: { lat: 0, lng: 0 } });
     assert.equal(posFinta.json.codice, 'posizione_mancante', '(0, 0) non è una posizione');
+    // Lo stesso dal sito (docs/piano-corrieri-web.md «Fase 5»): senza posizione, o con una posizione finta, non si accetta, e la richiesta resta com'era.
+    for (const corpo of [{}, { lat: 0, lng: 0 }, { lat: 'a', lng: 'b' }, { lat: 91, lng: 8.9 }]) {
+      const dalSito = await sito('POST', `/corriere/api/richieste/${s.rispostaId}/accetta`, { id: s.A.id, corpo });
+      assert.equal(dalSito.status, 400, JSON.stringify(corpo) + ' → ' + JSON.stringify(dalSito.json));
+      assert.equal(dalSito.json.codice, 'posizione_mancante', JSON.stringify(corpo));
+      assert.equal(dalSito.json.errore, 'Attiva la posizione per accettare le richieste.');
+    }
+    assert.equal((await sito('POST', `/corriere/api/richieste/${s.rispostaId}/accetta`, { corpo: POS_A })).status, 401, 'senza sessione');
     const spento = await api('POST', `/corrieri/richieste/${s.rispostaId}/accetta`, { token: s.B.token, corpo: POS_B });
     assert.equal(spento.status, 409);
     assert.equal(spento.json.codice, 'non_disponibile');
     assert.equal((await db.prepare('SELECT corriere_stato FROM request_responses WHERE id = ?').get(s.rispostaId)).corriere_stato, 'in_attesa', 'niente è cambiato');
 
+    const pagB = paginaAperta(s.B.id);
     const r = await api('POST', `/corrieri/richieste/${s.rispostaId}/accetta`, { token: s.A.token, corpo: POS_A });
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.equal(r.json.ok, true);
+    // Alla pagina aperta di un altro corriere la scheda sparisce subito (Fase 3).
+    assert.deepEqual(pagB.eventi, [{ tipo: 'richiesta_presa', dati: { risposta: s.rispostaId, motivo: 'presa' } }]);
+    pagB.chiudi();
     assert.ok(r.json.ordine_id > 0, 'l\'ordine è nato subito');
     s.ordineId = r.json.ordine_id;
 
@@ -297,6 +347,14 @@ function eseguiProve() {
     assert.equal(risposta.corriere_nome, 'Marco Bianchi');
     assert.ok(risposta.corriere_minuti > 0 && risposta.corriere_minuti >= 1);
     assert.ok(Number(risposta.corriere_km) > 0, 'i km fino al banco');
+    // Della posizione del corriere si salvano solo minuti e km (D2). Le sole coordinate nel database sono quelle degli indirizzi: del cantiere (orders.geo_*_consegna) e
+    // della sede dell'installatore (users.geo_*). Una colonna nuova qui va controllata: non deve tenere la posizione del corriere.
+    const colonne = await db
+      .prepare(`SELECT table_name || '.' || column_name AS c FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name IN ('request_responses', 'orders', 'users') AND column_name ~ '(^|_)(lat|lng|lon|latitudine|longitudine|posizione)($|_)'
+                 ORDER BY 1`)
+      .all();
+    assert.deepEqual(colonne.map((x) => x.c), ['orders.geo_lat_consegna', 'orders.geo_lng_consegna', 'users.geo_lat', 'users.geo_lng']);
     const richiesta = await db.prepare('SELECT stato, order_id FROM requests WHERE id = ?').get(s.requestId);
     assert.equal(richiesta.stato, 'ordinata');
     assert.equal(Number(richiesta.order_id), s.ordineId);
@@ -434,6 +492,26 @@ function eseguiProve() {
     assert.equal(elenco.json.in_corso, false, 'dopo la consegna è di nuovo libero');
   });
 
+  test('lo storico del corriere (scheda «Storico» del sito, docs/piano-corrieri-web.md «Fase 2»): la consegna fatta c\'è, con banco, installatore e km; non quelle degli altri', async () => {
+    const consegne = require('../../src/logica/corrieri/consegne');
+    const st = await consegne.storico(s.A.id, 1);
+    assert.equal(st.totale, 1);
+    assert.equal(st.pagina, 1);
+    assert.equal(st.pagine, 1);
+    const voce = st.consegne[0];
+    assert.equal(voce.ordine_id, s.ordineId);
+    assert.equal(voce.codice, '#' + s.ordineId);
+    assert.match(voce.consegnata_quando, /^\d\d\/\d\d\/\d{4} · \d\d:\d\d$/);
+    assert.ok(voce.banco.length > 0);
+    assert.equal(voce.installatore, rossi.ragione_sociale);
+    assert.ok(voce.distanza_km > 0);
+    assert.equal((await consegne.storico(s.B.id, 1)).totale, 0, 'B non ha consegne fatte');
+    assert.deepEqual((await consegne.storico(s.A.id, 2)).consegne, [], 'oltre l\'ultima pagina, vuoto');
+    const dallApp = await api('GET', '/corrieri/storico', { token: s.A.token });
+    assert.equal(dallApp.status, 200);
+    assert.deepEqual(dallApp.json, st, 'l\'API dell\'app dà lo stesso storico');
+  });
+
   // ---------------- una consegna alla volta, il primo vince ----------------
 
   test('un corriere ha una consegna sola alla volta: la seconda accettazione è rifiutata e la prende un altro', async () => {
@@ -542,7 +620,10 @@ function eseguiProve() {
     const ordineId = presa.json.ordine_id;
     assert.equal((await api('GET', '/corrieri/in-corso', { token: s.A.token })).json.consegna.ordine_id, ordineId);
 
+    const pagA = paginaAperta(s.A.id);
     await banco.eliminaOrdineDalBanco(await db.prepare('SELECT * FROM orders WHERE id = ?').get(ordineId));
+    assert.deepEqual(pagA.eventi, [{ tipo: 'consegna_annullata', dati: { ordine: ordineId } }], 'la pagina «In corso» aperta lo sa subito (Fase 3)');
+    pagA.chiudi();
     assert.deepEqual((await api('GET', '/corrieri/in-corso', { token: s.A.token })).json, { consegna: null });
     for (const azione of ['ritirato', 'consegnato']) {
       const r = await api('POST', `/corrieri/consegne/${ordineId}/${azione}`, { token: s.A.token });
@@ -571,7 +652,10 @@ function eseguiProve() {
     const elenco = (await api('GET', '/corrieri/richieste' + conPos(POS_A), { token: s.A.token })).json.richieste;
     assert.ok(elenco.length > 0 && !elenco.some((x) => x.id === rispostaId), 'la richiesta scaduta non è più nell\'elenco');
 
+    const pagB = paginaAperta(s.B.id);
     await richieste.aggiornaScadenza(requestId);
+    assert.deepEqual(pagB.eventi, [{ tipo: 'richiesta_presa', dati: { risposta: rispostaId, motivo: 'scaduta' } }], 'le pagine aperte tolgono la scheda (Fase 3)');
+    pagB.chiudi();
     assert.equal((await db.prepare('SELECT stato FROM requests WHERE id = ?').get(requestId)).stato, 'nessuna_offerta');
     assert.equal((await db.prepare('SELECT corriere_stato FROM request_responses WHERE id = ?').get(rispostaId)).corriere_stato, 'scaduto');
     assert.ok((await notificheDi(utenteBanco.id)).some((n) => n.titolo === `Nessun corriere · richiesta #${requestId}`));

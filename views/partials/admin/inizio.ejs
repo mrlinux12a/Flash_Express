@@ -1,0 +1,30 @@
+<%
+  // L'inizio di ogni pagina interna dell'area admin: il menu delle quattro zone più il Profilo (a sinistra sul computer, in alto sul telefono) e l'apertura di
+  // <main>. Si chiude con partials/admin/fine. `zone` e `attiva` arrivano dalla rotta (src/routes/admin/index.js).
+  const icone = { generale: iconaHome, idraulici: iconaClienti, banco: iconaNegozio, corrieri: iconaFurgone };
+%>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <%- include('testa', { titolo }) %>
+</head>
+<body class="adm">
+  <nav class="adm-menu" aria-label="Area admin">
+    <a class="adm-marchio" href="/admin"><span class="adm-marchio-segno" aria-hidden="true">F</span><span>Flash Delivery<small>Admin</small></span></a>
+    <div class="adm-voci">
+      <% Object.keys(zone).forEach(function (chiave) { const z = zone[chiave]; %>
+        <a href="<%= z.href %>" class="adm-voce<%= attiva === chiave ? ' attiva' : '' %>"<% if (attiva === chiave) { %> aria-current="page"<% } %>>
+          <span class="adm-voce-icona" aria-hidden="true"><%- icone[chiave] %></span><span><%= z.titolo %></span>
+        </a>
+      <% }); %>
+    </div>
+    <div class="adm-utente">
+      <a href="/admin/profilo" class="adm-voce<%= attiva === 'profilo' ? ' attiva' : '' %>"<% if (attiva === 'profilo') { %> aria-current="page"<% } %>>
+        <span class="adm-voce-icona" aria-hidden="true"><%- iconaPersona %></span><span><%= currentUser.username %></span>
+      </a>
+      <form method="POST" action="/logout">
+        <button type="submit" class="adm-voce adm-esci"><span class="adm-voce-icona" aria-hidden="true"><%- iconaEsci %></span><span>Esci</span></button>
+      </form>
+    </div>
+  </nav>
+  <main class="adm-main">

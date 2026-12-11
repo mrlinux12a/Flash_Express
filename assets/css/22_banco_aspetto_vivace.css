@@ -1,0 +1,166 @@
+/* ---------- Aspetto del banco: versione «Deciso» (richiesta del 10/12/2026) ----------
+   Più carattere ma sempre serio: barra blu notte con la scheda attiva sottolineata in ambra (l'unico colore «di marca»), colonne con la testata piena
+   del colore di fase, schede bianche con un filo di ombra e la fascia del colore di fase a sinistra, numeri e tempi grandi in Space Grotesk.
+   Niente sfumature vistose né colori saturi a tutta superficie: il colore pieno resta per i pulsanti principali e per ciò che scade. */
+:root[data-aspetto-banco="vivace"] {
+  --bt-notte: #0f1c2e;
+  --bt-notte2: #182a43;
+  --bt-ambra: #f2a33a;
+  --bt-raggio: 12px;
+  --bt-raggio-piccolo: 8px;
+  --bt-titoli: var(--bk-titoli);
+  --bt-ombra: 0 1px 2px rgba(15, 28, 46, 0.06), 0 4px 14px rgba(15, 28, 46, 0.06);
+  --sfondo: #eef1f5;
+  --bk-sfondo: #eef1f5;
+  --blu: #1f4f86;
+  --blu-scuro: #143a66;
+  --blu-chiaro: #e4ecf6;
+}
+
+/* Intestazione: blu notte, testo chiaro, scheda attiva con la riga ambra in basso. */
+[data-aspetto-banco="vivace"] .banco-testa { min-height: 68px; border-top: 0; border-bottom: 0; background: var(--bt-notte); box-shadow: 0 2px 10px rgba(15, 28, 46, 0.18); }
+[data-aspetto-banco="vivace"] .banco-ditta { color: #fff; font-family: var(--bk-titoli); font-size: 18px; font-weight: 700; letter-spacing: 0.06em; }
+[data-aspetto-banco="vivace"] .banco-filiale { color: #9fb1c8; font-size: 12.5px; }
+[data-aspetto-banco="vivace"] .banco-menu { align-self: stretch; gap: 2px; }
+[data-aspetto-banco="vivace"] .banco-voce { height: auto; min-height: 44px; padding: 0 16px; border-radius: 0; color: #c5d1e0; font-size: 14.5px; font-weight: 500; box-shadow: inset 0 -3px 0 transparent; }
+[data-aspetto-banco="vivace"] .banco-voce:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+[data-aspetto-banco="vivace"] .banco-voce.attiva { background: rgba(255, 255, 255, 0.08); color: #fff; font-weight: 600; box-shadow: inset 0 -3px 0 var(--bt-ambra); }
+[data-aspetto-banco="vivace"] .banco-voce:focus-visible,
+[data-aspetto-banco="vivace"] .banco-avatar-btn:focus-visible { outline-color: var(--bt-ambra); }
+[data-aspetto-banco="vivace"] .banco-voce-pallino { box-shadow: 0 0 0 2px var(--bt-notte); background: #e5484d; }
+[data-aspetto-banco="vivace"] .banco-voce-pallino-ordini { background: var(--bt-ambra); color: var(--bt-notte); }
+[data-aspetto-banco="vivace"] .banco-avatar-btn .avatar.avatar-40 { border: 2px solid rgba(255, 255, 255, 0.25); background: var(--bt-ambra); color: var(--bt-notte); font-weight: 800; }
+[data-aspetto-banco="vivace"] .banco-avatar-btn.attivo .avatar { box-shadow: 0 0 0 3px #fff; }
+[data-aspetto-banco="vivace"] .banco-account .tendina { border: 0; border-radius: var(--bt-raggio); box-shadow: 0 16px 40px rgba(15, 28, 46, 0.25); }
+[data-aspetto-banco="vivace"] .banco-account .tendina-testata { background: var(--bt-notte); }
+[data-aspetto-banco="vivace"] .banco-account .tendina-testata .nome { color: #fff; font-family: var(--bk-titoli); letter-spacing: 0.04em; }
+[data-aspetto-banco="vivace"] .banco-account .tendina-testata .ruolo { color: #9fb1c8; }
+[data-aspetto-banco="vivace"] .banco-avviso { background: #fff4e0; border-bottom-color: #f5d7a3; color: #7a4306; }
+[data-aspetto-banco="vivace"] .banco-avviso-punto { background: #d97706; }
+[data-aspetto-banco="vivace"] .banco-avviso-vai { border-radius: var(--bt-raggio-piccolo); }
+[data-aspetto-banco="vivace"] .banco-indietro { border: 1px solid var(--bordo); background: var(--surface); }
+
+/* ---------- Home: bacheca ---------- */
+[data-aspetto-banco="vivace"] .bacheca { padding-top: 28px; }
+[data-aspetto-banco="vivace"] .bacheca-colonne { gap: 22px; }
+[data-aspetto-banco="vivace"] .colonna { --fase: #d97706; --fase-chiaro: #fff4e0; --fase-scuro: #8a4b06; padding: 0 0 14px; overflow: hidden; border: 1px solid #dfe4eb; border-radius: 16px; background: #e6eaf0; }
+[data-aspetto-banco="vivace"] .colonna-corriere { --fase: #2563eb; --fase-chiaro: #e6eefc; --fase-scuro: #1d3f91; }
+[data-aspetto-banco="vivace"] .colonna-preparare { --fase: #0f8a5f; --fase-chiaro: #e3f5ed; --fase-scuro: #0b5c40; }
+[data-aspetto-banco="vivace"] .colonna-testa { margin-bottom: 14px; padding: 14px 16px; background: var(--fase); }
+[data-aspetto-banco="vivace"] .colonna-punto { width: 10px; height: 10px; background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3); }
+[data-aspetto-banco="vivace"] .colonna-titolo { color: #fff; font-size: 17px; font-weight: 700; letter-spacing: 0.01em; }
+[data-aspetto-banco="vivace"] .colonna-conta { min-width: 32px; height: 28px; border-radius: 8px; background: rgba(255, 255, 255, 0.22); color: #fff; font-family: var(--bk-titoli); font-size: 15px; }
+[data-aspetto-banco="vivace"] .colonna-lista { gap: 12px; padding: 0 14px; }
+[data-aspetto-banco="vivace"] .colonna-vuota { border: 1.5px dashed #c3cbd6; border-radius: var(--bt-raggio); background: rgba(255, 255, 255, 0.55); color: var(--grigio); }
+
+[data-aspetto-banco="vivace"] .scheda { position: relative; padding: 16px 16px 16px 20px; overflow: hidden; border: 0; border-radius: var(--bt-raggio); box-shadow: var(--bt-ombra); }
+[data-aspetto-banco="vivace"] .scheda::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 4px; background: var(--fase); }
+[data-aspetto-banco="vivace"] .scheda:hover { box-shadow: 0 2px 4px rgba(15, 28, 46, 0.08), 0 8px 22px rgba(15, 28, 46, 0.1); }
+[data-aspetto-banco="vivace"] .scheda-codice { color: var(--grigio); font-weight: 600; }
+[data-aspetto-banco="vivace"] .scheda-nome { font-size: 16px; font-weight: 700; }
+[data-aspetto-banco="vivace"] .scheda-cliente .avatar,
+[data-aspetto-banco="vivace"] .isp-cliente .avatar { border-radius: 10px; background: var(--fase-chiaro, #e4ecf6); color: var(--fase-scuro, #143a66); font-weight: 800; }
+[data-aspetto-banco="vivace"] .isp-cliente .avatar { background: #e4ecf6; color: #143a66; }
+[data-aspetto-banco="vivace"] .scheda-richiesta.urgente::before { background: #dc2626; }
+[data-aspetto-banco="vivace"] .timer-pillola { padding: 5px 11px; border-radius: 8px; background: #fff4e0; color: #8a4b06; font-family: var(--bk-titoli); font-size: 16px; font-weight: 700; }
+[data-aspetto-banco="vivace"] .scheda-richiesta.urgente .timer-pillola { background: #dc2626; color: #fff; }
+[data-aspetto-banco="vivace"] .timer-barra { height: 5px; background: #eef1f5; }
+[data-aspetto-banco="vivace"] .timer-barra-riempita { background: #e08a12; }
+
+[data-aspetto-banco="vivace"] .codici { padding: 10px 12px; border-radius: var(--bt-raggio-piccolo); background: #f3f5f9; }
+[data-aspetto-banco="vivace"] .codice-cod { font-weight: 600; }
+[data-aspetto-banco="vivace"] .codice-qta { color: var(--fase-scuro, var(--bk-sec)); font-weight: 700; }
+
+[data-aspetto-banco="vivace"] .btn-banco { border-radius: var(--bt-raggio-piccolo); font-size: 14px; font-weight: 600; }
+[data-aspetto-banco="vivace"] .btn-banco:focus-visible { outline-color: var(--blu); }
+[data-aspetto-banco="vivace"] .btn-banco-secondario { border-color: #d3d9e2; color: var(--testo); }
+[data-aspetto-banco="vivace"] .btn-banco-secondario:hover { border-color: #b6c0cd; background: #f5f7fa; }
+[data-aspetto-banco="vivace"] .btn-banco-rifiuta { border-color: #f1c0c0; color: #b42318; }
+[data-aspetto-banco="vivace"] .btn-banco-accetta { min-height: 46px; background: var(--bt-notte); font-size: 14.5px; font-weight: 700; letter-spacing: 0.01em; }
+[data-aspetto-banco="vivace"] .btn-banco-accetta:hover { background: var(--bt-notte2); }
+[data-aspetto-banco="vivace"] .btn-banco-ritirato { background: #0f8a5f; font-weight: 700; }
+[data-aspetto-banco="vivace"] .btn-banco-ritirato:hover { background: #0b7350; }
+
+[data-aspetto-banco="vivace"] .cerca { border: 1px solid #d7e3fb; border-radius: var(--bt-raggio-piccolo); background: #f1f6ff; }
+[data-aspetto-banco="vivace"] .cerca-titolo { color: #1d3f91; }
+[data-aspetto-banco="vivace"] .cerca-sotto { color: #3f5fa8; }
+[data-aspetto-banco="vivace"] .da-tempo { padding: 4px 10px; border-radius: 8px; background: #e6eefc; color: #1d3f91; font-family: var(--bk-titoli); font-size: 14px; font-weight: 700; }
+
+[data-aspetto-banco="vivace"] .ordine-etichetta { border-radius: 8px; background: var(--bt-notte); }
+[data-aspetto-banco="vivace"] .ordine-etichetta-tit { color: var(--bt-ambra); opacity: 1; }
+[data-aspetto-banco="vivace"] .arrivo { border: 1px solid #c9eadb; border-radius: var(--bt-raggio-piccolo); background: #eefaf4; color: #0b5c40; }
+[data-aspetto-banco="vivace"] .arrivo-tempo { font-size: 28px; }
+[data-aspetto-banco="vivace"] .arrivo .timer-barra { background: #cdeadc; }
+[data-aspetto-banco="vivace"] .arrivo .timer-barra-riempita { background: #0f8a5f; }
+[data-aspetto-banco="vivace"] .arrivo.arrivato { border-color: #0f8a5f; background: #0f8a5f; }
+
+/* ---------- Popup «Ispeziona» ---------- */
+[data-aspetto-banco="vivace"] .isp-overlay { background: rgba(15, 28, 46, 0.55); }
+[data-aspetto-banco="vivace"] .isp-pannello { border-top: 6px solid var(--bt-notte); border-radius: 16px; }
+[data-aspetto-banco="vivace"] .isp-pillola { border-radius: 6px; background: #fff4e0; color: #8a4b06; }
+[data-aspetto-banco="vivace"] .isp-pillola-attesa_corriere { background: #e6eefc; color: #1d3f91; }
+[data-aspetto-banco="vivace"] .isp-pillola-da_preparare { background: #e3f5ed; color: #0b5c40; }
+[data-aspetto-banco="vivace"] .isp-titolo { font-family: var(--bk-titoli); font-size: 24px; }
+[data-aspetto-banco="vivace"] .isp-x { border-color: #d3d9e2; border-radius: 10px; }
+[data-aspetto-banco="vivace"] .isp-cliente { border-color: #dfe4eb; border-radius: var(--bt-raggio); }
+[data-aspetto-banco="vivace"] .isp-eti { color: var(--grigio); }
+[data-aspetto-banco="vivace"] .isp-tempo { border-radius: var(--bt-raggio); background: #fff4e0; color: #8a4b06; }
+[data-aspetto-banco="vivace"] .isp-tempo-conferma.urgente { background: #dc2626; color: #fff; }
+[data-aspetto-banco="vivace"] .isp-tempo-conferma.urgente .timer-barra { background: rgba(255, 255, 255, 0.35); }
+[data-aspetto-banco="vivace"] .isp-tempo-conferma.urgente .timer-barra-riempita { background: #fff; }
+[data-aspetto-banco="vivace"] .isp-tempo-corriere { background: #f1f6ff; color: #1d3f91; }
+[data-aspetto-banco="vivace"] .isp-tempo-preparare { background: #eefaf4; color: #0b5c40; }
+[data-aspetto-banco="vivace"] .isp-tempo-preparare.arrivato { background: #0f8a5f; }
+[data-aspetto-banco="vivace"] .isp-tempo-chiuso { background: #f3f5f9; }
+[data-aspetto-banco="vivace"] .isp-tabella-box { border-color: #dfe4eb; border-radius: var(--bt-raggio); }
+[data-aspetto-banco="vivace"] .isp-tabella th { background: #f3f5f9; color: var(--grigio); }
+[data-aspetto-banco="vivace"] .isp-tabella td { border-top-color: #edf0f4; }
+[data-aspetto-banco="vivace"] .isp-tabella small,
+[data-aspetto-banco="vivace"] .isp-listino { color: var(--grigio); }
+[data-aspetto-banco="vivace"] .isp-qta { border-radius: 6px; background: var(--bt-notte); color: #fff; }
+[data-aspetto-banco="vivace"] .isp-piede { background: var(--bt-notte); color: #fff; }
+[data-aspetto-banco="vivace"] .isp-piede-eti,
+[data-aspetto-banco="vivace"] .isp-piede-iva { color: #9fb1c8; }
+
+/* ---------- Pagine interne: clienti, storico, richiesta, ordine, anagrafica ---------- */
+[data-aspetto-banco="vivace"] .cli-titolo,
+[data-aspetto-banco="vivace"] .sto-titolo,
+[data-aspetto-banco="vivace"] .ric-titolo,
+[data-aspetto-banco="vivace"] .ab-h1,
+[data-aspetto-banco="vivace"] .cli-nome-grande { font-size: 30px; font-weight: 700; letter-spacing: -0.01em; }
+[data-aspetto-banco="vivace"] .cli-sezione-titolo,
+[data-aspetto-banco="vivace"] .cli-scheda-titolo,
+[data-aspetto-banco="vivace"] .ric-h2,
+[data-aspetto-banco="vivace"] .ab-titolo,
+[data-aspetto-banco="vivace"] .mc-titolo { font-size: 17px; font-weight: 700; }
+[data-aspetto-banco="vivace"] .cli-tabella,
+[data-aspetto-banco="vivace"] .cli-scheda,
+[data-aspetto-banco="vivace"] .sto-tabella,
+[data-aspetto-banco="vivace"] .sto-d-scheda,
+[data-aspetto-banco="vivace"] .sto-vuoto,
+[data-aspetto-banco="vivace"] .ric-scheda,
+[data-aspetto-banco="vivace"] .mc-card,
+[data-aspetto-banco="vivace"] .ab-card { border-color: #e3e7ed; border-radius: 14px; box-shadow: var(--bt-ombra); }
+[data-aspetto-banco="vivace"] .ric-totale,
+[data-aspetto-banco="vivace"] .ord-piede,
+[data-aspetto-banco="vivace"] .sto-d-piede { border-radius: 0 0 14px 14px; }
+[data-aspetto-banco="vivace"] .sto-testa,
+[data-aspetto-banco="vivace"] .ric-tab-testa,
+[data-aspetto-banco="vivace"] .ord-tab-testa { background: #f3f5f9; color: #4f5966; }
+[data-aspetto-banco="vivace"] .sto-giorno { background: #f8f9fb; }
+[data-aspetto-banco="vivace"] .sto-giorno strong { font-family: var(--bk-titoli); }
+[data-aspetto-banco="vivace"] .sto-scheda.attiva { border-color: var(--bt-notte); background: var(--bt-notte); }
+[data-aspetto-banco="vivace"] .sto-periodo a.attivo { color: var(--bt-notte); }
+[data-aspetto-banco="vivace"] .cli-verifica,
+[data-aspetto-banco="vivace"] .sto-d-vai,
+[data-aspetto-banco="vivace"] .ric-btn,
+[data-aspetto-banco="vivace"] .ord-prepara-btn,
+[data-aspetto-banco="vivace"] .ord-stampa-btn,
+[data-aspetto-banco="vivace"] .ab-annulla,
+[data-aspetto-banco="vivace"] .ab-salva,
+[data-aspetto-banco="vivace"] .ab-esci { border-radius: 10px; }
+[data-aspetto-banco="vivace"] .ord-prepara-btn { background: #0f8a5f; box-shadow: 0 4px 12px rgba(15, 138, 95, 0.25); }
+[data-aspetto-banco="vivace"] .ord-prepara-btn:hover { background: #0b7350; }
+[data-aspetto-banco="vivace"] .ric-totale-cifra,
+[data-aspetto-banco="vivace"] .ord-totale dd,
+[data-aspetto-banco="vivace"] .mc-totale-val { font-family: var(--bk-titoli); }

@@ -1,0 +1,15 @@
+<%
+  // Una richiesta che il corriere non può più prendere (GET /corriere/richieste/:id con 410, docs/piano-corrieri-web.md «Fase 2»): un altro corriere l'ha già
+  // accettata, oppure è scaduta. `titolo` e `messaggio` vengono dalla logica (consegne.dettaglioRichiesta).
+%>
+<%- include('../partials/corriere/inizio', { titolo, scheda }) %>
+  <header class="cor-testa">
+    <a class="cor-indietro" href="/corriere"><span aria-hidden="true"><%- iconaIndietro %></span>Richieste</a>
+  </header>
+  <section class="cor-vuoto">
+    <span class="cor-vuoto-icona" aria-hidden="true"><%- iconaAvviso %></span>
+    <h1><%= titolo %></h1>
+    <p><%= messaggio %></p>
+    <a class="cor-btn" href="/corriere">Torna alle richieste</a>
+  </section>
+<%- include('../partials/corriere/fine') %>

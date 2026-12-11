@@ -327,10 +327,8 @@ async function reinviaRichiesta(requestId, { metodoPagamento = pagamenti.METODO_
         WHERE request_id = ?`
     ).run(requestId);
 
-    // App dei corrieri: il corriere e i km di prima non valgono più (colonne presenti solo nel database dell'ambiente «app»).
-    if (modalita.appAttiva()) {
-      await db.prepare('UPDATE request_responses SET corriere_id = NULL, corriere_km = NULL, consegna_km = NULL WHERE request_id = ?').run(requestId);
-    }
+    // Corrieri dell'app e del sito: il corriere e i km di prima non valgono più.
+    await db.prepare('UPDATE request_responses SET corriere_id = NULL, corriere_km = NULL, consegna_km = NULL WHERE request_id = ?').run(requestId);
 
     await db.prepare(
       `DELETE FROM request_response_items WHERE response_id IN
@@ -479,7 +477,7 @@ async function chiudiFinestraRisposte(richiesta) {
     const senzaCorriere = await db.prepare(
       `UPDATE request_responses SET corriere_stato = 'scaduto'
         WHERE request_id = ? AND corriere_stato = 'in_attesa'
-        RETURNING distributor_id`
+        RETURNING id, distributor_id`
     ).all(requestId);
     const rimborsato = await pagamenti.rimborsa(requestId);
     return {
@@ -487,11 +485,14 @@ async function chiudiFinestraRisposte(richiesta) {
       rimborsato,
       bancoNonRisposto: nonRisposto.map((r) => r.distributor_id),
       bancoSenzaCorriere: senzaCorriere.map((r) => r.distributor_id),
+      risposteSenzaCorriere: senzaCorriere.map((r) => r.id),
     };
   });
 
   const esito = await chiudi();
   if (!esito) return false;
+  // Le pagine aperte dei corrieri tolgono la scheda della richiesta scaduta (docs/piano-corrieri-web.md «Fase 3»).
+  for (const id of esito.risposteSenzaCorriere) require('../corrieri/avvisi').richiestaTolta(id, 'scaduta');
   // Il messaggio nel gruppo sparisce, così nessuno può più rispondere "preso".
   if (esito.corrieriScaduti) {
     await whatsapp.ritiraRichiesta(requestId).catch((err) => console.error('[richieste] WhatsApp, ritiro messaggio:', err.message));
@@ -773,7 +774,7 @@ async function rispondi(
   const tuttoCoperto = coperture.every((r) => r.quantita_disponibile === r.quantita_richiesta);
   const esito = pezziDisponibili === 0 ? 'non_disponibile' : 'confermato';
   const copertura = tuttoCoperto ? 'totale' : 'parziale';
-  // Con il gruppo WhatsApp acceso, o con l'app dei corrieri (modalita_corrieri.js), la conferma aspetta un corriere prima di arrivare all'installatore.
+  // La conferma aspetta sempre un corriere dell'app o del sito prima di arrivare all'installatore (modalita_corrieri.js).
   const attesaCorriere = esito === 'confermato' && modalita.conCorriere();
 
   // Il tempo di consegna non può precedere quello di partenza.
@@ -896,26 +897,17 @@ async function rispondi(
       stima.minuti,
       risposta.id
     );
-    // App dei corrieri: i km del tragitto banco → cantiere servono alle schede dell'app (src/logica/corrieri/consegne.js). La colonna c'è solo nel database
-    // dell'ambiente «app», quindi si scrive a parte e solo lì.
-    if (modalita.appAttiva() && stima.km !== null && stima.km !== undefined) {
+    // I km del tragitto banco → cantiere servono alle schede dei corrieri (src/logica/corrieri/consegne.js).
+    if (stima.km !== null && stima.km !== undefined) {
       await db.prepare('UPDATE request_responses SET consegna_km = ? WHERE id = ?').run(stima.km, risposta.id);
     }
 
-    // Con il corriere l'installatore non sa ancora niente: nessun ordine e nessuna notifica finché
-    // nel gruppo qualcuno non scrive "preso <minuti>" (corriereHaPreso), o finché un corriere dell'app non accetta (corriereAccetta). Se la finestra scade
-    // prima, la risposta si ritira da sola e il pagamento torna all'installatore.
+    // Con il corriere l'installatore non sa ancora niente: nessun ordine e nessuna notifica finché un corriere dell'app o del sito non accetta
+    // (corriereAccetta). Se la finestra scade prima, la risposta si ritira da sola e il pagamento torna all'installatore.
     if (attesaCorriere) {
-      if (modalita.appAttiva()) {
-        // Niente messaggio su WhatsApp: la richiesta compare nell'app dei corrieri disponibili, e a loro arriva una notifica (senza aspettarla: non lancia mai).
-        require('../corrieri/avvisi').avvisaNuovaRichiesta(risposta.id).catch(() => {});
-      } else {
-        try {
-          await whatsapp.accodaRitiroConsegna(requestId, risposta.id);
-        } catch (err) {
-          console.error(`[richieste] WhatsApp: messaggio non accodato per la richiesta ${requestId}:`, err.message);
-        }
-      }
+      // Niente messaggio su WhatsApp (docs/piano-corrieri-web.md, «Fase 0»): la richiesta compare ai corrieri disponibili, e a loro arriva una notifica
+      // (senza aspettarla: non lancia mai).
+      require('../corrieri/avvisi').avvisaNuovaRichiesta(risposta.id).catch(() => {});
       return { ok: true, esito, copertura, attesaCorriere: true };
     }
 

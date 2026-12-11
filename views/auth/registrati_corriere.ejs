@@ -1,0 +1,65 @@
+<%
+  // Registrazione del corriere (GET/POST /registrati-corriere, docs/piano-corrieri-web.md «Fase 1»): nome, cognome, email e password, come nell'app. Dopo un
+  // errore del server il modulo torna com'era (le password no) con i campi sbagliati segnati (`campiErrore`). Il selettore in cima non continua la
+  // registrazione dell'altro tipo: «Installatore» porta all'accesso dell'installatore, come nell'app.
+  const v = (campo) => (typeof dati[campo] === 'string' ? dati[campo] : '');
+  const sbagliato = (campo) => campiErrore.indexOf(campo) !== -1;
+%>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <%- include('../partials/comune/app_head', { titolo }) %>
+</head>
+<body data-loggato="0">
+  <main class="acc" data-profilo="corriere">
+    <nav class="acc-profili" aria-label="Tipo di account">
+      <a href="/login"><span class="acc-profili-icona" aria-hidden="true"><%- iconaCasco %></span>Installatore</a>
+      <a href="/registrati-corriere" class="attiva" aria-current="page"><span class="acc-profili-icona" aria-hidden="true"><%- iconaFurgone %></span>Corriere</a>
+    </nav>
+
+    <header class="acc-testata">
+      <span class="acc-icona" aria-hidden="true"><%- iconaFurgone %></span>
+      <div class="acc-occhiello">Flash Delivery</div>
+      <h1 class="acc-titolo">Diventa corriere</h1>
+      <p class="acc-sotto">Ricevi le richieste di consegna vicino a te: ritiri il materiale al banco e lo porti in cantiere.</p>
+    </header>
+
+    <nav class="acc-schede" aria-label="Accesso o registrazione">
+      <a href="/login?profilo=corriere">Accedi</a>
+      <a href="/registrati-corriere" class="attiva" aria-current="page">Registrati</a>
+    </nav>
+
+    <% if (errori.length) { %>
+      <div class="errore" role="alert">
+        <strong>Controlla questi punti:</strong>
+        <ul class="errore-elenco">
+          <% errori.forEach(function (e) { %><li><%= e %></li><% }); %>
+        </ul>
+      </div>
+    <% } %>
+
+    <form method="POST" action="/registrati-corriere">
+      <%- include('../partials/comune/acc_campo', {
+        id: 'nome', etichetta: 'Nome', valore: v('nome'), sbagliato: sbagliato('nome'),
+        attributi: { maxlength: 100, autocomplete: 'given-name', required: true },
+      }) %>
+      <%- include('../partials/comune/acc_campo', {
+        id: 'cognome', etichetta: 'Cognome', valore: v('cognome'), sbagliato: sbagliato('cognome'),
+        attributi: { maxlength: 100, autocomplete: 'family-name', required: true },
+      }) %>
+      <%- include('../partials/comune/acc_campo', {
+        id: 'email', etichetta: 'Email', tipo: 'email', valore: v('email'), sbagliato: sbagliato('email'), hint: 'La userai per accedere.',
+        attributi: { placeholder: 'nome@esempio.it', maxlength: 200, autocomplete: 'email', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', required: true },
+      }) %>
+      <%- include('../partials/comune/acc_campo', {
+        id: 'password', etichetta: 'Password', tipo: 'password', sbagliato: sbagliato('password'), hint: 'Almeno 8 caratteri.',
+        attributi: { autocomplete: 'new-password', minlength: 8, maxlength: 72, required: true },
+      }) %>
+      <button class="acc-btn" type="submit">Crea l’account</button>
+    </form>
+
+    <p class="acc-fondo">Hai già un account? <a href="/login?profilo=corriere">Accedi</a></p>
+  </main>
+  <script src="<%= asset('/app.js') %>" defer></script>
+</body>
+</html>

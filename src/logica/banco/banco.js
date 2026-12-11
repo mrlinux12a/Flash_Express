@@ -153,7 +153,10 @@ async function eliminaOrdineDalBanco(ordine) {
     await db.prepare('DELETE FROM orders WHERE id = ?').run(ordine.id);
     return rimborsato;
   });
-  return elimina();
+  const rimborsato = await elimina();
+  // Il corriere che l'aveva presa, con la pagina «In corso» aperta, lo sa subito (docs/piano-corrieri-web.md «Fase 3»).
+  if (ordine.corriere_id) require('../corrieri/avvisi').consegnaAnnullata(ordine.corriere_id, ordine.id);
+  return rimborsato;
 }
 
 // Elimina una richiesta dal banco (solo per lui: sparisce da "da confermare" e dal suo storico). Se un altro banco l'ha già ordinata, o ci sono altre
@@ -173,6 +176,11 @@ async function eliminaRichiestaDalBanco(richiesta, risposta) {
     }
   });
   await elimina();
+  // Le pagine aperte dei corrieri (docs/piano-corrieri-web.md «Fase 3»): la richiesta che aspettava un corriere sparisce dagli elenchi; se un corriere l'aveva già
+  // presa, la sua consegna non c'è più.
+  const avvisi = require('../corrieri/avvisi');
+  if (risposta.corriere_stato === 'in_attesa') avvisi.richiestaTolta(risposta.id, 'eliminata');
+  if (risposta.corriere_stato === 'preso' && risposta.corriere_id) avvisi.consegnaAnnullata(risposta.corriere_id, null);
 }
 
 module.exports = {

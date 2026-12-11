@@ -11,6 +11,7 @@ const webPush = require('../logica/notifiche/web_push');
 const { TESTO_DISPONIBILITA } = require('../logica/catalogo/prodotto_json');
 const { contaCarrello } = require('../logica/ordini/carrello_sessione');
 const { letturaBanco, intestazioneBanco } = require('../logica/banco/banco');
+const { temaDaCookie } = require('../comune/tema_banco');
 
 // Rende disponibili utente, funzioni di aiuto e contatori a tutte le viste (res.locals). Una pagina non deve mai rompersi perché una di queste letture
 // è fallita: gli errori si scrivono nel log e la parte relativa resta vuota.
@@ -75,6 +76,10 @@ async function contestoViste(req, res, next) {
   res.locals.profiloCliente = profiloCliente;
   res.locals.bancoTesta = bancoTesta;
   res.locals.percorso = req.path; // la voce attiva dell'intestazione del banco si sceglie da qui
+  // Aspetto delle pagine del banco (src/comune/tema_banco.js): «sobrio» o «vivace», dal cookie del browser. Le viste lo scrivono sul tag <html>
+  // (`data-aspetto-banco`, già pronto in attrTemaBanco) e i pezzi 20-22 di assets/css ci si appoggiano. Per gli altri ruoli resta vuoto.
+  res.locals.temaBanco = utente && utente.ruolo === 'distributore' ? temaDaCookie(req.headers.cookie) : '';
+  res.locals.attrTemaBanco = res.locals.temaBanco ? ' data-aspetto-banco="' + res.locals.temaBanco + '"' : '';
   // Notifiche ad app chiusa (src/logica/notifiche/web_push.js): la chiave pubblica con cui il browser si iscrive (vuota = le push sono spente) e l'iscrizione che il
   // server già ha per QUESTA sessione. Le legge assets/js dai <meta> di partials/comune/app_head.ejs: se l'iscrizione del browser è un'altra (primo
   // accesso, nuovo login, uscita e rientro) la manda di nuovo; senza questo confronto servirebbe una chiamata a ogni pagina.

@@ -36,40 +36,26 @@ async function conAmbiente(variabili, prova) {
   }
 }
 
-// ---------------- interruttore dei due ambienti ----------------
+// ---------------- corrieri sempre accesi (docs/piano-corrieri-web.md, «Fase 0») ----------------
 
-test('ambiente reale (WhatsApp) o senza corrieri: l\'app dei corrieri è spenta e tutto resta come prima', async () => {
-  await conAmbiente({ CORRIERI_APP: undefined, WHATSAPP_ATTIVO: '1' }, () => {
-    assert.equal(modalita.appAttiva(), false);
-    assert.equal(modalita.conCorriere(), true, 'con WhatsApp acceso la conferma del banco aspetta un corriere');
-    assert.equal(modalita.erroreConfigurazione(), null);
-  });
-  await conAmbiente({ CORRIERI_APP: undefined, WHATSAPP_ATTIVO: undefined }, () => {
-    assert.equal(modalita.conCorriere(), false, 'senza nessun canale l\'ordine nasce subito');
-    assert.equal(modalita.erroreConfigurazione(), null);
-  });
-  await conAmbiente({ CORRIERI_APP: '0', WHATSAPP_ATTIVO: '1' }, () => {
-    assert.equal(modalita.appAttiva(), false, 'solo "1" accende l\'app');
-  });
+test('i corrieri dell\'app e del sito sono accesi qualunque cosa dica il .env, e la conferma del banco li aspetta sempre', async () => {
+  for (const variabili of [
+    { CORRIERI_APP: undefined, WHATSAPP_ATTIVO: undefined },
+    { CORRIERI_APP: undefined, WHATSAPP_ATTIVO: '1' },
+    { CORRIERI_APP: '0', WHATSAPP_ATTIVO: '0' },
+    { CORRIERI_APP: '1', WHATSAPP_ATTIVO: '1' },
+  ]) {
+    await conAmbiente(variabili, () => {
+      assert.equal(modalita.appAttiva(), true, JSON.stringify(variabili));
+      assert.equal(modalita.conCorriere(), true, JSON.stringify(variabili));
+    });
+  }
 });
 
-test('ambiente app: i corrieri usano l\'app e la conferma del banco li aspetta', async () => {
-  await conAmbiente({ CORRIERI_APP: '1', WHATSAPP_ATTIVO: '0' }, () => {
-    assert.equal(modalita.appAttiva(), true);
-    assert.equal(modalita.conCorriere(), true);
-    assert.equal(modalita.erroreConfigurazione(), null);
-  });
-  await conAmbiente({ CORRIERI_APP: ' 1 ', WHATSAPP_ATTIVO: undefined }, () => {
-    assert.equal(modalita.appAttiva(), true, 'gli spazi attorno non contano');
-  });
-});
-
-test('app dei corrieri e WhatsApp accesi insieme: configurazione rifiutata (il server non parte)', async () => {
-  await conAmbiente({ CORRIERI_APP: '1', WHATSAPP_ATTIVO: '1' }, () => {
-    const errore = modalita.erroreConfigurazione();
-    assert.match(errore, /CORRIERI_APP=1 e WHATSAPP_ATTIVO=1/);
-    assert.match(errore, /docs\/ambienti\.md/);
-  });
+test('WHATSAPP_ATTIVO=1 nel .env si segnala soltanto (il server parte e il gruppo non si collega)', async () => {
+  await conAmbiente({ WHATSAPP_ATTIVO: '1' }, () => assert.equal(modalita.whatsappIgnorato(), true));
+  await conAmbiente({ WHATSAPP_ATTIVO: undefined }, () => assert.equal(modalita.whatsappIgnorato(), false));
+  assert.equal(modalita.erroreConfigurazione, undefined, 'il controllo «app e WhatsApp insieme» non esiste più');
 });
 
 // ---------------- posizione del telefono ----------------

@@ -10,6 +10,7 @@ const anagraficaBanco = require('../../logica/banco/anagrafica');
 const emailModulo = require('../../logica/notifiche/email');
 const { accessoBloccato, registraAccessoFallito, accessoRiuscito } = require('../../logica/account/limite_login');
 const { rileggiIntestazioneBanco } = require('../../logica/banco/banco');
+const temaBanco = require('../../comune/tema_banco');
 
 const router = creaRouter();
 
@@ -107,6 +108,15 @@ router.post('/distributore/anagrafica/password', requireRole('distributore'), as
 router.post('/distributore/anagrafica/email-richieste', requireRole('distributore'), async (req, res) => {
   await anagraficaBanco.salvaEmailNuoveRichieste(req.session.user.distributor_id, req.body.acceso === true || req.body.acceso === '1' || req.body.acceso === 1);
   res.json({ ok: true });
+});
+
+// Aspetto delle pagine del banco («Sobrio» o «Deciso», dalla tendina del cerchio): si scrive nel cookie di questo browser per un anno e si torna alla pagina
+// da cui si è scelto (`torna`, solo un percorso del banco: mai un indirizzo esterno). Vedi src/comune/tema_banco.js.
+router.post('/distributore/tema', requireRole('distributore'), (req, res) => {
+  const tema = temaBanco.eTema(req.body.tema) ? req.body.tema : temaBanco.PREDEFINITO;
+  res.cookie(temaBanco.NOME_COOKIE, tema, { maxAge: 365 * 24 * 3600 * 1000, httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/' });
+  const torna = typeof req.body.torna === 'string' && /^\/distributore(?:[/?#][^\s\\]*)?$/.test(req.body.torna) && !req.body.torna.startsWith('//') ? req.body.torna : '/distributore';
+  res.redirect(303, torna);
 });
 
 module.exports = router;

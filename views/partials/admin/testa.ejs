@@ -1,0 +1,9 @@
+<%# La testa di ogni pagina dell'area admin (docs/piano-admin.md): niente manifest né service worker del sito, niente app.js; solo public/admin.css.
+    Aspetto provvisorio della fase 1: si sostituisce con il disegno di Claude Design (fase 3). %>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#111827">
+<link rel="icon" href="/icons/icona-192.png" type="image/png">
+<title><%= typeof titolo !== 'undefined' ? titolo : 'Admin · Flash Delivery' %></title>
+<link rel="stylesheet" href="<%= asset('/admin.css') %>">

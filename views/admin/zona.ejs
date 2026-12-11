@@ -1,0 +1,22 @@
+<%# Una delle quattro zone dell'area admin (GET /admin, /admin/idraulici, /admin/banco, /admin/corrieri). Fase 1: lo scheletro, con i riquadri di quello
+    che arriverà. I numeri ci sono già in JSON su /admin/api/… (fase 2); il disegno vero arriva con la fase 3 (docs/piano-admin.md). %>
+<%- include('../partials/admin/inizio', { titolo, zone, attiva }) %>
+  <header class="adm-testa">
+    <div>
+      <h1><%= zona.titolo %></h1>
+      <p class="adm-sotto"><%= zona.sottotitolo %></p>
+    </div>
+    <div class="adm-periodo" aria-label="Periodo (in arrivo)">
+      <span class="adm-pillola attiva">Oggi</span><span class="adm-pillola">7 giorni</span><span class="adm-pillola">30 giorni</span>
+    </div>
+  </header>
+  <section class="adm-griglia">
+    <% zona.blocchi.forEach(function (b) { %>
+      <article class="adm-riquadro">
+        <h2><%= b[0] %></h2>
+        <p><%= b[1] %></p>
+        <span class="adm-in-arrivo">In arrivo</span>
+      </article>
+    <% }); %>
+  </section>
+<%- include('../partials/admin/fine') %>

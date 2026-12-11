@@ -9,7 +9,7 @@
 // La risposta alla richiesta è SEMPRE la stessa, che l'account esista o no (niente elenco di chi è iscritto), e l'invio dell'email non si aspetta: nemmeno
 // il tempo di risposta dice qualcosa. Vale per i clienti (gli installatori, dal sito) e per i corrieri (dall'app, 06/11/2026): banco e agente hanno altri canali.
 // La richiesta cerca solo gli account del tipo del canale (il sito non manda email ai corrieri e l'app non ai clienti), mentre il link scelto dall'email vale
-// per entrambi. Senza email nell'account (o senza SMTP configurato, vedi src/logica/notifiche/email.js) non parte niente: in quel caso resta solo il supporto.
+// per entrambi. Dall'11/12/2026 anche i titolari dell'area admin (ruolo 'admin', docs/piano-admin.md): richiesta e link solo dal loro indirizzo. Senza email nell'account (o senza SMTP configurato, vedi src/logica/notifiche/email.js) non parte niente: in quel caso resta solo il supporto.
 const crypto = require('crypto');
 const db = require('../../../db');
 const email = require('../notifiche/email');
@@ -78,24 +78,29 @@ async function richiedi(identificativo, { baseUrl, invia = email.inviaRecuperoPa
   return { trovati: accounts.length, consegne };
 }
 
-// L'account a cui appartiene il codice, se il link è ancora buono (non scaduto, non usato, account attivo): { recupero_id, id, username } o null.
-async function accountDaCodice(codice) {
+// I ruoli i cui link valgono sul sito degli installatori. L'area admin (src/routes/admin) passa ['admin']: un link di un titolare vale solo sul suo indirizzo e
+// quello di un installatore non vale là.
+const RUOLI_SITO = ['cliente', 'corriere'];
+
+// L'account a cui appartiene il codice, se il link è ancora buono (non scaduto, non usato, account attivo, ruolo fra `ruoli`): { recupero_id, id, username } o null.
+async function accountDaCodice(codice, ruoli = RUOLI_SITO) {
   if (!codiceBenFatto(codice)) return null;
   const riga = await db
     .prepare(
       `SELECT r.id AS recupero_id, u.id, u.username
          FROM recupero_password r
          JOIN users u ON u.id = r.user_id
-        WHERE r.token_hash = ? AND r.usato_il IS NULL AND r.scade_il > NOW() AND u.attivo = 1 AND u.ruolo IN ('cliente', 'corriere')`
+        WHERE r.token_hash = ? AND r.usato_il IS NULL AND r.scade_il > NOW() AND u.attivo = 1 AND u.ruolo = ANY(?::text[])`
     )
-    .get(hashCodice(codice));
+    .get(hashCodice(codice), ruoli);
   return riga || null;
 }
 
-// Sceglie la nuova password. Ritorna { ok: true, username } | { ok: false, nonValido: true } (link scaduto, già usato o inventato) | { ok: false, errori }.
+// Sceglie la nuova password. Ritorna { ok: true, id, username } | { ok: false, nonValido: true } (link scaduto, già usato o inventato) | { ok: false, errori }.
 // Il link si "consuma" nella stessa transazione che cambia la password: due invii insieme non la cambiano due volte e un guasto non brucia il link.
-async function reimposta(codice, { nuova, ripeti } = {}) {
-  const account = await accountDaCodice(codice);
+// `ruoli`: come in accountDaCodice.
+async function reimposta(codice, { nuova, ripeti } = {}, ruoli = RUOLI_SITO) {
+  const account = await accountDaCodice(codice, ruoli);
   if (!account) return { ok: false, nonValido: true };
   const errori = erroriNuovaPassword(nuova, ripeti);
   if (Object.keys(errori).length) return { ok: false, errori };
@@ -111,7 +116,7 @@ async function reimposta(codice, { nuova, ripeti } = {}) {
     // Nessuna sessione da tenere: chi sta reimpostando non è collegato, e se lo era (qualcun altro, un'altra scheda) esce anche lui.
     await scriviNuovaPassword(account.id, nuova, '');
   })();
-  return consumato ? { ok: true, username: account.username } : { ok: false, nonValido: true };
+  return consumato ? { ok: true, id: account.id, username: account.username } : { ok: false, nonValido: true };
 }
 
-module.exports = { VALIDITA_MIN, richiedi, accountDaCodice, reimposta, hashCodice };
+module.exports = { VALIDITA_MIN, RUOLI_SITO, richiedi, accountDaCodice, reimposta, hashCodice };

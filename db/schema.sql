@@ -765,3 +765,12 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS corriere_disponibile INTEGER NOT NULL
 ALTER TABLE request_responses ADD COLUMN IF NOT EXISTS consegna_km NUMERIC(6,1);
 ALTER TABLE request_responses ADD COLUMN IF NOT EXISTS corriere_km NUMERIC(6,1);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS ritirato_il TIMESTAMPTZ;
+
+-- Area admin dei titolari (11/12/2026, docs/piano-admin.md)
+-- Il ruolo 'admin' e' quello dei titolari dell'azienda, che entrano SOLO da admin.consegneincantiere.it (mai dal sito degli installatori; il vecchio 'agente' non
+-- entra nell'area admin). `deve_cambiare_password`: 1 = al prossimo accesso la prima pagina e' "Cambia password" (lo imposta scripts/setup/crea_admin.js con la
+-- password iniziale), 0 = no; torna a 0 quando l'utente sceglie la sua. Gli altri ruoli la lasciano a 0. Nessun dato esistente cambia. Il blocco si puo' rilanciare.
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_ruolo_check;
+ALTER TABLE users ADD CONSTRAINT users_ruolo_check
+  CHECK (ruolo IN ('cliente', 'agente', 'distributore', 'corriere', 'supervisore_corrieri', 'admin'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS deve_cambiare_password INTEGER NOT NULL DEFAULT 0;

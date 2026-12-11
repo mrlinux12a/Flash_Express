@@ -1,0 +1,58 @@
+<%
+  // Scheda «Profilo» del corriere (GET /corriere/profilo, docs/piano-corrieri-web.md «Fase 2»): nome, email, «Avvisi sul telefono» («Fase 4»), cambio password
+  // (POST /corriere/profilo/password, le stesse regole dell'installatore) e «Esci», che spegne anche «Sei disponibile».
+  const errP = erroriPassword || {};
+  const conErrori = Object.keys(errP).length > 0;
+%>
+<%- include('../partials/corriere/inizio', { titolo, scheda }) %>
+  <header class="cor-testa">
+    <h1 class="cor-titolo">Profilo</h1>
+  </header>
+
+  <section class="cor-scheda-box">
+    <dl class="cor-riepilogo">
+      <div><dt>Nome</dt><dd><%= currentUser.ragione_sociale %></dd></div>
+      <div><dt>Email</dt><dd><%= currentUser.username %></dd></div>
+    </dl>
+  </section>
+
+  <%# Avvisi sul telefono («Fase 4»): lo stesso interruttore del profilo dell'installatore (assets/js/02_catalogo_e_carrello.js, `data-abilita-notifiche`), con il
+      testo del corriere (`data-avvisi-cosa`). Acceso, il browser si iscrive alle Web Push e la conferma di un banco arriva anche a pagina chiusa. %>
+  <section class="cor-scheda-box cor-avvisi" data-notifiche-scheda>
+    <div class="cor-avvisi-riga">
+      <div class="cor-interruttore-testi">
+        <strong>Avvisi sul telefono</strong>
+        <span data-notifiche-stato>Ricevi un avviso quando c’è una nuova consegna da prendere.</span>
+      </div>
+      <button type="button" class="ab-switch" role="switch" aria-checked="false" aria-label="Avvisi sul telefono" data-abilita-notifiche
+              data-avvisi-cosa="quando c’è una nuova consegna da prendere"><span class="ab-switch-pallino"></span></button>
+    </div>
+    <%# Permesso negato: l'interruttore è spento e disabilitato, qui i passi per sbloccarlo (testo scritto da assets/js). %>
+    <div class="an-blocco-notifiche" data-notifiche-blocco hidden role="note">
+      <strong>Le notifiche sono bloccate sul telefono</strong>
+      <span data-notifiche-passi></span>
+    </div>
+    <p class="cor-avvisi-nota">Arrivano solo con «Sei disponibile» acceso e nessuna consegna in corso. Su <strong>iPhone</strong> serve aggiungere Flash Delivery alla schermata Home (Condividi › Aggiungi alla schermata Home, iOS 16.4 o più recente) e attivarli da lì; su <strong>Android</strong> basta Chrome.</p>
+  </section>
+
+  <section class="cor-scheda-box cor-password" id="password">
+    <h2 class="cor-fase-titolo">Password</h2>
+    <% if (passwordCambiata) { %><p class="cor-ok" role="status">Password cambiata. Le altre sessioni e l’app dovranno accedere di nuovo.</p><% } %>
+    <details<%= conErrori ? ' open' : '' %>>
+      <summary>Cambia password</summary>
+      <form method="POST" action="/corriere/profilo/password" novalidate>
+        <%- include('../partials/comune/acc_campo', { id: 'attuale', etichetta: 'Password attuale', tipo: 'password', sbagliato: !!errP.attuale, hint: errP.attuale || '',
+             attributi: { autocomplete: 'current-password', required: true, maxlength: 100 } }) %>
+        <%- include('../partials/comune/acc_campo', { id: 'nuova', etichetta: 'Nuova password', tipo: 'password', sbagliato: !!errP.nuova, hint: errP.nuova || 'Almeno 8 caratteri.',
+             attributi: { autocomplete: 'new-password', required: true, maxlength: 100 } }) %>
+        <%- include('../partials/comune/acc_campo', { id: 'ripeti', etichetta: 'Ripeti la nuova password', tipo: 'password', sbagliato: !!errP.ripeti, hint: errP.ripeti || '',
+             attributi: { autocomplete: 'new-password', required: true, maxlength: 100 } }) %>
+        <button class="cor-btn" type="submit">Salva la nuova password</button>
+      </form>
+    </details>
+  </section>
+
+  <form method="POST" action="/logout" class="cor-esci">
+    <button class="cor-btn cor-btn-secondario cor-btn-grande" type="submit"><span aria-hidden="true"><%- iconaEsci %></span>Esci</button>
+  </form>
+<%- include('../partials/corriere/fine') %>

@@ -17,7 +17,7 @@
     : 'Il materiale lo incassi tu dal cliente, con la tua fattura. Prezzi del banco.';
 %>
 <!DOCTYPE html>
-<html lang="it">
+<html lang="it"<%- typeof attrTemaBanco === 'string' ? attrTemaBanco : '' %>>
 <head>
   <%- include('../partials/comune/app_head', { titolo, senzaTelefoni: true }) %>
 </head>

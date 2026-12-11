@@ -5,6 +5,7 @@ const { requireRole } = require('../middleware/auth');
 const { passwordValida } = require('../logica/account/password');
 const utenti = require('../logica/account/utenti');
 const corrieri = require('../logica/account/corrieri');
+const consegneCorrieri = require('../logica/corrieri/consegne');
 const anagrafiche = require('../logica/account/anagrafiche');
 const recuperoPassword = require('../logica/account/recupero_password');
 const webPush = require('../logica/notifiche/web_push');
@@ -18,12 +19,14 @@ const router = creaRouter();
 
 // ---------- Home / Login ----------
 
-// L'indirizzo "/": manda ognuno alla sua pagina di partenza (l'installatore al catalogo, il banco alla sua bacheca, l'agente all'elenco ordini). Chi non è
+// L'indirizzo "/": manda ognuno alla sua pagina di partenza (l'installatore al catalogo, il banco alla sua bacheca, l'agente all'elenco ordini, il corriere alla
+// sua area). Chi non è
 // collegato trova la pagina pubblica del servizio (views/auth/landing.ejs, spiegata in docs/landing.md), con i pulsanti per accedere e registrarsi.
 router.get('/', async (req, res) => {
   if (!req.session.user) return res.render('auth/landing');
   if (req.session.user.ruolo === 'agente') return res.redirect('/agente/ordini');
   if (req.session.user.ruolo === 'distributore') return res.redirect('/distributore');
+  if (req.session.user.ruolo === corrieri.RUOLO_CORRIERE) return res.redirect('/corriere');
   return res.redirect('/home');
 });
 
@@ -33,33 +36,49 @@ const AVVISI_LOGIN = {
   eliminato: 'Account eliminato. Grazie per aver usato Flash Delivery.',
 };
 
-// Mostra la pagina di accesso (nome utente e password). Chi è già collegato va alla sua pagina.
+// Il profilo con cui si entra o si recupera la password: 'corriere' solo se lo dice il modulo (campo `profilo`) o l'indirizzo (?profilo=corriere), altrimenti
+// 'installatore' (che vale anche per banco e agente: entrano tutti con il nome utente).
+function profiloDa(valore) {
+  return valore === 'corriere' ? 'corriere' : 'installatore';
+}
+
+// Disegna la pagina di accesso con lo stato giusto. `profilo` decide quale dei due moduli è aperto (l'altro c'è ma è nascosto, e lo script li scambia senza
+// ricaricare); `email` riempie di nuovo il campo del corriere dopo un errore.
+function mostraLogin(res, { stato = 200, profilo = 'installatore', errore = null, avviso = '', email = '' } = {}) {
+  return res.status(stato).render('auth/login', { titolo: 'Accedi', errore, avviso, scheda: 'accedi', profilo, email });
+}
+
+// Mostra la pagina di accesso, con il selettore «Installatore | Corriere» in cima. Chi è già collegato va alla sua pagina.
 router.get('/login', async (req, res) => {
   if (req.session.user) return res.redirect('/');
-  res.render('auth/login', { titolo: 'Accedi', errore: null, scheda: 'accedi', avviso: AVVISI_LOGIN[req.query.avviso] || '' });
+  mostraLogin(res, { profilo: profiloDa(req.query.profilo), avviso: AVVISI_LOGIN[req.query.avviso] || '' });
 });
 
-// Controlla nome utente e password e, se sono giusti, apre la sessione. Con credenziali sbagliate risponde 401 e conta il tentativo (dopo troppi tentativi
-// risponde 429 per qualche minuto).
+// Controlla le credenziali e, se sono giuste, apre la sessione. L'installatore (e il banco, e l'agente) entra con il nome utente, il corriere con l'email
+// (campo `profilo=corriere`). Con credenziali sbagliate risponde 401 e conta il tentativo (dopo troppi tentativi risponde 429 per qualche minuto). Se la
+// password è giusta ma l'account è dell'altro tipo lo dice: solo dopo aver controllato la password, altrimenti la risposta direbbe a chiunque chi è iscritto.
 router.post('/login', limiti.accesso, async (req, res) => {
+  if (profiloDa(req.body.profilo) === 'corriere') return accessoCorriere(req, res);
+
   // Uno spazio digitato per sbaglio (specie a fine nome, su telefono con autocorrezione) non deve far fallire l'accesso: il nome utente si confronta
   // sempre già "ripulito". Un nome utente reale è corto: il taglio evita chiavi enormi nel contatore dei tentativi.
   const username = String(req.body.username || '').trim().slice(0, 100);
 
   if (accessoBloccato(req, username)) {
-    return res.status(429).render('auth/login', { errore: 'Troppi tentativi non riusciti. Riprova tra qualche minuto.' });
+    return mostraLogin(res, { stato: 429, errore: 'Troppi tentativi non riusciti. Riprova tra qualche minuto.' });
   }
 
   const user = await utenti.utenteAttivoPerUsername(username);
   if (!(await passwordValida(req.body.password, user))) {
     registraAccessoFallito(req, username);
-    return res.status(401).render('auth/login', { errore: 'Credenziali non valide.' });
+    return mostraLogin(res, { stato: 401, errore: 'Credenziali non valide.' });
   }
   accessoRiuscito(req, username);
-  // I corrieri (e il loro supervisore) usano solo l'app: il sito non apre loro nessuna sessione. Il messaggio si dà dopo aver controllato la password.
-  if (corrieri.eSoloApp(user.ruolo)) {
-    return res.status(403).render('auth/login', { errore: 'Gli account corriere si usano dall’app.' });
-  }
+  // Il supervisore dei corrieri usa solo l'app; il corriere ha il suo lato della pagina (con l'email).
+  if (corrieri.eSoloApp(user.ruolo)) return mostraLogin(res, { stato: 403, errore: 'Gli account del supervisore si usano dall’app.' });
+  if (user.ruolo === corrieri.RUOLO_CORRIERE) return mostraLogin(res, { stato: 403, errore: 'Questo account non è un account installatore.' });
+  // I titolari entrano solo dall'indirizzo dell'area admin (docs/piano-admin.md): qui sono un account come un altro che non è un installatore.
+  if (user.ruolo === 'admin') return mostraLogin(res, { stato: 403, errore: 'Questo account non è un account installatore.' });
   await avviaSessione(req, {
     id: user.id,
     ruolo: user.ruolo,
@@ -71,42 +90,81 @@ router.post('/login', limiti.accesso, async (req, res) => {
   res.redirect('/');
 });
 
+// Il lato «Corriere» dell'accesso: email e password, gli stessi contatori di tentativi e gli stessi messaggi dell'API dell'app (src/routes/api_v1/corrieri.js).
+async function accessoCorriere(req, res) {
+  const email = corrieri.normalizzaEmail(req.body.email).slice(0, 200);
+  const errore = (stato, testo) => mostraLogin(res, { stato, profilo: 'corriere', errore: testo, email });
+
+  if (accessoBloccato(req, email)) return errore(429, 'Troppi tentativi non riusciti. Riprova tra qualche minuto.');
+  const utente = await corrieri.utenteDaEmail(email);
+  if (!(await passwordValida(req.body.password, utente))) {
+    registraAccessoFallito(req, email);
+    return errore(401, 'Credenziali non valide.');
+  }
+  accessoRiuscito(req, email);
+  if (corrieri.eSoloApp(utente.ruolo)) return errore(403, 'Gli account del supervisore si usano dall’app.');
+  if (utente.ruolo !== corrieri.RUOLO_CORRIERE) return errore(403, 'Questo account non è un account corriere.');
+  await avviaSessioneCorriere(req, utente);
+  res.redirect('/corriere');
+}
+
+// Apre la sessione di un corriere (dopo l'accesso o la registrazione). Non ha zona né banco: il nome che mostrano le pagine è «Nome Cognome».
+function avviaSessioneCorriere(req, utente) {
+  return avviaSessione(req, {
+    id: utente.id,
+    ruolo: corrieri.RUOLO_CORRIERE,
+    username: utente.username,
+    ragione_sociale: utente.ragione_sociale,
+    zona: null,
+    distributor_id: null,
+  });
+}
+
 // Esce: toglie la sessione e riporta al login.
 router.post('/logout', async (req, res) => {
   // Chi esce non deve più ricevere le notifiche di questo account su questo telefono o computer (se poi entra qualcun altro, l'iscrizione passa a lui).
   const utenteUscente = req.session.user;
   if (utenteUscente && req.session.pushEndpoint) await webPush.rimuovi(req.session.pushEndpoint, utenteUscente.id).catch(() => {});
-  req.session.destroy(() => res.redirect('/login'));
+  // Un corriere che esce non è più raggiungibile: «Sei disponibile» si spegne da solo, come nell'app (rientrando lo riaccende lui). Non lancia mai.
+  if (utenteUscente && utenteUscente.ruolo === corrieri.RUOLO_CORRIERE) await consegneCorrieri.esciDalServizio(utenteUscente.id);
+  // Come nell'app, chi esce ritrova il suo lato dell'accesso: il corriere quello con l'email.
+  const eraCorriere = !!utenteUscente && utenteUscente.ruolo === corrieri.RUOLO_CORRIERE;
+  req.session.destroy(() => res.redirect(eraCorriere ? '/login?profilo=corriere' : '/login'));
 });
 
-// ---------- Recupero della password (installatore) ----------
+// ---------- Recupero della password (installatore e corriere) ----------
 // "Password dimenticata?": nome utente o email -> email con un link valido un'ora (src/logica/account/recupero_password.js). La risposta è sempre la stessa, che l'account
 // esista o no, e l'invio non si aspetta. Il link usa APP_URL (mai l'intestazione Host, che la scrive chi chiama: un link verso un sito altrui farebbe
 // rubare il codice); senza APP_URL vale solo in locale.
 
+// Con ?profilo=corriere (o il campo `profilo` del modulo) si recuperano solo gli account corriere, con l'email: come nell'app.
+
 // Mostra il modulo "Password dimenticata?".
 router.get('/password-dimenticata', (req, res) => {
   if (req.session.user) return res.redirect('/');
-  res.render('auth/password_dimenticata', { stato: 'modulo', identificativo: '' });
+  res.render('auth/password_dimenticata', { stato: 'modulo', identificativo: '', profilo: profiloDa(req.query.profilo) });
 });
 
 // Riceve il nome utente (o l'email) e manda il link per scegliere una nuova password. Risponde sempre allo stesso modo, anche se l'account non esiste.
 router.post('/password-dimenticata', limiti.accesso, async (req, res) => {
   if (req.session.user) return res.redirect('/');
+  const profilo = profiloDa(req.body.profilo);
   const identificativo = typeof req.body.identificativo === 'string' ? req.body.identificativo.trim().slice(0, 200) : '';
   if (!identificativo) {
-    return res.status(400).render('auth/password_dimenticata', { stato: 'modulo', errore: 'Scrivi il tuo nome utente o la tua email.', identificativo: '' });
+    const errore = profilo === 'corriere' ? 'Scrivi la tua email.' : 'Scrivi il tuo nome utente o la tua email.';
+    return res.status(400).render('auth/password_dimenticata', { stato: 'modulo', errore, identificativo: '', profilo });
   }
-  if (recuperoBloccato(req, identificativo)) return res.status(429).render('auth/password_dimenticata', { stato: 'troppe' });
+  if (recuperoBloccato(req, identificativo)) return res.status(429).render('auth/password_dimenticata', { stato: 'troppe', profilo });
   registraRecupero(req, identificativo);
-  const esito = await recuperoPassword.richiedi(identificativo, { baseUrl: urlPerEmail(req) });
+  const ruolo = profilo === 'corriere' ? corrieri.RUOLO_CORRIERE : 'cliente';
+  const esito = await recuperoPassword.richiedi(identificativo, { baseUrl: urlPerEmail(req), ruolo });
   // Non si aspetta l'invio (nemmeno il tempo di risposta deve dire se l'account c'è). In locale, se l'email non è partita (niente SMTP), il link si scrive
   // nel log del server: serve a provare senza posta. Mai su un indirizzo pubblico: nel log finirebbe un link che apre un account.
   esito.consegne.then((consegne) => {
     if (!eLocale(req)) return;
     for (const c of consegne) if (!c.inviata && c.link) console.log('[recupero password] (solo in locale) link per ' + c.username + ': ' + c.link);
   });
-  res.render('auth/password_dimenticata', { stato: 'inviata', minutiValidita: recuperoPassword.VALIDITA_MIN });
+  res.render('auth/password_dimenticata', { stato: 'inviata', minutiValidita: recuperoPassword.VALIDITA_MIN, profilo });
 });
 
 // Il link dell'email: se è ancora buono mostra il modulo per scegliere la nuova password, altrimenti propone di chiederne uno nuovo (410).
@@ -127,7 +185,8 @@ router.post('/reimposta-password/:codice', limiti.accesso, async (req, res) => {
     if (!accountLink) return res.status(410).render('auth/password_reimposta', { stato: 'nonvalido' });
     return res.status(400).render('auth/password_reimposta', { stato: 'modulo', username: accountLink.username, codice: req.params.codice, errori: esito.errori });
   }
-  res.redirect('/login?avviso=password');
+  // Il nome utente di un corriere è la sua email (un installatore non ha mai la chiocciola): torna al suo lato dell'accesso.
+  res.redirect('/login?avviso=password' + (String(esito.username || '').includes('@') ? '&profilo=corriere' : ''));
 });
 
 // ---------- Pagine pubbliche (Google Play) ----------
@@ -211,6 +270,53 @@ router.get('/benvenuto', requireRole('cliente'), async (req, res) => {
     titolo: 'Benvenuto',
     distributore: anagrafiche.distributoreDiRiferimento(legami),
   });
+});
+
+// ---------- Registrazione corriere ----------
+// Nome, cognome, email e password, come nell'app (corrieri.validaRegistrazione / registra). Per ora la registrazione è aperta e si entra subito
+// (docs/piano-corrieri-web.md, D3): un'approvazione si decide prima che il sito vada in uso con clienti veri.
+
+// Disegna il modulo di registrazione del corriere, vuoto o con gli errori del server (le password non si ripropongono).
+function mostraRegistrazioneCorriere(res, { stato = 200, dati = {}, errori = [] } = {}) {
+  return res.status(stato).render('auth/registrati_corriere', {
+    titolo: 'Diventa corriere',
+    dati,
+    errori: errori.map((e) => e.testo),
+    campiErrore: errori.flatMap((e) => e.campi),
+  });
+}
+
+// Mostra il modulo di registrazione del corriere. Chi è già collegato va alla sua pagina.
+router.get('/registrati-corriere', (req, res) => {
+  if (req.session.user) return res.redirect('/');
+  mostraRegistrazioneCorriere(res);
+});
+
+// Registra un corriere e lo fa entrare subito nella sua area. Stesso limite per indirizzo della registrazione degli installatori.
+router.post('/registrati-corriere', limiti.accesso, async (req, res) => {
+  if (iscrizioneBloccata(req)) {
+    return res.status(429).render('comune/errore', {
+      titolo: 'Troppe registrazioni',
+      messaggio: 'Da questo indirizzo sono state fatte troppe registrazioni. Riprova più tardi.',
+      link: '/login?profilo=corriere',
+      linkTesto: 'Vai all’accesso',
+    });
+  }
+  const dati = req.body || {};
+  const errori = await corrieri.validaRegistrazione(dati);
+  if (errori.length) return mostraRegistrazioneCorriere(res, { stato: 400, dati, errori });
+
+  let corriere;
+  try {
+    corriere = await corrieri.registra(dati);
+  } catch (e) {
+    // 23505 = email (unica) presa da qualcun altro fra il controllo e l'inserimento.
+    if (e && e.code === '23505') return mostraRegistrazioneCorriere(res, { stato: 400, dati, errori: [{ testo: 'Questa email è già registrata.', campi: ['email'] }] });
+    throw e;
+  }
+  registraIscrizione(req);
+  await avviaSessioneCorriere(req, corriere);
+  res.redirect('/corriere');
 });
 
 module.exports = router;

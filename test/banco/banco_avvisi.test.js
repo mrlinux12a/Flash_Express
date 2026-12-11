@@ -34,10 +34,10 @@ function esegui(sql, p, modo) {
     toccate.forEach((r) => { r.esito = 'scaduto'; });
     return toccate.map((r) => ({ distributor_id: r.distributor_id }));
   }
-  if (/^UPDATE request_responses SET corriere_stato = 'scaduto' WHERE request_id = \? AND corriere_stato = 'in_attesa' RETURNING distributor_id$/.test(s)) {
+  if (/^UPDATE request_responses SET corriere_stato = 'scaduto' WHERE request_id = \? AND corriere_stato = 'in_attesa' RETURNING id, distributor_id$/.test(s)) {
     const toccate = dati.risposte.filter((r) => r.corriere_stato === 'in_attesa');
     toccate.forEach((r) => { r.corriere_stato = 'scaduto'; });
-    return toccate.map((r) => ({ distributor_id: r.distributor_id }));
+    return toccate.map((r) => ({ id: r.id, distributor_id: r.distributor_id }));
   }
   if (/^UPDATE requests SET pagamento_stato = 'rimborsato'/.test(s)) return { changes: 0 }; // nessun pagamento in questa prova
   if (/FROM config WHERE chiave/.test(s)) return { valore: '10' };

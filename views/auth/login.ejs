@@ -1,27 +1,53 @@
+<%
+  // La pagina di accesso (GET/POST /login). In cima il selettore «Installatore | Corriere» (come SelettoreProfilo dell'app): ci sono tutti e due i moduli e
+  // si vede solo quello del profilo scelto (`profilo`). Con lo script (assets/js, «Selettore del profilo») il cambio avviene senza ricaricare la pagina;
+  // senza script le due voci sono link a /login e /login?profilo=corriere. Gli elementi con `data-solo-profilo` si vedono solo con quel profilo; i link con
+  // `data-href-corriere` cambiano indirizzo quando è scelto il corriere.
+  const corriere = locals.profilo === 'corriere';
+  const nascosto = (p) => ((p === 'corriere') !== corriere ? ' hidden' : '');
+%>
 <!DOCTYPE html>
 <html lang="it">
 <head>
   <%- include('../partials/comune/app_head', { titolo: 'Flash Delivery' }) %>
 </head>
 <body data-loggato="0">
-  <main class="acc">
+  <main class="acc" data-profilo="<%= corriere ? 'corriere' : 'installatore' %>" data-accesso-profili>
+    <nav class="acc-profili" aria-label="Tipo di account">
+      <a href="/login" data-profilo-scelta="installatore"<% if (!corriere) { %> class="attiva" aria-current="page"<% } %>>
+        <span class="acc-profili-icona" aria-hidden="true"><%- iconaCasco %></span>Installatore
+      </a>
+      <a href="/login?profilo=corriere" data-profilo-scelta="corriere"<% if (corriere) { %> class="attiva" aria-current="page"<% } %>>
+        <span class="acc-profili-icona" aria-hidden="true"><%- iconaFurgone %></span>Corriere
+      </a>
+    </nav>
+
     <header class="acc-testata">
-      <span class="acc-icona" aria-hidden="true"><%- iconaOrdini %></span>
+      <span class="acc-icona" aria-hidden="true">
+        <span data-solo-profilo="installatore"<%= nascosto('installatore') %>><%- iconaOrdini %></span>
+        <span data-solo-profilo="corriere"<%= nascosto('corriere') %>><%- iconaFurgone %></span>
+      </span>
       <div class="acc-occhiello">Flash Delivery</div>
-      <h1 class="acc-titolo">Il pezzo che ti manca, in cantiere.</h1>
-      <p class="acc-sotto">Chiedi la disponibilità al banco e ricevi il materiale dove lavori.</p>
+      <div data-solo-profilo="installatore"<%= nascosto('installatore') %>>
+        <h1 class="acc-titolo">Il pezzo che ti manca, in cantiere.</h1>
+        <p class="acc-sotto">Chiedi la disponibilità al banco e ricevi il materiale dove lavori.</p>
+      </div>
+      <div data-solo-profilo="corriere"<%= nascosto('corriere') %>>
+        <h1 class="acc-titolo">Consegne in cantiere, vicino a te.</h1>
+        <p class="acc-sotto">Ritira il materiale al banco e portalo all’installatore che lo aspetta.</p>
+      </div>
     </header>
 
     <nav class="acc-schede" aria-label="Accesso o registrazione">
-      <a href="/login" class="attiva" aria-current="page">Accedi</a>
-      <a href="/registrati">Registrati</a>
+      <a href="/login" class="attiva" aria-current="page" data-href-corriere="/login?profilo=corriere">Accedi</a>
+      <a href="<%= corriere ? '/registrati-corriere' : '/registrati' %>" data-href-installatore="/registrati" data-href-corriere="/registrati-corriere">Registrati</a>
     </nav>
 
-    <% if (errore) { %><div class="errore" role="alert"><%= errore %></div><% } %>
+    <% if (errore) { %><div class="errore" role="alert" data-messaggio-accesso><%= errore %></div><% } %>
     <%# Dopo aver cambiato la password dal link dell'email, o dopo aver eliminato l'account (?avviso=... di GET /login). %>
     <% if (typeof avviso !== 'undefined' && avviso) { %><div class="acc-avviso" role="status"><%= avviso %></div><% } %>
 
-    <form method="POST" action="/login">
+    <form method="POST" action="/login" data-solo-profilo="installatore"<%= nascosto('installatore') %>>
       <%- include('../partials/comune/acc_campo', {
         id: 'username', etichetta: 'Nome utente',
         attributi: { placeholder: 'es. rossimpianti', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', required: true },
@@ -34,8 +60,24 @@
       <button class="acc-btn" type="submit">Accedi</button>
     </form>
 
-    <p class="acc-fondo">Non hai un account? <a href="/registrati">Registra la tua impresa</a></p>
-    <p class="acc-fondo"><a href="/privacy">Privacy</a> · <a href="/elimina-account">Elimina il tuo account</a></p>
+    <%# L'indirizzo con ?profilo=corriere: dopo un errore, ricaricando la pagina si resta su questo lato. %>
+    <form method="POST" action="/login?profilo=corriere" data-solo-profilo="corriere"<%= nascosto('corriere') %>>
+      <input type="hidden" name="profilo" value="corriere">
+      <%- include('../partials/comune/acc_campo', {
+        id: 'email', etichetta: 'Email', tipo: 'email', valore: locals.email || '',
+        attributi: { placeholder: 'nome@esempio.it', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: 200, required: true },
+      }) %>
+      <%- include('../partials/comune/acc_campo', {
+        id: 'password-corriere', nomeCampo: 'password', etichetta: 'Password', tipo: 'password',
+        attributi: { autocomplete: 'current-password', required: true },
+      }) %>
+      <p class="acc-dimenticata"><a href="/password-dimenticata?profilo=corriere">Password dimenticata?</a></p>
+      <button class="acc-btn" type="submit">Accedi come corriere</button>
+    </form>
+
+    <%# Come nell'app (docs/app-corrieri.md, «Schermate»): il corriere non ha la riga «Non hai un account?», si registra dalla scheda «Registrati». %>
+    <p class="acc-fondo" data-solo-profilo="installatore"<%= nascosto('installatore') %>>Non hai un account? <a href="/registrati">Registra la tua impresa</a></p>
+    <p class="acc-fondo acc-fondo-legale"><a href="/privacy">Privacy</a> · <a href="/elimina-account">Elimina il tuo account</a></p>
   </main>
   <script src="<%= asset('/app.js') %>" defer></script>
 </body>

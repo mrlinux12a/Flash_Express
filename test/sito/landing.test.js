@@ -81,7 +81,7 @@ test('/login resta la pagina di accesso (con la scheda Registrati) e /registrati
   biscotti.cookie = '';
   let r = await chiedi('/login');
   assert.equal(r.status, 200);
-  assert.match(await r.text(), /<a href="\/registrati">Registrati<\/a>/);
+  assert.match(await r.text(), /<a href="\/registrati"[^>]*>Registrati<\/a>/);
   r = await chiedi('/registrati');
   assert.equal(r.status, 200);
 });

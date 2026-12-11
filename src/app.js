@@ -6,7 +6,7 @@
 //   2. compressione;
 //   3. webhook di Stripe (legge il corpo "grezzo" per verificare la firma: per questo viene prima dei parser);
 //   4. file statici e favicon (non costano sessione né contano nei limiti);
-//   5. limite generale di richieste per indirizzo;
+//   5. limite generale di richieste per indirizzo e le due porte dell'area admin (l'indirizzo admin serve solo le sue pagine, il sito non serve /admin);
 //   6. lettura del corpo (moduli e JSON);
 //   7. API dell'app nativa (/api/v1: token, niente cookie, niente sessione);
 //   8. controllo dell'origine (difesa dal CSRF) e sessione;
@@ -20,6 +20,7 @@ const { intestazioniSicurezza } = require('./middleware/sicurezza');
 const { comprimiRisposte } = require('./middleware/compressione');
 const { creaFileStatici } = require('./middleware/file_statici');
 const { leggiCorpo } = require('./middleware/corpo');
+const { dividiHostAdmin } = require('./middleware/admin_host');
 const { controlloOrigine } = require('./middleware/origine');
 const { creaSessione } = require('./middleware/sessione');
 const { contestoViste } = require('./middleware/contesto_viste');
@@ -52,6 +53,9 @@ function creaApp() {
   app.use(creaFileStatici());
   // Tetto generale di richieste al minuto per indirizzo (sotto, limiti più stretti su login, registrazione e ricerca).
   app.use(limiti.generale);
+  // Area admin dei titolari (docs/piano-admin.md): sul suo indirizzo passano solo accesso, uscita, recupero della password e /admin/…; sul sito /admin non esiste.
+  // Prima delle API dell'app, così sull'indirizzo admin non rispondono nemmeno quelle.
+  app.use(dividiHostAdmin);
 
   // Legge il corpo delle richieste (moduli e JSON).
   app.use(leggiCorpo());

@@ -315,6 +315,16 @@ test('push: anche "corriere trovato" (prepara il materiale) resta sullo schermo 
   }
 });
 
+test('push: la nuova consegna del corriere (docs/piano-corrieri-web.md «Fase 4») resta sullo schermo del computer, col suono, e il tocco porta al dettaglio', async () => {
+  const sw = caricaSw();
+  await spingi(sw, { titolo: 'Nuova richiesta di consegna', testo: 'Ritiro da BOREA · Fegino. Tocca per vederla e accettarla.', link: '/corriere/richieste/41', tag: 'consegna-41', tipo: 'nuova_consegna' });
+  const { opzioni } = sw.chiamate.notifiche[0];
+  assert.equal(opzioni.requireInteraction, true);
+  assert.equal(opzioni.silent, false);
+  assert.equal(opzioni.tag, 'consegna-41');
+  assert.equal(opzioni.data.link, '/corriere/richieste/41');
+});
+
 test('push: senza tag niente `renotify` (il browser lo rifiuta) ma la notifica si mostra lo stesso', async () => {
   const sw = caricaSw();
   await spingi(sw, { titolo: 'Senza tag', testo: 'x' });

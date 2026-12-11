@@ -72,6 +72,17 @@
         <%# In cima: la pagina con i dati del banco (ditta, filiale, orari, accesso) e, in fondo, gli interruttori di suoni e notifiche del computer. %>
         <a class="voce-anagrafica" href="/distributore/anagrafica"<%- eAnagrafica ? ' aria-current="page"' : '' %>>Anagrafica del banco</a>
         <a class="voce-solo-stretta" href="/distributore/clienti">Clienti</a>
+        <%# Aspetto delle pagine del banco (src/comune/tema_banco.js): due versioni, la scelta resta in questo browser. Si torna alla stessa pagina
+            (un modulo dell'anagrafica riproposto con errori torna all'anagrafica: il suo indirizzo POST non ha una pagina). %>
+        <% const temaAttuale = typeof temaBanco !== 'undefined' && temaBanco ? temaBanco : 'sobrio'; %>
+        <form class="tendina-tema" method="POST" action="/distributore/tema">
+          <input type="hidden" name="torna" value="<%= eAnagrafica ? '/distributore/anagrafica' : (perc || '/distributore') %>">
+          <span class="tendina-tema-eti" id="tendina-tema-eti">Aspetto</span>
+          <span class="tendina-tema-scelte" role="group" aria-labelledby="tendina-tema-eti">
+            <button type="submit" name="tema" value="sobrio" class="<%= temaAttuale === 'sobrio' ? 'attiva' : '' %>" aria-pressed="<%= temaAttuale === 'sobrio' %>">Sobrio</button>
+            <button type="submit" name="tema" value="vivace" class="<%= temaAttuale === 'vivace' ? 'attiva' : '' %>" aria-pressed="<%= temaAttuale === 'vivace' %>">Deciso</button>
+          </span>
+        </form>
         <form method="POST" action="/logout">
           <button type="submit" class="voce-esci">Esci</button>
         </form>

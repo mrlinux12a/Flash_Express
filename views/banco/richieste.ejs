@@ -7,7 +7,7 @@
   const percentuale = (frazione) => Math.max(0, Math.min(100, Math.round(frazione * 1000) / 10));
 %>
 <!DOCTYPE html>
-<html lang="it">
+<html lang="it"<%- typeof attrTemaBanco === 'string' ? attrTemaBanco : '' %>>
 <head>
   <%- include('../partials/comune/app_head', { titolo }) %>
 </head>

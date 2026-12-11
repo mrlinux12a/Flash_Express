@@ -1,0 +1,36 @@
+<%
+  // Scheda «Storico» del corriere (GET /corriere/storico, docs/piano-corrieri-web.md «Fase 2»): le consegne completate, dalla più recente, a pagine di 20
+  // (consegne.storico). Ogni riga apre il suo riepilogo.
+%>
+<%- include('../partials/corriere/inizio', { titolo, scheda }) %>
+  <header class="cor-testa">
+    <h1 class="cor-titolo">Storico</h1>
+    <% if (elenco.totale) { %><p class="cor-conta"><%= elenco.totale === 1 ? '1 consegna completata' : elenco.totale + ' consegne completate' %></p><% } %>
+  </header>
+
+  <% if (!elenco.consegne.length) { %>
+    <section class="cor-vuoto">
+      <span class="cor-vuoto-icona" aria-hidden="true"><%- iconaVuotoScatola %></span>
+      <h2>Nessuna consegna completata</h2>
+      <p>Qui troverai le consegne che porti a termine.</p>
+    </section>
+  <% } else { %>
+    <ul class="cor-elenco cor-storico">
+      <% elenco.consegne.forEach(function (s) { %>
+        <li>
+          <a class="cor-scheda-box cor-storico-riga" href="/corriere/completata/<%= s.ordine_id %>">
+            <div>
+              <div class="cor-tratta-titolo">Ordine <%= s.codice %></div>
+              <div class="cor-tratta-sotto"><%= s.banco || 'Banco' %> → <%= s.installatore || 'Cantiere' %></div>
+            </div>
+            <div class="cor-storico-destra">
+              <div class="cor-storico-quando"><%= s.consegnata_quando %></div>
+              <div class="cor-tratta-sotto"><%= kmTesto(s.distanza_km) %></div>
+            </div>
+          </a>
+        </li>
+      <% }); %>
+    </ul>
+    <%- include('../partials/comune/paginazione', { elenco, base: '/corriere/storico?', parametro: 'pagina', unita: 'consegne' }) %>
+  <% } %>
+<%- include('../partials/corriere/fine') %>

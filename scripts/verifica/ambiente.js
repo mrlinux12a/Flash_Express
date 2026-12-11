@@ -33,11 +33,10 @@ require('dotenv').config({ path: arg.env ? path.resolve(arg.env) : undefined, qu
 const { Client } = require('pg');
 const { descriviIndirizzoDatabase } = require('../../src/comune/indirizzo_database');
 const modalita = require('../../src/logica/ordini/modalita_corrieri');
-const whatsapp = require('../../src/logica/whatsapp/whatsapp');
 const stripeConfig = require('../../src/logica/pagamenti/stripe_config');
 
 const TABELLE_NECESSARIE = ['users', 'products', 'distributors', 'ditte', 'orders', 'order_items', 'requests', 'request_responses', 'config', 'session', 'app_tokens', 'dispositivi_push', 'iscrizioni_push', 'stripe_pagamenti'];
-// Le colonne che servono solo all'ambiente «app» (blocco «App dei corrieri» di db/schema.sql).
+// Le colonne dei corrieri (blocco «App dei corrieri» di db/schema.sql): servono in ogni ambiente.
 const COLONNE_APP = [
   ['users', 'corriere_disponibile'],
   ['users', 'supervisore_id'],
@@ -59,21 +58,17 @@ const dici = (stato, testo) => risultati.push({ stato, testo });
 // «server:porta/database» di un indirizzo di connessione, senza utente né password.
 const descrivi = (indirizzo) => descriviIndirizzoDatabase(indirizzo) || '(indirizzo non valido)';
 
-// Che ambiente è questo .env: «app» (CORRIERI_APP=1), «reale» (gruppo WhatsApp) oppure «nessuno» (né l'uno né l'altro).
+// Che ambiente è questo .env. I corrieri sono accesi ovunque (docs/piano-corrieri-web.md, «Fase 0»): CORRIERI_APP non decide più niente, ma resta il
+// segno che distingue la cartella dell'ambiente «app» (sandbox di Stripe, niente utenti demo) da quella del «reale».
 function ambienteDichiarato() {
-  if (modalita.appAttiva()) return 'app';
-  if (whatsapp.attivo()) return 'reale';
-  return 'nessuno';
+  return env('CORRIERI_APP') === '1' ? 'app' : 'reale';
 }
 
-// I corrieri arrivano da un solo posto, e dal posto giusto.
+// I corrieri vanno sempre all'app e al sito; WhatsApp non si collega più anche se il .env lo chiede.
 function controllaCorrieri() {
-  const errore = modalita.erroreConfigurazione();
-  if (errore) return dici('errore', errore);
+  dici('ok', 'Corrieri: le consegne vanno ai corrieri dell\'app e del sito.');
+  if (modalita.whatsappIgnorato()) dici('avviso', 'Corrieri: WHATSAPP_ATTIVO=1 è ancora nel .env ma non ha più effetto (il gruppo non si collega): si può togliere.');
   const ambiente = ambienteDichiarato();
-  if (ambiente === 'app') dici('ok', 'Corrieri: ambiente «app» (CORRIERI_APP=1), WhatsApp spento: le consegne vanno ai corrieri nella loro app.');
-  else if (ambiente === 'reale') dici('ok', 'Corrieri: ambiente «reale» (WHATSAPP_ATTIVO=1): le consegne vanno al gruppo WhatsApp.');
-  else dici('avviso', 'Corrieri: né CORRIERI_APP=1 né WHATSAPP_ATTIVO=1: nessun canale, il banco conferma e l\'ordine nasce subito (va bene solo per provare il sito).');
   if (arg.atteso === 'app' && ambiente !== 'app') dici('errore', 'Doveva essere l\'ambiente «app» ma nel .env manca CORRIERI_APP=1: sei nella cartella sbagliata?');
   if (arg.atteso === 'reale' && ambiente === 'app') dici('errore', 'Doveva essere l\'ambiente «reale» ma nel .env c\'è CORRIERI_APP=1: sei nella cartella sbagliata?');
 }
@@ -138,12 +133,8 @@ async function controllaDatabase(ambiente) {
 
     const colonne = new Set((await c.query("SELECT table_name || '.' || column_name AS nome FROM information_schema.columns WHERE table_schema = 'public'")).rows.map((r) => r.nome));
     const senzaColonne = COLONNE_APP.map(([t, col]) => `${t}.${col}`).filter((n) => !colonne.has(n));
-    if (ambiente === 'app') {
-      if (senzaColonne.length) dici('errore', `Schema: mancano le colonne dell'app dei corrieri (${senzaColonne.join(', ')}): applica il blocco «App dei corrieri» di db/schema.sql.`);
-      else dici('ok', 'Schema: colonne dell\'app dei corrieri presenti.');
-    } else if (senzaColonne.length) {
-      dici('ok', `Schema: ${senzaColonne.length} colonne dell'app dei corrieri non ci sono, e va bene: l'ambiente senza app non le usa.`);
-    }
+    if (senzaColonne.length) dici('errore', `Schema: mancano le colonne dei corrieri (${senzaColonne.join(', ')}): applica il blocco «App dei corrieri» di db/schema.sql (node scripts/db/applica_blocco_schema.js, prima a secco).`);
+    else dici('ok', 'Schema: colonne dei corrieri presenti.');
 
     const n = async (sql) => (await c.query(sql)).rows[0].n;
     const prodotti = await n('SELECT COUNT(*)::int AS n FROM products');

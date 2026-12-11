@@ -1,0 +1,110 @@
+/* ---------- Aspetto del banco: base comune alle due versioni (richiesta del 10/12/2026) ----------
+   Vale solo dove il tag <html> ha `data-aspetto-banco` (lo scrivono le viste del banco per `ruolo = distributore`, vedi src/comune/tema_banco.js): il sito
+   dell'installatore non cambia. Qui si rende il banco UNA sola applicazione: prima la home usava Inter e grigi freddi, le pagine interne Sora e il beige
+   del sito dei clienti. Ora ovunque Inter per il testo, grigi neutri, lo stesso blu. Le due versioni (21 sobria, 22 decisa) cambiano sopra a questa.
+   Nessuna regola qui cambia cosa c'è nelle pagine: solo colori, font, angoli e spazi. */
+:root[data-aspetto-banco] {
+  --sfondo: #f4f5f7;
+  --surface: #ffffff;
+  --bordo: #e1e4e8;
+  --testo: #141a22;
+  --grigio: #5b6470;
+  --blu: #24507e;
+  --blu-scuro: #173a5e;
+  --blu-chiaro: #e7edf5;
+  --bk-testo: #141a22;
+  --bk-sec: #343c47;
+  --bk-sec2: #4f5966;
+  --bk-bordo: #e1e4e8;
+  --bk-sfondo: #f4f5f7;
+  /* Toni di supporto al posto dei beige del sito: righe al passaggio, intestazioni delle tabelle, segmenti. */
+  --bt-tenue: #f7f8fa;
+  --bt-tenue2: #eef0f3;
+  --bt-bordo-forte: #cdd2d9;
+  --bt-raggio: 10px;
+  --bt-raggio-piccolo: 8px;
+  --bt-titoli: var(--bk-font);
+}
+/* I titoli delle pagine interne usavano Sora (variabili per pagina): ora seguono il titolo del tema. Più specifico della regola della pagina. */
+:root[data-aspetto-banco] body,
+:root[data-aspetto-banco] .pagina-clienti,
+:root[data-aspetto-banco] .pagina-storico,
+:root[data-aspetto-banco] .pagina-richiesta,
+:root[data-aspetto-banco] .pagina-anagrafica-banco {
+  --cli-sora: var(--bt-titoli);
+  --sto-sora: var(--bt-titoli);
+  --ric-sora: var(--bt-titoli);
+  --ab-sora: var(--bt-titoli);
+  --cli-bordo-campo: var(--bt-bordo-forte);
+  --ab-campo: var(--bt-bordo-forte);
+  --ab-linea: var(--bordo);
+  --ab-testo2: var(--grigio);
+  font-family: var(--bk-font);
+  font-feature-settings: "cv11", "ss01";
+}
+:root[data-aspetto-banco] .banco-titolo-testo,
+:root[data-aspetto-banco] .sto-d-incasso strong { font-family: var(--bt-titoli); }
+
+/* Beige del sito -> grigi neutri, sulle parti del banco che li scrivono a mano. */
+:root[data-aspetto-banco] .cli-tab-riga:hover,
+:root[data-aspetto-banco] .cli-contatto:hover,
+:root[data-aspetto-banco] .sto-riga:hover,
+:root[data-aspetto-banco] .cli-indietro-tondo:hover,
+:root[data-aspetto-banco] a.cli-pill:hover,
+:root[data-aspetto-banco] .mc-esporta:hover,
+:root[data-aspetto-banco] .mc-ordine[open],
+:root[data-aspetto-banco] .sm-dettaglio { background: var(--bt-tenue); }
+:root[data-aspetto-banco] .sto-giorno,
+:root[data-aspetto-banco] .ric-tab-testa,
+:root[data-aspetto-banco] .ric-totale,
+:root[data-aspetto-banco] .ord-tab-testa,
+:root[data-aspetto-banco] .ord-piede,
+:root[data-aspetto-banco] .sto-d-piede { background: var(--bt-tenue); }
+:root[data-aspetto-banco] .sto-periodo,
+:root[data-aspetto-banco] .mc-seg { background: var(--bt-tenue2); }
+:root[data-aspetto-banco] .sto-periodo a.attivo,
+:root[data-aspetto-banco] .mc-seg-voce.attiva { box-shadow: 0 1px 2px rgba(20, 26, 34, 0.14); }
+:root[data-aspetto-banco] .sto-scheda-num { background: var(--bt-tenue2); color: var(--bk-sec2); }
+:root[data-aspetto-banco] .sto-scheda:hover { border-color: var(--bt-bordo-forte); }
+:root[data-aspetto-banco] .sto-scheda.attiva { border-color: var(--testo); background: var(--testo); }
+:root[data-aspetto-banco] .sto-st-consegnato,
+:root[data-aspetto-banco] .ric-st-consegnato { --st-sfondo: var(--bt-tenue2); }
+:root[data-aspetto-banco] .sto-d-sec,
+:root[data-aspetto-banco] .ric-btn-neutro,
+:root[data-aspetto-banco] .mc-esporta,
+:root[data-aspetto-banco] .mc-altri-vai { border-color: var(--bt-bordo-forte); }
+:root[data-aspetto-banco] .cli-indietro-tondo,
+:root[data-aspetto-banco] .cli-pill,
+:root[data-aspetto-banco] .mc-card,
+:root[data-aspetto-banco] .mc-tab-box { border-color: var(--bordo); }
+:root[data-aspetto-banco] .mc-ordine,
+:root[data-aspetto-banco] .mc-tab th,
+:root[data-aspetto-banco] .mc-tab td { border-color: var(--bt-tenue2); }
+:root[data-aspetto-banco] .ric-attesa-nota { background: var(--bt-tenue); color: var(--bk-sec); }
+
+/* Tendina del cerchio: scelta dell'aspetto (partials/banco/banco_testa.ejs), due pulsanti a segmenti. */
+.menu-account .tendina .tendina-tema {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--bordo);
+}
+.tendina-tema-eti { color: var(--grigio); font-size: 13px; font-weight: 600; }
+.tendina-tema-scelte { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--bt-tenue2, #eef0f3); }
+.tendina-tema-scelte button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--grigio);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tendina-tema-scelte button:hover { color: var(--testo); }
+.tendina-tema-scelte button.attiva { background: var(--surface); color: var(--testo); box-shadow: 0 1px 2px rgba(20, 26, 34, 0.16); }
+.tendina-tema-scelte button:focus-visible { outline: 2px solid var(--blu); outline-offset: 1px; }

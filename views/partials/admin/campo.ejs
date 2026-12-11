@@ -1,0 +1,9 @@
+<%# Un campo di modulo dell'area admin: etichetta, input e, sotto, l'errore (in rosso) o il suggerimento. `attributi`: altri attributi dell'input. %>
+<% const attr = typeof attributi !== 'undefined' ? attributi : {}; %>
+<div class="adm-campo<%= typeof errore !== 'undefined' && errore ? ' sbagliato' : '' %>">
+  <label for="<%= id %>"><%= etichetta %></label>
+  <input id="<%= id %>" name="<%= id %>" type="<%= typeof tipo !== 'undefined' ? tipo : 'text' %>" value="<%= typeof valore !== 'undefined' ? valore : '' %>"
+    <% Object.keys(attr).forEach(function (k) { if (attr[k] === true) { %> <%= k %><% } else if (attr[k] !== false) { %> <%= k %>="<%= attr[k] %>"<% } }); %>
+    <% if (typeof errore !== 'undefined' && errore) { %> aria-invalid="true" aria-describedby="<%= id %>-nota"<% } %>>
+  <% if (typeof errore !== 'undefined' && errore) { %><p class="adm-nota errore" id="<%= id %>-nota"><%= errore %></p><% } else if (typeof nota !== 'undefined' && nota) { %><p class="adm-nota"><%= nota %></p><% } %>
+</div>

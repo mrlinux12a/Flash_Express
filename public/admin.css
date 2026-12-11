@@ -1,0 +1,90 @@
+/* Area admin dei titolari (docs/piano-admin.md). Aspetto PROVVISORIO della fase 1: pulito e neutro, da sostituire con il disegno di Claude Design (fase 3).
+   Un file a sé, come public/landing.css: le pagine admin non caricano style.css né app.js del sito. */
+:root {
+  --adm-fondo: #f4f5f7;
+  --adm-carta: #ffffff;
+  --adm-menu: #111827;
+  --adm-menu-testo: #cbd5e1;
+  --adm-testo: #111827;
+  --adm-tenue: #6b7280;
+  --adm-bordo: #e5e7eb;
+  --adm-accento: #f59e0b;
+  --adm-accento-scuro: #b45309;
+  --adm-ok: #047857;
+  --adm-errore: #b91c1c;
+  --adm-raggio: 14px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--adm-testo);
+  background: var(--adm-fondo);
+}
+* { box-sizing: border-box; }
+body.adm { margin: 0; min-height: 100vh; }
+h1 { font-size: 1.6rem; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 1rem; margin: 0 0 .5rem; }
+svg { width: 20px; height: 20px; }
+
+/* ---- Menu ---- */
+.adm-menu { position: fixed; inset: 0 auto 0 0; width: 232px; background: var(--adm-menu); color: var(--adm-menu-testo); display: flex; flex-direction: column; padding: 20px 14px; gap: 24px; }
+.adm-marchio { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 700; }
+.adm-marchio small { display: block; font-weight: 500; font-size: .75rem; color: var(--adm-accento); letter-spacing: .08em; text-transform: uppercase; }
+.adm-marchio-segno { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--adm-accento); color: var(--adm-menu); font-weight: 800; }
+.adm-voci { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.adm-voce { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: inherit; text-decoration: none; font: inherit; background: none; border: 0; width: 100%; cursor: pointer; text-align: left; }
+.adm-voce:hover { background: rgba(255,255,255,.06); color: #fff; }
+.adm-voce.attiva { background: rgba(245,158,11,.14); color: #fff; }
+.adm-voce.attiva .adm-voce-icona { color: var(--adm-accento); }
+.adm-voce-icona { display: inline-flex; }
+.adm-utente { border-top: 1px solid rgba(255,255,255,.08); padding-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+.adm-utente form { margin: 0; }
+
+/* ---- Contenuto ---- */
+.adm-main { margin-left: 232px; padding: 32px 40px 48px; max-width: 1280px; }
+.adm-testa { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.adm-sotto { margin: 4px 0 0; color: var(--adm-tenue); }
+.adm-periodo { display: flex; gap: 6px; background: var(--adm-carta); border: 1px solid var(--adm-bordo); border-radius: 999px; padding: 4px; }
+.adm-pillola { padding: 6px 14px; border-radius: 999px; font-size: .875rem; color: var(--adm-tenue); }
+.adm-pillola.attiva { background: var(--adm-menu); color: #fff; }
+.adm-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.adm-colonne { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.adm-riquadro { background: var(--adm-carta); border: 1px solid var(--adm-bordo); border-radius: var(--adm-raggio); padding: 20px; position: relative; }
+.adm-riquadro p { color: var(--adm-tenue); margin: 0; line-height: 1.45; }
+.adm-griglia .adm-riquadro { min-height: 150px; }
+.adm-in-arrivo { position: absolute; right: 16px; bottom: 14px; font-size: .75rem; color: var(--adm-tenue); background: var(--adm-fondo); border-radius: 999px; padding: 3px 10px; }
+.adm-dati { margin: 0 0 16px; }
+.adm-dati div { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--adm-bordo); }
+.adm-dati dt { color: var(--adm-tenue); }
+.adm-dati dd { margin: 0; font-weight: 600; }
+
+/* ---- Moduli e messaggi ---- */
+.adm-campo { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.adm-campo label { font-size: .875rem; font-weight: 600; }
+.adm-campo input { font: inherit; padding: 10px 12px; border: 1px solid var(--adm-bordo); border-radius: 10px; background: #fff; }
+.adm-campo input:focus { outline: 2px solid var(--adm-accento); outline-offset: 1px; border-color: transparent; }
+.adm-campo.sbagliato input { border-color: var(--adm-errore); }
+.adm-nota { margin: 0; font-size: .8125rem; color: var(--adm-tenue); }
+.adm-nota.errore { color: var(--adm-errore); }
+.adm-btn { display: inline-flex; justify-content: center; align-items: center; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--adm-bordo); background: #fff; color: var(--adm-testo); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.adm-btn:hover { border-color: var(--adm-tenue); }
+.adm-btn-pieno { background: var(--adm-menu); border-color: var(--adm-menu); color: #fff; width: 100%; }
+.adm-btn-pieno:hover { background: #1f2937; }
+.adm-ok, .adm-errore, .adm-avviso { border-radius: 10px; padding: 10px 14px; margin: 0 0 14px; }
+.adm-ok { background: #ecfdf5; color: var(--adm-ok); }
+.adm-errore { background: #fef2f2; color: var(--adm-errore); }
+.adm-avviso { background: #fffbeb; color: var(--adm-accento-scuro); border: 1px solid #fde68a; margin-bottom: 16px; }
+.adm-piccolo { color: var(--adm-tenue); font-size: .9rem; }
+.adm-link { display: block; text-align: center; margin-top: 16px; color: var(--adm-tenue); font-size: .9rem; }
+
+/* ---- Pagine fuori (accesso, recupero) ---- */
+body.adm-fuori { display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 20% 0%, #1f2937, var(--adm-menu) 60%); }
+.adm-scheda { width: 100%; max-width: 380px; background: var(--adm-carta); border-radius: 18px; padding: 28px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+.adm-scheda h1 { font-size: 1.35rem; margin: 20px 0 16px; }
+.adm-marchio-grande { color: var(--adm-testo); }
+
+/* ---- Telefono: menu in alto ---- */
+@media (max-width: 760px) {
+  .adm-menu { position: sticky; top: 0; z-index: 2; width: auto; flex-direction: row; align-items: center; padding: 10px 12px; gap: 8px; overflow-x: auto; }
+  .adm-marchio span:last-child { display: none; }
+  .adm-voci, .adm-utente { flex-direction: row; flex: none; border: 0; padding: 0; }
+  .adm-voce { width: auto; padding: 8px 10px; white-space: nowrap; }
+  .adm-main { margin-left: 0; padding: 20px 16px 40px; }
+}

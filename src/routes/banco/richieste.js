@@ -10,7 +10,7 @@ const utenti = require('../../logica/account/utenti');
 const anagrafiche = require('../../logica/account/anagrafiche');
 const { rispostaConTempi, eliminaRichiestaDalBanco } = require('../../logica/banco/banco');
 const richiestaBanco = require('../../logica/banco/richiesta');
-const whatsapp = require('../../logica/whatsapp/whatsapp');
+const modalita = require('../../logica/ordini/modalita_corrieri');
 
 const router = creaRouter();
 
@@ -58,7 +58,7 @@ router.get('/distributore/richieste/:id', requireRole('distributore'), async (re
   // dell'ordine riporta da dove si era partiti (`daDove`: la home se non c'è), non alla richiesta.
   if (stato.chiave === 'da_preparare') return res.redirect(conRitorno('/distributore/ordini/' + ordine.id, daDove));
 
-  const conCorriere = whatsapp.attivo();
+  const conCorriere = modalita.conCorriere();
   // "confermata alle 21:05" (ora italiana): solo se il banco ha confermato.
   const oraConferma = risposta.esito === 'confermato' && risposta.risposto_il ? format.oraSolaRoma(risposta.risposto_il) : null;
 

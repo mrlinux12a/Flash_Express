@@ -1,0 +1,92 @@
+<%
+  // Scheda «Richieste» del corriere (GET /corriere, docs/piano-corrieri-web.md «Fase 2»), come la home dell'app: l'interruttore «Sei disponibile» e le richieste da
+  // prendere. La pagina si disegna anche senza la posizione (tempi «—»); lo script (assets/js/16_corriere.js) la chiede al browser e rilegge la parte
+  // `data-cor-ricarica` con ?lat=..&lng=.. (`data-cor-con-posizione` dice se questa versione l'aveva già).
+  const nome = String(currentUser.ragione_sociale || '').trim();
+  const dataRichiesta = (secondi) => {
+    const min = Math.floor((Number(secondi) || 0) / 60);
+    return min < 1 ? 'adesso' : 'da ' + durata(min);
+  };
+%>
+<%- include('../partials/corriere/inizio', { titolo, scheda }) %>
+  <header class="cor-testa">
+    <div class="cor-occhiello">Ciao <%= nome %></div>
+    <h1 class="cor-titolo">Richieste</h1>
+  </header>
+
+  <section class="cor-scheda-box cor-disponibile" data-cor-disponibile-box>
+    <label class="cor-interruttore">
+      <span class="cor-interruttore-testi">
+        <strong>Sei disponibile</strong>
+        <span data-cor-disponibile-testo><%= elenco.disponibile ? 'Ricevi le richieste di consegna' : 'Sei offline: non ricevi richieste' %></span>
+      </span>
+      <input type="checkbox" role="switch" data-cor-disponibile <%= elenco.disponibile ? 'checked' : '' %> aria-label="Sei disponibile">
+      <span class="cor-interruttore-binario" aria-hidden="true"></span>
+    </label>
+  </section>
+
+  <div data-cor-ricarica data-cor-con-posizione="<%= conPosizione ? '1' : '0' %>" data-cor-serve-posizione="<%= elenco.disponibile && !elenco.in_corso ? '1' : '0' %>">
+    <%# L'avviso della posizione: lo mostra lo script se il browser non la dà (permesso negato, posizione spenta). %>
+    <section class="cor-avviso cor-avviso-info" data-cor-posizione-avviso hidden>
+      <span class="cor-avviso-icona" aria-hidden="true"><%- iconaPosizione %></span>
+      <div>
+        <strong data-cor-posizione-titolo>Serve la tua posizione</strong>
+        <p data-cor-posizione-testo>Serve per calcolare quanto manca al banco. Senza la posizione non puoi accettare le richieste.</p>
+        <button type="button" class="cor-btn cor-btn-secondario" data-cor-posizione-chiedi>Attiva la posizione</button>
+      </div>
+    </section>
+
+    <% if (!elenco.disponibile) { %>
+      <section class="cor-vuoto">
+        <span class="cor-vuoto-icona" aria-hidden="true"><%- iconaCasco %></span>
+        <h2>Sei offline</h2>
+        <p>Accendi «Sei disponibile» per vedere le richieste di consegna.</p>
+      </section>
+    <% } else if (elenco.in_corso) { %>
+      <section class="cor-avviso cor-avviso-info">
+        <span class="cor-avviso-icona" aria-hidden="true"><%- iconaFurgone %></span>
+        <div>
+          <strong>Hai una consegna in corso</strong>
+          <p>Portala a termine prima di accettare un’altra richiesta.</p>
+          <a class="cor-btn" href="/corriere/in-corso">Vai alla consegna</a>
+        </div>
+      </section>
+    <% } else if (!elenco.richieste.length) { %>
+      <section class="cor-vuoto">
+        <span class="cor-vuoto-icona" aria-hidden="true"><%- iconaVuotoScatola %></span>
+        <h2>Nessuna richiesta al momento</h2>
+        <p>Appena un banco ne conferma una, la trovi qui.</p>
+      </section>
+    <% } else { %>
+      <p class="cor-conta"><%= elenco.richieste.length === 1 ? '1 richiesta da prendere' : elenco.richieste.length + ' richieste da prendere' %><%= conPosizione ? ', dalla più vicina' : '' %></p>
+      <ul class="cor-elenco">
+        <% elenco.richieste.forEach(function (r) { %>
+          <li class="cor-scheda-box cor-richiesta" data-cor-richiesta="<%= r.id %>">
+            <div class="cor-richiesta-testa">
+              <span class="cor-etichetta">Nuova · <%= dataRichiesta(r.fa_secondi) %></span>
+            </div>
+            <div class="cor-tratta">
+              <span class="cor-tratta-icona" aria-hidden="true"><%- iconaNegozio %></span>
+              <div>
+                <div class="cor-tratta-titolo"><%= r.ritiro.ditta %></div>
+                <div class="cor-tratta-sotto">Ritiro<%= r.ritiro.zona ? ' · ' + r.ritiro.zona : '' %></div>
+              </div>
+            </div>
+            <div class="cor-tratta">
+              <span class="cor-tratta-icona" aria-hidden="true"><%- iconaDestinazione %></span>
+              <div>
+                <div class="cor-tratta-titolo"><%= r.consegna.zona || 'Cantiere' %></div>
+                <div class="cor-tratta-sotto">Consegna</div>
+              </div>
+            </div>
+            <div class="cor-dati">
+              <div class="cor-dato"><span class="cor-dato-icona" aria-hidden="true"><%- iconaTimer %></span><strong><%= durata(r.tempo_totale_min) %></strong><span>tempo totale</span></div>
+              <div class="cor-dato"><span class="cor-dato-icona" aria-hidden="true"><%- iconaMirino %></span><strong><%= kmTesto(r.km_totali) %></strong><span>percorso</span></div>
+            </div>
+            <a class="cor-btn" href="/corriere/richieste/<%= r.id %>">Ispeziona</a>
+          </li>
+        <% }); %>
+      </ul>
+    <% } %>
+  </div>
+<%- include('../partials/corriere/fine') %>

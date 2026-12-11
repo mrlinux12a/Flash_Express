@@ -23,7 +23,7 @@
   const salvato = (scheda, testoOk) => (ok === scheda ? '<p class="ab-ok" role="status">' + testoOk + '</p>' : '');
 %>
 <!DOCTYPE html>
-<html lang="it">
+<html lang="it"<%- typeof attrTemaBanco === 'string' ? attrTemaBanco : '' %>>
 <head>
   <%- include('../partials/comune/app_head', { titolo }) %>
 </head>

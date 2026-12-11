@@ -12,20 +12,13 @@ const { creaApp } = require('./src/app');
 const processo = require('./src/avvio/processo');
 const servizi = require('./src/avvio/servizi');
 
-// I corrieri arrivano o dall'app o da WhatsApp, mai da tutti e due: con un .env che li accende insieme il server non parte (docs/ambienti.md).
-const erroreCorrieri = servizi.controllaModalitaCorrieri();
-if (erroreCorrieri) {
-  console.error('[config] ' + erroreCorrieri);
-  process.exit(1);
-}
-
 const app = creaApp();
 
 processo.installaGestoriProcesso();
 // Le richieste scadono anche se nessuno sta guardando una pagina: controllo ogni 30 secondi.
 servizi.avviaControlloScadenze();
 servizi.descriviServizi();
-// Gruppo WhatsApp dei corrieri: si collega solo con WHATSAPP_ATTIVO=1 (vedi src/logica/whatsapp/whatsapp.js).
+// Il gruppo WhatsApp dei corrieri non si collega più: con WHATSAPP_ATTIVO=1 nel .env lo scrive solo nel log (docs/piano-corrieri-web.md, «Fase 0»).
 servizi.avviaWhatsapp();
 
 const server = processo.ascolta(app);

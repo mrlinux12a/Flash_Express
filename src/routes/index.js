@@ -5,10 +5,13 @@ const cliente = require('./cliente');
 const notifiche = require('./notifiche');
 const banco = require('./banco');
 const agente = require('./agente');
+const corriere = require('./corriere');
+const admin = require('./admin');
 
 // Tutte le pagine e le API del sito che richiedono la sessione, nell'ordine di montaggio. `cliente` (l'installatore) e `banco` (il distributore) sono una
-// cartella ciascuno; autenticazione, notifiche e agente sono usati da più ruoli o da uno solo che non ha una cartella.
-const GRUPPI = [autenticazione, cliente, notifiche, banco, agente];
+// cartella ciascuno, come `corriere` (le pagine del corriere sul sito); autenticazione, notifiche e agente sono usati da più ruoli o da uno solo che non ha una cartella.
+// `admin` (l'area dei titolari, docs/piano-admin.md) va per primo: risponde solo sul suo indirizzo, dove il suo /login deve vincere su quello del sito.
+const GRUPPI = [admin, autenticazione, cliente, notifiche, banco, agente, corriere];
 
 // Monta tutti i gruppi di rotte sull'app.
 function montaRotte(app) {

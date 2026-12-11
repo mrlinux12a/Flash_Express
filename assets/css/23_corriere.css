@@ -1,0 +1,369 @@
+/* ---------- Area del corriere (views/corriere/*, docs/piano-corrieri-web.md «Fase 2») ----------
+   Accento giallo come nell'app dei corrieri (#FFCC00, testo scuro sopra; testo e link gialli scuriti a #7a5c00 per il contrasto). Le schede (Richieste, In corso,
+   Storico, Profilo) stanno in una barra in basso sul telefono e in alto sul computer (da 768px). */
+.cor-corpo {
+  --cor-giallo: #ffcc00;
+  --cor-giallo-chiaro: #fff6cc;
+  --cor-giallo-testo: #7a5c00;
+  --cor-su-giallo: #1f1a00;
+  --cor-barra: 64px;
+  background: var(--sfondo);
+}
+
+/* La barra delle schede: sul telefono fissa in basso. */
+.cor-schede {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  background: var(--surface);
+  border-top: 1px solid var(--bordo);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transform: translateY(var(--vv-sposta, 0px));
+}
+.cor-marchio { display: none; }
+.cor-schede-voci {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  max-width: 640px;
+  margin: 0 auto;
+}
+.cor-scheda {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: var(--cor-barra);
+  color: var(--grigio);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.cor-scheda-icona { display: inline-flex; padding: 4px 16px; border-radius: 999px; font-size: 22px; line-height: 0; }
+.cor-scheda.attiva { color: var(--testo); }
+.cor-scheda.attiva .cor-scheda-icona { background: var(--cor-giallo); color: var(--cor-su-giallo); }
+
+.cor {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 16px calc(var(--cor-barra) + 96px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Sul computer la barra sta in alto, con il nome del servizio. */
+@media (min-width: 768px) {
+  .cor-schede {
+    position: sticky;
+    top: 0;
+    bottom: auto;
+    border-top: 0;
+    border-bottom: 1px solid var(--bordo);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    transform: none;
+  }
+  .cor-marchio {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-weight: 800;
+    color: var(--testo);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .cor-marchio-icona {
+    display: inline-flex;
+    padding: 6px;
+    border-radius: 10px;
+    background: var(--cor-giallo);
+    color: var(--cor-su-giallo);
+    font-size: 20px;
+  }
+  .cor-schede-voci { display: flex; gap: 6px; margin: 0 0 0 auto; max-width: none; }
+  .cor-scheda { flex-direction: row; min-height: 60px; padding: 0 14px; font-size: 15px; gap: 8px; }
+  .cor-scheda-icona { font-size: 20px; padding: 4px 10px; }
+  .cor { padding: 28px 24px 120px; }
+}
+
+/* Testata della pagina */
+.cor-testa { margin-bottom: 16px; }
+.cor-occhiello { font-size: 14px; font-weight: 600; color: var(--grigio); }
+.cor-titolo {
+  margin: 2px 0 0;
+  font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.cor-indietro {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  color: var(--cor-giallo-testo);
+  font-weight: 700;
+  text-decoration: none;
+}
+.cor-indietro span { font-size: 20px; line-height: 0; }
+
+/* Riquadri */
+.cor-scheda-box {
+  display: block;
+  background: var(--surface);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  padding: 16px;
+  margin-bottom: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.cor-elenco { list-style: none; margin: 0; padding: 0; }
+
+/* Profilo: «Avvisi sul telefono» (docs/piano-corrieri-web.md «Fase 4»), con l'interruttore .ab-switch del banco e dell'installatore */
+.cor-avvisi { --ab-campo: #d6d1c6; }
+.cor-avvisi-riga { display: flex; align-items: center; gap: 14px; }
+.cor-avvisi-nota { margin: 12px 0 0; color: var(--grigio); font-size: 14px; line-height: 1.4; }
+.cor-avvisi .ab-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.cor-conta { margin: 4px 0 12px; color: var(--grigio); font-size: 14px; }
+
+/* Pulsanti */
+.cor-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--cor-giallo);
+  color: var(--cor-su-giallo);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cor-btn span { font-size: 20px; line-height: 0; }
+.cor-btn:hover { filter: brightness(0.96); }
+.cor-btn:focus-visible { outline: 3px solid var(--cor-giallo-testo); outline-offset: 2px; }
+.cor-btn[disabled] { opacity: 0.6; cursor: default; }
+.cor-btn.in-corso { cursor: progress; }
+.cor-btn-secondario { background: var(--surface); border: 1px solid var(--bordo); color: var(--testo); }
+.cor-btn-grande { width: 100%; min-height: 56px; font-size: 17px; }
+.cor-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 10px; color: var(--cor-giallo-testo); font-weight: 700; text-decoration: none; }
+.cor-link span { font-size: 16px; line-height: 0; }
+
+/* L'azione principale resta in fondo, sopra la barra delle schede sul telefono. */
+.cor-azione-fondo {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--cor-barra) + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  padding: 12px 16px;
+  background: linear-gradient(to top, var(--sfondo) 70%, rgba(243, 241, 236, 0));
+  transform: translateY(var(--vv-sposta, 0px));
+}
+.cor-azione-fondo > * { max-width: 608px; margin: 0 auto; display: flex; }
+@media (min-width: 768px) {
+  .cor-azione-fondo { position: static; padding: 8px 0 0; background: none; transform: none; }
+  .cor-azione-fondo > * { max-width: none; }
+}
+
+/* «Sei disponibile» */
+.cor-interruttore { display: flex; align-items: center; gap: 14px; cursor: pointer; position: relative; }
+.cor-interruttore-testi { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.cor-interruttore-testi strong { font-size: 17px; }
+.cor-interruttore-testi span { color: var(--grigio); font-size: 14px; }
+.cor-interruttore input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cor-interruttore-binario {
+  flex: none;
+  position: relative;
+  width: 52px;
+  height: 30px;
+  border-radius: 999px;
+  background: #cfcbc0;
+  transition: background 0.15s;
+}
+.cor-interruttore-binario::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+.cor-interruttore input:checked + .cor-interruttore-binario { background: var(--verde); }
+.cor-interruttore input:checked + .cor-interruttore-binario::after { transform: translateX(22px); }
+.cor-interruttore input:focus-visible + .cor-interruttore-binario { outline: 3px solid var(--cor-giallo-testo); outline-offset: 2px; }
+.cor-interruttore input:disabled + .cor-interruttore-binario { opacity: 0.6; }
+
+/* Avvisi e pagine vuote */
+.cor-avviso {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  border-radius: var(--raggio);
+  background: var(--cor-giallo-chiaro);
+  border: 1px solid var(--cor-giallo);
+}
+.cor-avviso[hidden] { display: none; }
+.cor-avviso-icona { font-size: 24px; line-height: 0; padding-top: 12px; color: var(--cor-giallo-testo); }
+.cor-avviso p { margin: 4px 0 10px; color: var(--testo); }
+.cor-vuoto { text-align: center; padding: 40px 16px; }
+.cor-vuoto-icona {
+  display: inline-flex;
+  padding: 14px;
+  border-radius: 50%;
+  background: var(--cor-giallo-chiaro);
+  color: var(--cor-giallo-testo);
+  font-size: 34px;
+}
+.cor-vuoto h1, .cor-vuoto h2 { margin: 14px 0 6px; font-size: 20px; }
+.cor-vuoto p { margin: 0 0 18px; color: var(--grigio); }
+.cor-nota { text-align: center; color: var(--grigio); font-size: 14px; }
+.cor-ok { color: var(--verde); font-weight: 600; }
+
+/* Scheda di una richiesta, tratte e dati */
+.cor-richiesta { display: flex; flex-direction: column; gap: 12px; }
+.cor-etichetta {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--cor-giallo-chiaro);
+  color: var(--cor-giallo-testo);
+  font-size: 13px;
+  font-weight: 700;
+}
+.cor-tratta, .cor-luogo { display: flex; align-items: flex-start; gap: 12px; }
+.cor-tratta-icona {
+  flex: none;
+  display: inline-flex;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--sfondo);
+  font-size: 22px;
+}
+.cor-tratta-titolo { font-weight: 700; font-size: 16px; }
+.cor-tratta-sotto { color: var(--grigio); font-size: 14px; }
+.cor-dati { display: flex; flex-wrap: wrap; gap: 14px 26px; margin: 4px 0; }
+.cor-dato { display: grid; grid-template-columns: auto auto; column-gap: 6px; align-items: center; }
+.cor-dato-icona { grid-row: span 2; font-size: 20px; line-height: 0; color: var(--grigio); }
+.cor-dato strong { font-size: 18px; }
+.cor-dato span:last-child { grid-column: 2; color: var(--grigio); font-size: 13px; }
+.cor-dati-piccoli .cor-dato { display: flex; flex-direction: column; }
+.cor-dati-piccoli .cor-dato strong { font-size: 16px; }
+.cor-totale .cor-dati { justify-content: space-around; }
+
+/* Dettaglio: le due tappe */
+.cor-tappa { display: flex; gap: 14px; }
+.cor-tappa-numero {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--cor-giallo);
+  color: var(--cor-su-giallo);
+  font-weight: 800;
+}
+.cor-tappa-corpo { flex: 1; min-width: 0; }
+.cor-tappa-etichetta { color: var(--grigio); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.cor-tappa-titolo { margin: 2px 0 4px; font-size: 18px; }
+.cor-tappa-indirizzo { margin: 0 0 6px; }
+.cor-tappa-sotto, .cor-tappa-nota { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; color: var(--grigio); font-size: 14px; }
+.cor-tappa-nota { color: var(--testo); }
+.cor-tappa-sotto span, .cor-tappa-nota span { font-size: 16px; line-height: 0; }
+
+/* In corso: passi, codice dell'ordine, fase */
+.cor-passi { display: flex; gap: 18px; list-style: none; margin: 0 0 14px; padding: 0; color: var(--grigio); font-weight: 700; }
+.cor-passi li { display: flex; align-items: center; gap: 8px; }
+.cor-passo-cerchio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--bordo);
+  background: var(--surface);
+  font-size: 15px;
+}
+.cor-passi li.corrente { color: var(--testo); }
+.cor-passi li.corrente .cor-passo-cerchio { background: var(--cor-giallo); border-color: var(--cor-giallo); color: var(--cor-su-giallo); }
+.cor-passi li.fatto { color: var(--testo); }
+.cor-passi li.fatto .cor-passo-cerchio { background: var(--verde); border-color: var(--verde); color: #fff; }
+.cor-codice {
+  text-align: center;
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid var(--cor-giallo);
+  border-radius: var(--raggio);
+  background: var(--cor-giallo-chiaro);
+}
+.cor-codice-numero { font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 24px; font-weight: 800; }
+.cor-codice-sotto { color: var(--cor-giallo-testo); font-size: 14px; font-weight: 600; }
+.cor-fase { display: flex; flex-direction: column; gap: 12px; }
+.cor-fase-titolo { margin: 0; font-size: 20px; }
+.cor-fase-sotto { margin: -8px 0 0; color: var(--grigio); }
+.cor-bottoni { display: flex; flex-wrap: wrap; gap: 10px; }
+.cor-bottoni .cor-btn { flex: 1 1 180px; }
+
+/* Consegna completata e profilo */
+.cor-completata { text-align: center; padding: 20px 0; }
+.cor-completata .cor-fase-sotto { margin: 6px 0 0; }
+.cor-completata-icona {
+  display: inline-flex;
+  padding: 16px;
+  margin-bottom: 10px;
+  border-radius: 50%;
+  background: var(--verde);
+  color: #fff;
+  font-size: 34px;
+}
+.cor-riepilogo { margin: 0; }
+.cor-riepilogo > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--bordo); }
+.cor-riepilogo > div:last-child { border-bottom: 0; }
+.cor-riepilogo dt { color: var(--grigio); }
+.cor-riepilogo dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.cor-riepilogo-stima { color: var(--grigio); font-weight: 400; }
+.cor-password details summary { cursor: pointer; color: var(--cor-giallo-testo); font-weight: 700; margin: 10px 0; }
+.cor-password form { margin-top: 12px; }
+.cor-esci { margin-top: 20px; }
+
+/* Storico */
+.cor-storico-riga { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.cor-storico-riga:hover { border-color: var(--cor-giallo); }
+.cor-storico-destra { text-align: right; }
+.cor-storico-quando { font-weight: 600; font-size: 14px; white-space: nowrap; }
+
+/* Messaggio di errore delle azioni, sopra l'azione in fondo */
+.cor-toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--cor-barra) + 90px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--testo);
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+.cor-toast[hidden] { display: none; }
+@media (min-width: 768px) {
+  .cor-toast { bottom: 24px; }
+}
