@@ -1,9 +1,14 @@
-<%# La testa di ogni pagina dell'area admin (docs/piano-admin.md): niente manifest né service worker del sito, niente app.js; solo public/admin.css.
-    Aspetto provvisorio della fase 1: si sostituisce con il disegno di Claude Design (fase 3). %>
+<%# La testa di ogni pagina dell'area admin (docs/piano-admin.md, fase 3; disegno in docs/design-admin/): niente manifest né service worker del sito, niente
+    app.js; public/admin.css e il carattere Inter. Lo script in linea mette il tema scuro PRIMA del disegno, se il titolare l'ha scelto (localStorage
+    «admin-tema»): senza, la pagina lampeggerebbe chiara. Il tema di base è chiaro, anche se il sistema è scuro. %>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#111827">
+<meta name="theme-color" content="#eaeef4">
 <link rel="icon" href="/icons/icona-192.png" type="image/png">
 <title><%= typeof titolo !== 'undefined' ? titolo : 'Admin · Flash Delivery' %></title>
+<script>try { if (localStorage.getItem('admin-tema') === 'scuro') document.documentElement.classList.add('scuro'); } catch (e) {}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="<%= asset('/admin.css') %>">

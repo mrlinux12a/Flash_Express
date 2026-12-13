@@ -1,6 +1,6 @@
 // I calcoli dell'area admin (src/logica/admin/, docs/piano-admin.md «Fase 2») sulle query vere, su un Postgres VERO: il filtro del periodo in ora italiana (anche
 // a cavallo della mezzanotte), gli esiti, i tempi di ogni fase con colonne con e senza fuso, «escludi ordini di prova», le zone e le rotte JSON /admin/api/…,
-// e che le letture non scrivano niente. I conti su righe finte stanno in test/admin/calcoli.test.js; qui conta che le query diano le righe giuste.
+// le ricerche degli idraulici (il periodo e l'unione delle battute di src/logica/catalogo/ricerche.js), e che le letture non scrivano niente. I conti su righe finte stanno in test/admin/calcoli.test.js; qui conta che le query diano le righe giuste.
 //
 // Parte SOLO se TEST_DATABASE_URL punta a un database sul computer stesso il cui nome comincia per «prova_» (per esempio
 // postgres://postgres:postgres@127.0.0.1:5432/prova_admin, con lo schema applicato: `DATABASE_URL=... node scripts/db/apply_schema_pg.js`). Altrimenti viene
@@ -42,6 +42,7 @@ function eseguiProve() {
   const idraulici = require('../../src/logica/admin/idraulici');
   const banco = require('../../src/logica/admin/banco');
   const corrieri = require('../../src/logica/admin/corrieri');
+  const registroRicerche = require('../../src/logica/catalogo/ricerche');
 
   // Il periodo delle prove: 14 e 15 luglio 2026 (ora legale: Roma = UTC + 2).
   const PERIODO = periodo.leggiPeriodo({ periodo: 'intervallo', da: '2026-07-14', a: '2026-07-15' });
@@ -141,6 +142,17 @@ function eseguiProve() {
     id.o8 = await inserisci(`INSERT INTO orders (cliente_id, modalita, totale_netto, totale_finale, creato_il, request_id, distributor_id, corriere_id)
                              VALUES (?, 'consegna_esterna', 10, 11, (NOW() AT TIME ZONE 'UTC') - INTERVAL '10 minutes', ?, ?, ?)`, id.c, id.r8, id.fegino, id.marco);
 
+    // Ricerche: la prima alle 00:30 del 14 a Roma (dentro), una alle 23:59 del 15 (dentro), due appena fuori (23:59 del 13, 00:00 del 16).
+    await db.prepare(`INSERT INTO sottocategorie (macro_slug, slug, nome) VALUES ('idraulica', 'valvole', 'Valvole') ON CONFLICT DO NOTHING`).run();
+    const ricerca = (utente, testo, risultati, quando, extra = '') =>
+      inserisci(`INSERT INTO ricerche (utente_id, testo, risultati, creato_il, aggiornato_il${extra ? ', categoria, sottocategoria' : ''})
+                 VALUES (?, ?, ?, ?::timestamptz, ?::timestamptz${extra ? ", 'idraulica', 'valvole'" : ''})`, utente, testo, risultati, quando, quando);
+    id.s1 = await ricerca(id.a, 'valvola sfera', 3, '2026-07-13 22:30:00+00', 'ambito');
+    await ricerca(id.a, 'fuori prima', 1, '2026-07-13 21:59:00+00');
+    id.s2 = await ricerca(id.a, 'Valvola sfera', 5, '2026-07-14 09:00:00+00');
+    id.s3 = await ricerca(id.b, 'tubo multistrato', 0, '2026-07-15 21:59:00+00');
+    await ricerca(id.b, 'fuori dopo', 1, '2026-07-15 22:00:00+00');
+
     // Le rotte dell'area admin, con una sessione finta (il login vero è provato in test/sito/admin.test.js).
     const app = express();
     app.use((req, res, next) => { req.session = { user: sessioneFinta }; next(); });
@@ -229,6 +241,23 @@ function eseguiProve() {
     assert.deepEqual(c.senza_corriere.elenco.map((x) => x.richiesta_id), [id.r6]);
   });
 
+  test('Idraulici · ricerche: solo quelle del periodo in ora italiana, con l\'ambito per nome, per ditta e per account', async () => {
+    const r = await idraulici.ricerche(PERIODO);
+    assert.deepEqual(r.elenco.map((x) => x.id), [id.s3, id.s2, id.s1]);
+    assert.deepEqual(r.elenco.map((x) => x.ambito), [null, null, 'Idraulica › Valvole']);
+    assert.deepEqual(r.piu_cercate.map((x) => [x.testo, x.volte]), [['Valvola sfera', 2], ['tubo multistrato', 1]]);
+    assert.deepEqual(r.senza_risultato.map((x) => x.testo), ['tubo multistrato']);
+    assert.equal(r.elenco[0].il, '2026-07-15T21:59:00Z');
+    assert.deepEqual((await idraulici.ricerche(PERIODO, { account: id.a })).elenco.map((x) => x.id), [id.s2, id.s1]);
+    assert.equal((await idraulici.ricerche(PERIODO, { ditta: 'privati' })).totale.ricerche, 0);
+    assert.equal(await idraulici.ricerche(PERIODO, { account: id.dip }), null); // non è un installatore
+    const i = await idraulici.riepilogo(PERIODO);
+    assert.deepEqual([i.ditte[0].ricerche, i.ditte[0].ricerche_senza_risultato, i.ricerche.totale.ricerche], [3, 1, 3]);
+    const ditta = await idraulici.ditta('02345678911', PERIODO);
+    assert.deepEqual(ditta.account.map((x) => [x.username, x.ricerche, x.ultime_ricerche.length]), [['rossi', 2, 2], ['rossi2', 1, 1]]);
+    assert.equal(ditta.ricerche.elenco.length, 3);
+  });
+
   test('le rotte /admin/api/…: solo titolari collegati con la password già cambiata, JSON uguale ai calcoli, 404 per una ditta o un indirizzo che non c\'è', async () => {
     const chiedi = async (percorso) => {
       const r = await fetch(base + percorso);
@@ -254,6 +283,48 @@ function eseguiProve() {
     assert.equal((await chiedi('/admin/api/idraulici/99999999999' + q)).status, 404);
     assert.equal((await chiedi('/admin/api/idraulici/' + encodeURIComponent("1' OR 1=1--") + q)).status, 404);
     assert.equal((await chiedi('/admin/api/non-esiste')).status, 404);
+
+    const tutte = await chiedi('/admin/api/ricerche' + q);
+    assert.equal(tutte.status, 200);
+    assert.deepEqual(tutte.json, JSON.parse(JSON.stringify(await idraulici.ricerche(PERIODO))));
+    assert.equal((await chiedi('/admin/api/ricerche' + q + '&account=' + id.b)).json.totale.ricerche, 1);
+    assert.equal((await chiedi('/admin/api/ricerche' + q + '&ditta=IT02345678911')).json.totale.ricerche, 3);
+    for (const filtro of ['&account=999999', '&account=abc', '&account=' + id.dip, '&ditta=99999999999', '&ditta=' + encodeURIComponent("1' OR 1=1--")]) {
+      assert.equal((await chiedi('/admin/api/ricerche' + q + filtro)).status, 404, filtro);
+    }
+    sessioneFinta = { id: 1, ruolo: 'cliente' };
+    assert.equal((await chiedi('/admin/api/ricerche' + q)).status, 403);
+  });
+
+  test('il registro delle ricerche: le battute di chi scrive diventano una riga; un\'altra parola, un altro ambito, l\'app o una pausa lunga ne fanno una nuova', async () => {
+    // Questa prova scrive (è il registro, non l'area admin): le sue query non vanno nel controllo «solo letture» qui sotto.
+    registra = false;
+    try {
+      const ultime = async () => (await db.prepare('SELECT testo, risultati, troncato, origine, categoria FROM ricerche WHERE utente_id = ? ORDER BY id').all(id.c));
+      const salva = (q, n, extra = {}) => registroRicerche.registra({ utenteId: id.c, q, risultati: n, ...extra });
+      for (const q of ['va', 'valv', 'Valvola', 'valvola sf', 'valvola sfera', 'valvola s']) assert.equal(await salva(q, 4), true);
+      assert.deepEqual(await ultime(), [{ testo: 'valvola s', risultati: 4, troncato: 0, origine: 'sito', categoria: null }]);
+
+      await salva('raccordo', 0); // non allunga né accorcia: nuova
+      await salva('raccordo', 2, { ambito: { categoria: 'idraulica' } }); // altro ambito: nuova
+      await salva('raccordo ottone', 1, { ambito: { categoria: 'idraulica' } }); // allunga quella dell'ambito: si aggiorna
+      await salva('raccordo ottone', 0, { origine: 'app' }); // dall'app: nuova
+      await db.prepare(`UPDATE ricerche SET aggiornato_il = NOW() - INTERVAL '2 minutes' WHERE id = (SELECT MAX(id) FROM ricerche WHERE utente_id = ?)`).run(id.c);
+      await salva('raccordo ottone 3/4', 0, { origine: 'app' }); // allunga, ma dopo una pausa lunga: nuova
+      assert.deepEqual((await ultime()).map((x) => [x.testo, x.risultati, x.origine, x.categoria]), [
+        ['valvola s', 4, 'sito', null],
+        ['raccordo', 0, 'sito', null],
+        ['raccordo ottone', 1, 'sito', 'idraulica'],
+        ['raccordo ottone', 0, 'app', null],
+        ['raccordo ottone 3/4', 0, 'app', null],
+      ]);
+      // Uno che cerca solo «%» o «_» non unisce per sbaglio: il confronto è sulle lettere vere, non un LIKE.
+      await salva('%%', 0);
+      assert.equal((await ultime()).length, 6);
+    } finally {
+      await db.prepare('DELETE FROM ricerche WHERE utente_id = ?').run(id.c);
+      registra = true;
+    }
   });
 
   test('i calcoli e le rotte hanno solo letto: nessuna query di scrittura', () => {

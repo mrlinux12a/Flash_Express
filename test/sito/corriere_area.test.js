@@ -10,6 +10,8 @@ aiuti.avvia(38491);
 const { biscotti, chiedi, form, utenteCorriere, banco } = aiuti;
 const consegne = require(path.join(aiuti.radice, 'src/logica/corrieri/consegne.js'));
 const { ErroreCorriere } = consegne;
+const guadagni = require(path.join(aiuti.radice, 'src/logica/corrieri/guadagni.js'));
+guadagni.guadagni = async () => ({ a_consegna: 2.5, totale: { consegne: 21, euro: 52.5 }, oggi: { consegne: 1, euro: 2.5 }, settimana: { consegne: 4, euro: 10 }, mese: { consegne: 9, euro: 22.5 } });
 
 // ---- I finti della logica: ogni prova li imposta; `chiamate` dice con che argomenti sono stati usati. ----
 const chiamate = [];
@@ -51,6 +53,7 @@ test('accesso per ruolo: senza sessione le pagine portano al login e le azioni d
     assert.equal(r.headers.get('location'), '/login', p);
   }
   const anonima = await inviaJson('PUT', '/corriere/api/disponibilita', { disponibile: true });
+  assert.equal((await chiedi('/corriere/api/richieste/41/dettaglio')).status, 401);
   assert.equal(anonima.status, 401);
   assert.equal((await anonima.json()).codice, 'non_collegato');
 
@@ -87,7 +90,10 @@ test('Richieste: le quattro schede, l\'interruttore e l\'elenco; la posizione ne
   assert.match(t, /Sestri Ponente/);
   assert.match(t, /34 min/);
   assert.match(t, /12,4 km/);
-  assert.match(t, /href="\/corriere\/richieste\/41"/);
+  // si accetta dalla scheda senza ispezionare; «Ispeziona» è un pulsante che apre i dettagli lì, non un link a un'altra pagina
+  assert.match(t, /data-cor-ispeziona="41" aria-expanded="false" aria-controls="dettaglio-41"/);
+  assert.match(t, /data-cor-accetta="41"/);
+  assert.doesNotMatch(t, /href="\/corriere\/richieste\/41"/);
   assert.match(t, /data-cor-con-posizione="0"/);
   assert.equal(chiamate[0].a[0], utenteCorriere.id);
   assert.equal(chiamate[0].a[1], null);
@@ -114,11 +120,16 @@ test('Richieste: da spento «Sei offline», con una consegna in corso il rimando
   assert.match(t, /Nessuna richiesta al momento/);
 });
 
-test('Dettaglio richiesta: le due tappe e «Accetta»; già presa → 410 con il messaggio; già sua → In corso; inesistente → 404', async () => {
+test('Dettaglio richiesta: il pezzo per la scheda con le due tappe; il link degli avvisi apre l\'elenco; già presa → 410 con il messaggio; già sua → In corso; inesistente → 404', async () => {
   await entraCorriere();
   finto('dettaglioRichiesta', () => DETTAGLIO);
-  const r = await chiedi('/corriere/richieste/41');
+  const link = await chiedi('/corriere/richieste/41');
+  assert.equal(link.status, 302);
+  assert.equal(link.headers.get('location'), '/corriere?apri=41');
+  chiamate.length = 0;
+  const r = await chiedi('/corriere/api/richieste/41/dettaglio?lat=44.41&lng=8.93');
   assert.equal(r.status, 200);
+  assert.deepEqual(chiamate[0].a, [utenteCorriere.id, 41, { lat: 44.41, lng: 8.93 }]);
   const t = await r.text();
   assert.match(t, /Ritiro al banco/);
   assert.match(t, /BOREA · Fegino/);
@@ -126,7 +137,12 @@ test('Dettaglio richiesta: le due tappe e «Accetta»; già presa → 410 con il
   assert.match(t, /Banco aperto 7:30 – 12:30/);
   assert.match(t, /Consegna in cantiere/);
   assert.match(t, /Citofonare cantiere/);
-  assert.match(t, /data-cor-accetta="41"/);
+  assert.match(t, /12 min · 5,1 km/);
+  assert.match(t, /22 min · 7,3 km/);
+  assert.doesNotMatch(t, /<html/, 'è un pezzo, non una pagina');
+  // senza posizione i minuti fino al banco non si sanno
+  finto('dettaglioRichiesta', () => ({ ...DETTAGLIO, alla_sede: null, tempo_totale_min: null, km_totali: null }));
+  assert.equal((await chiedi('/corriere/api/richieste/41/dettaglio')).status, 200);
 
   finto('dettaglioRichiesta', () => { throw new ErroreCorriere(410, 'gia_accettata', 'Un altro corriere ha già accettato questa richiesta.'); });
   const presa = await chiedi('/corriere/richieste/41');
@@ -134,6 +150,9 @@ test('Dettaglio richiesta: le due tappe e «Accetta»; già presa → 410 con il
   const tp = await presa.text();
   assert.match(tp, /Richiesta già presa/);
   assert.match(tp, /Un altro corriere ha già accettato/);
+  const presaPezzo = await chiedi('/corriere/api/richieste/41/dettaglio');
+  assert.equal(presaPezzo.status, 410);
+  assert.equal((await presaPezzo.json()).codice, 'gia_accettata');
 
   finto('dettaglioRichiesta', () => { throw new ErroreCorriere(410, 'tua', 'Questa consegna è già tua.'); });
   const tua = await chiedi('/corriere/richieste/41');
@@ -179,21 +198,25 @@ test('Consegna completata e Storico', async () => {
   assert.match(t, /10:31/);
   assert.match(t, /41 min/);
   assert.match(t, /stima 34 min/);
+  assert.match(t, /\+ € 2,50/);
   finto('riepilogo', () => { throw new ErroreCorriere(409, 'non_consegnata', 'Questa consegna non è ancora stata completata.'); });
   const presto = await chiedi('/corriere/completata/77');
   assert.equal(presto.status, 302);
   assert.equal(presto.headers.get('location'), '/corriere/in-corso');
 
   finto('storico', (id, pagina) => ({
-    pagina: Number(pagina) || 1, pagine: 2, totale: 21,
-    consegne: [{ ordine_id: 77, codice: '#77', consegnata_il: null, consegnata_quando: '10/12/2026 · 10:31', banco: 'BOREA · Fegino', installatore: 'Rossi Impianti', distanza_km: 12.4 }],
+    pagina: Number(pagina) || 1, pagine: 2, totale: 21, guadagno_totale: 52.5,
+    consegne: [{ ordine_id: 77, codice: '#77', consegnata_il: null, consegnata_quando: '10/12/2026 · 10:31', banco: 'BOREA · Fegino', installatore: 'Rossi Impianti', distanza_km: 12.4,
+      giorno: { chiave: '2026-12-10', etichetta: 'Ieri', consegne: 3, euro: 7.5 }, banco_indirizzo: 'Via Fegino 3, Genova', cantiere_indirizzo: 'Via Merano 10, Genova', zona: 'Genova', nota: 'Citofonare <b>cantiere</b>',
+      pezzi: 6, guadagno: 2.5, accettata_alle: '09:50', ritirata_alle: '10:05', consegnata_alle: '10:31', tempo_effettivo_min: 41, tempo_stimato_min: 34 }],
   }));
   chiamate.length = 0;
   t = await (await chiedi('/corriere/storico?pagina=2')).text();
   assert.equal(chiamate[0].a[1], '2');
-  assert.match(t, /21 consegne completate/);
-  assert.match(t, /href="\/corriere\/completata\/77"/);
-  assert.match(t, /BOREA · Fegino → Rossi Impianti/);
+  assert.match(t, /21 consegne completate, € 52,50 in tutto/);
+  assert.match(t, /Ieri<\/span><small>3 consegne · € 7,50/);
+  for (const testo of [/09:50/, /10:05/, /10:31/, /Ritirata da BOREA · Fegino/, /Via Fegino 3/, /Consegnata a Rossi Impianti/, /Via Merano 10/, /41 min/, /stima 34 min/, /12,4 km/, /6 pezzi/, /Ordine #77/, /€ 2,50/]) assert.match(t, testo);
+  assert.match(t, /Citofonare &lt;b&gt;cantiere/, 'la nota è testo, non HTML');
   assert.match(t, /Pagina 2 di 2/);
   finto('storico', () => ({ pagina: 1, pagine: 1, totale: 0, consegne: [] }));
   assert.match(await (await chiedi('/corriere/storico')).text(), /Nessuna consegna completata/);
@@ -204,6 +227,9 @@ test('Profilo: nome, email, cambio password ed «Esci»; la password attuale sba
   const t = await (await chiedi('/corriere/profilo')).text();
   assert.match(t, /Marco Bianchi/);
   assert.match(t, /corriere@example\.com/);
+  assert.match(t, /Totale guadagnato/);
+  assert.match(t, /data-cor-conta="52\.5">52,50/);
+  assert.match(t, /21 consegne completate, € 2,50 l’una/);
   assert.match(t, /action="\/corriere\/profilo\/password"/);
   assert.match(t, /action="\/logout"/);
   const r = await chiedi('/corriere/profilo/password', form({ attuale: 'sbagliata', nuova: 'nuova-password-1', ripeti: 'nuova-password-1' }));
@@ -265,6 +291,17 @@ test('azioni: disponibilità, accetta, ritirato, consegnato; errori previsti com
   // un'azione da un altro sito viene rifiutata dal controllo di origine
   r = await chiedi('/corriere/api/consegne/77/consegnato', { method: 'POST', headers: { origin: 'https://altro.example', accept: 'application/json' } });
   assert.equal(r.status, 403);
+});
+
+test('il «+n» sulla voce «Richieste» del menu: spento nella pagina, e i numeri da GET /corriere/api/richieste', async () => {
+  await entraCorriere();
+  const t = await (await chiedi('/corriere/profilo')).text();
+  assert.match(t, /<a href="\/corriere" class="cor-scheda">[^]*?Richieste<\/span>\s*<span class="cor-nuove" data-cor-nuove hidden><\/span>\s*<\/a>/);
+  finto('elencoRichieste', () => ({ disponibile: true, in_corso: false, posizione: false, richieste: [SCHEDA, { ...SCHEDA, id: 42 }] }));
+  const r = await chiedi('/corriere/api/richieste');
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json()).richieste.map((x) => x.id), [41, 42]);
+  assert.match(await (await chiedi('/app.js')).text(), /data-cor-nuove/);
 });
 
 test('lo script e lo stile del corriere sono nei file composti', async () => {

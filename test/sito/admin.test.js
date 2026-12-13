@@ -71,7 +71,8 @@ test('la pagina di accesso dell\'indirizzo admin è la sua: niente scelta «Inst
   browserAdmin.cookie = '';
   const r = await chiediAdmin('/login');
   assert.equal(r.status, 200);
-  assert.match(r.text, /Flash Delivery<small>Admin<\/small>/);
+  assert.match(r.text, /<b>Flash Delivery<\/b><small>Area direzione<\/small>/);
+  assert.match(r.text, /<script src="\/admin\.js(\?v=\d+)?" defer><\/script>/, 'lo script del tema e della password');
   assert.match(r.text, /<form method="POST" action="\/login">/);
   assert.match(r.text, /href="\/password-dimenticata"/);
   assert.doesNotMatch(r.text, /data-profilo-scelta|\/registrati/);
@@ -123,7 +124,7 @@ test('primo accesso: con la password iniziale si apre solo il Profilo, finché n
   assert.equal(adminProva.utenti[0].deve_cambiare_password, 0, 'il segno è tolto nel database');
   const generale = await chiediAdmin('/admin');
   assert.equal(generale.status, 200);
-  assert.match(generale.text, /<h1>Generale<\/h1>/);
+  assert.match(generale.text, /<h1 id="tt">Ordini<\/h1>/);
 
   // rientrando con la password nuova si va dritti a Generale
   await inviaAdmin('/logout', {});
@@ -131,20 +132,34 @@ test('primo accesso: con la password iniziale si apre solo il Profilo, finché n
   assert.equal(di_nuovo.headers.location, '/admin');
 });
 
-test('le quattro zone e il Profilo: menu con la voce giusta accesa, pagine non in cache', async () => {
+test('le pagine (Ordini, Articoli, Idraulici, Banco, Corrieri) e il Profilo: menu con la voce giusta accesa, pagine non in cache', async () => {
   browserAdmin.cookie = '';
   assert.equal((await accediAdmin('francesco', 'password-francesco')).headers.location, '/admin');
-  for (const [percorso, titolo] of [['/admin', 'Generale'], ['/admin/idraulici', 'Idraulici'], ['/admin/banco', 'Banco'], ['/admin/corrieri', 'Corrieri']]) {
+  const pagine = [['/admin', 'Ordini', 'ordini'], ['/admin/articoli', 'Articoli', 'articoli'], ['/admin/idraulici', 'Idraulici', 'idraulici'], ['/admin/banco', 'Banco', 'banco'], ['/admin/corrieri', 'Corrieri', 'corrieri']];
+  for (const [percorso, titolo, chiave] of pagine) {
     const r = await chiediAdmin(percorso);
     assert.equal(r.status, 200, percorso);
-    assert.match(r.text, new RegExp(`<h1>${titolo}</h1>`));
-    assert.match(r.text, new RegExp(`href="${percorso}" class="adm-voce attiva" aria-current="page"`));
+    assert.match(r.text, new RegExp(`<h1 id="tt">${titolo}</h1>`));
+    assert.match(r.text, new RegExp(`class="nv on" href="${percorso}" data-p="${chiave}" data-tasto="\\d" aria-current="page"`));
+    assert.match(r.text, new RegExp(`<div id="view" data-pagina="${chiave}"`), 'i numeri li carica public/admin.js');
     assert.equal(r.headers['cache-control'], 'no-store');
     assert.equal(r.headers['x-robots-tag'], 'noindex, nofollow');
-    for (const voce of ['/admin', '/admin/idraulici', '/admin/banco', '/admin/corrieri', '/admin/profilo']) assert.match(r.text, new RegExp(`href="${voce}"`));
+    for (const voce of [...pagine.map((p) => p[0]), '/admin/profilo']) assert.match(r.text, new RegExp(`href="${voce}"`));
   }
+  // il periodo scelto nell'indirizzo è quello acceso nella testata; uno sbagliato torna ai 30 giorni
+  const sette = await chiediAdmin('/admin/banco?periodo=7g&escludi_prova=1');
+  assert.match(sette.text, /aria-pressed="true" data-v="7g">7 giorni</);
+  assert.match(sette.text, /id="prova" checked/);
+  assert.match((await chiediAdmin('/admin/banco?periodo=%3Cscript%3E')).text, /aria-pressed="true" data-v="30g">30 giorni</);
+  // la pagina di una ditta: P.IVA o «privati»; qualcosa che non può essere una ditta dà 404
+  const ditta = await chiediAdmin('/admin/idraulici/02345678911?periodo=oggi');
+  assert.equal(ditta.status, 200);
+  assert.match(ditta.text, /data-pagina="ditta" data-ditta="02345678911"/);
+  assert.match(ditta.text, /class="nv on" href="\/admin\/idraulici"/, 'nel menu resta acceso Idraulici');
+  assert.match((await chiediAdmin('/admin/idraulici/privati')).text, /data-ditta="privati"/);
+  assert.equal((await chiediAdmin('/admin/idraulici/%3Cb%3Eciao')).status, 404);
   const profilo = await chiediAdmin('/admin/profilo');
-  assert.match(profilo.text, /<dd>francesco<\/dd>/);
+  assert.match(profilo.text, /<b>francesco<\/b><div class="sub">Titolare/);
   assert.match(profilo.text, /value="francesco@example\.com"/);
   assert.doesNotMatch(profilo.text, /Primo accesso/);
 });
@@ -236,10 +251,12 @@ test('i dati in JSON (fase 2): sul sito non esistono; sull\'indirizzo admin solo
   assert.equal(fuori.status, 401);
   assert.match(fuori.headers['content-type'], /application\/json/);
   assert.equal(JSON.parse(fuori.text).ok, false);
+  assert.equal((await chiedi('/admin/api/ricerche')).status, 404);
+  assert.equal((await chiediAdmin('/admin/api/ricerche')).status, 401);
 
   await accediAdmin('francesco', 'password-francesco');
   const scrittePrima = adminProva.scritture.length;
-  for (const zona of ['ordini', 'adesso', 'articoli', 'idraulici', 'banco', 'corrieri']) {
+  for (const zona of ['ordini', 'adesso', 'articoli', 'idraulici', 'banco', 'corrieri', 'ricerche']) {
     const r = await chiediAdmin('/admin/api/' + zona + '?periodo=7g&escludi_prova=1');
     assert.equal(r.status, 200, zona);
     assert.equal(r.headers['cache-control'], 'no-store');
@@ -252,6 +269,7 @@ test('i dati in JSON (fase 2): sul sito non esistono; sull\'indirizzo admin solo
   assert.equal(ordini.per_giorno.length, 30);
   assert.equal((await chiediAdmin('/admin/api/idraulici/privati')).status, 404, 'nessun account senza P.IVA nel DB finto');
   assert.equal((await chiediAdmin('/admin/api/boh')).status, 404);
+  assert.equal((await chiediAdmin('/admin/api/ricerche?account=1')).status, 404, 'nessun installatore nel DB finto');
   assert.equal(adminProva.scritture.length, scrittePrima, 'le rotte dei dati non scrivono');
   await inviaAdmin('/logout', {});
 });

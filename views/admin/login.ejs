@@ -1,21 +1,13 @@
 <%# Accesso all'area admin (GET/POST /login sull'indirizzo admin, src/routes/admin/index.js): nome utente e password, solo per gli utenti `admin`. %>
-<!DOCTYPE html>
-<html lang="it">
-<head>
-  <%- include('../partials/admin/testa', { titolo }) %>
-</head>
-<body class="adm adm-fuori">
-  <main class="adm-scheda">
-    <div class="adm-marchio adm-marchio-grande"><span class="adm-marchio-segno" aria-hidden="true">F</span><span>Flash Delivery<small>Admin</small></span></div>
-    <h1>Accedi</h1>
-    <% if (avviso) { %><p class="adm-ok" role="status"><%= avviso %></p><% } %>
-    <% if (errore) { %><p class="adm-errore" role="alert"><%= errore %></p><% } %>
-    <form method="POST" action="/login">
-      <%- include('../partials/admin/campo', { id: 'username', etichetta: 'Nome utente', valore: username, attributi: { autocomplete: 'username', required: true, maxlength: 100, autocapitalize: 'none', autofocus: !username } }) %>
-      <%- include('../partials/admin/campo', { id: 'password', etichetta: 'Password', tipo: 'password', attributi: { autocomplete: 'current-password', required: true, maxlength: 100, autofocus: !!username } }) %>
-      <button class="adm-btn adm-btn-pieno" type="submit">Accedi</button>
-    </form>
-    <a class="adm-link" href="/password-dimenticata">Password dimenticata?</a>
-  </main>
-</body>
-</html>
+<%- include('../partials/admin/fuori_inizio', { titolo }) %>
+      <h1>Accedi</h1>
+      <p class="mut" style="margin-top:-8px">Riservato ai titolari.</p>
+      <% if (avviso) { %><p class="msg ok" role="status"><%= avviso %></p><% } %>
+      <% if (errore) { %><p class="msg bad" role="alert"><%= errore %></p><% } %>
+      <form method="POST" action="/login">
+        <%- include('../partials/admin/campo', { id: 'username', etichetta: 'Nome utente', valore: username, attributi: { autocomplete: 'username', required: true, maxlength: 100, autocapitalize: 'none', autofocus: !username } }) %>
+        <%- include('../partials/admin/campo', { id: 'password', etichetta: 'Password', tipo: 'password', occhio: true, attributi: { autocomplete: 'current-password', required: true, maxlength: 100, autofocus: !!username } }) %>
+        <button class="btn" type="submit">Accedi</button>
+      </form>
+      <a class="lnk" href="/password-dimenticata">Password dimenticata?</a>
+<%- include('../partials/admin/fuori_fine') %>

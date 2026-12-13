@@ -1,0 +1,6 @@
+<%# Nome utente e password appena generati per un account (`credenziali`: { nome, username, password }): si vedono solo in questa risposta, non si salvano. %>
+<section class="card credenziali" role="status">
+  <h2>Accesso di <%= credenziali.nome %></h2>
+  <dl><dt>Nome utente</dt><dd class="mono"><%= credenziali.username %></dd><dt>Password</dt><dd class="mono"><%= credenziali.password %></dd></dl>
+  <p class="msg warn"><strong>Copiali adesso:</strong> la password non si potrà più rivedere. Al primo accesso al sito la ditta dovrà sceglierne una sua.</p>
+</section>

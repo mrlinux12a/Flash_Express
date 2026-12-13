@@ -1,7 +1,7 @@
 <%
   // Scheda «In corso» del corriere (GET /corriere/in-corso, docs/piano-corrieri-web.md «Fase 2»), come nell'app: fase 1 «Vai al ritiro» (banco, orari, telefono,
-  // Maps, «Ho ritirato il materiale») e fase 2 «Vai al cantiere» («Consegna completata»). Le azioni le manda lo script (assets/js/16_corriere.js) dopo una
-  // conferma. `sparita`: lo script ci torna quando il banco ha annullato la consegna (404 'ordine_non_trovato').
+  // Maps, «Ho ritirato il materiale») e fase 2 «Vai al cantiere» («Consegna completata»). Le azioni le manda lo script (assets/js/16_corriere.js): si
+  // confermano trascinando il cursore fino in fondo (data-cor-scorri); con un tocco o dalla tastiera il browser chiede conferma. `sparita`: lo script ci torna quando il banco ha annullato la consegna (404 'ordine_non_trovato').
   const tel = (t) => String(t || '').replace(/[^\d+]/g, '');
   const conPunto = (frase) => (frase.endsWith('.') ? frase : frase + '.');
 %>
@@ -39,6 +39,8 @@
       <li class="<%= consegna.fase === 2 ? 'corrente' : '' %>"><span class="cor-passo-cerchio">2</span>Consegna</li>
     </ol>
 
+    <%- include('../partials/corriere/strada', { fase: consegna.fase }) %>
+
     <section class="cor-codice">
       <div class="cor-codice-numero">Ordine <%= consegna.codice %></div>
       <div class="cor-codice-sotto"><%= consegna.fase === 1 ? 'Dillo al banco quando ritiri il materiale.' : 'Materiale ritirato alle ' + consegna.ritirato_alle + '.' %></div>
@@ -71,7 +73,7 @@
         <h2 class="cor-fase-titolo">Vai al cantiere</h2>
         <p class="cor-fase-sotto"><%= conPunto('Consegna il materiale' + (c.installatore ? ' a ' + c.installatore : '')) %></p>
         <div class="cor-luogo">
-          <span class="cor-tratta-icona" aria-hidden="true"><%- iconaDestinazione %></span>
+          <span class="cor-tratta-icona cor-acceso" aria-hidden="true"><%- iconaDestinazione %></span>
           <div>
             <div class="cor-tratta-titolo"><%= c.installatore || 'Cantiere' %></div>
             <div class="cor-tappa-indirizzo"><%= c.indirizzo %></div>
@@ -94,9 +96,15 @@
 
     <div class="cor-azione-fondo">
       <% if (consegna.fase === 1) { %>
-        <button type="button" class="cor-btn cor-btn-grande" data-cor-ritirato="<%= consegna.ordine_id %>"><span aria-hidden="true"><%- iconaSpunta %></span>Ho ritirato il materiale</button>
+        <div class="cor-scorri" data-cor-scorri>
+          <span class="cor-scorri-testo" aria-hidden="true">Scorri: materiale ritirato</span>
+          <button type="button" data-cor-ritirato="<%= consegna.ordine_id %>" aria-label="Ho ritirato il materiale"><%- iconaAvanti %></button>
+        </div>
       <% } else { %>
-        <button type="button" class="cor-btn cor-btn-grande" data-cor-consegnato="<%= consegna.ordine_id %>" data-cor-codice="<%= consegna.codice %>"><span aria-hidden="true"><%- iconaSpunta %></span>Consegna completata</button>
+        <div class="cor-scorri" data-cor-scorri>
+          <span class="cor-scorri-testo" aria-hidden="true">Scorri: consegna fatta</span>
+          <button type="button" data-cor-consegnato="<%= consegna.ordine_id %>" data-cor-codice="<%= consegna.codice %>" aria-label="Consegna completata"><%- iconaAvanti %></button>
+        </div>
       <% } %>
     </div>
   <% } %>

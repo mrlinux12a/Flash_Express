@@ -7,6 +7,7 @@ const utenti = require('../logica/account/utenti');
 const corrieri = require('../logica/account/corrieri');
 const consegneCorrieri = require('../logica/corrieri/consegne');
 const anagrafiche = require('../logica/account/anagrafiche');
+const ditte = require('../logica/account/ditte');
 const recuperoPassword = require('../logica/account/recupero_password');
 const webPush = require('../logica/notifiche/web_push');
 const testiLegali = require('../comune/testi_legali');
@@ -86,6 +87,8 @@ router.post('/login', limiti.accesso, async (req, res) => {
     ragione_sociale: user.ragione_sociale,
     zona: user.zona,
     distributor_id: user.distributor_id,
+    // Solo per gli installatori: src/middleware/primo_accesso.js li porta a scegliere la password.
+    ...(user.ruolo === 'cliente' && ditte.deveScegliere(user) ? { deve_cambiare_password: true } : {}),
   });
   res.redirect('/');
 });
@@ -119,6 +122,35 @@ function avviaSessioneCorriere(req, utente) {
     distributor_id: null,
   });
 }
+
+// ---------- Primo accesso con una password generata ----------
+// Ditte registrate dal pannello admin e collaboratori creati dal loro capo (src/logica/account/ditte.js): la password va scelta, il nome utente si può cambiare.
+
+// Disegna la pagina della scelta, vuota o con gli errori (le password non si ripropongono).
+function mostraPrimoAccesso(req, res, { stato = 200, errori = {}, username = req.session.user.username } = {}) {
+  res.set('Cache-Control', 'no-store');
+  return res.status(stato).render('auth/primo_accesso', { errori, username });
+}
+
+// Mostra la scelta della password; chi l'ha già fatta va alla sua pagina.
+router.get('/primo-accesso', requireRole('cliente'), (req, res) => {
+  if (!req.session.user.deve_cambiare_password) return res.redirect('/');
+  mostraPrimoAccesso(req, res);
+});
+
+// Salva la password scelta (e il nome utente, se cambiato) e apre il sito. Se la scelta è già stata fatta altrove si rifà l'accesso.
+router.post('/primo-accesso', requireRole('cliente'), limiti.accesso, async (req, res) => {
+  if (!req.session.user.deve_cambiare_password) return res.redirect('/');
+  const esito = await ditte.primoAccesso(req.session.user.id, req.sessionID, req.body);
+  if (esito.scaduto) return req.session.destroy(() => res.redirect('/login'));
+  if (!esito.ok) {
+    const scritto = typeof req.body.username === 'string' ? req.body.username.slice(0, 100) : undefined;
+    return mostraPrimoAccesso(req, res, { stato: 400, errori: esito.errori, username: scritto });
+  }
+  const { deve_cambiare_password: _fatto, ...utente } = req.session.user;
+  req.session.user = { ...utente, username: esito.username };
+  res.redirect('/');
+});
 
 // Esce: toglie la sessione e riporta al login.
 router.post('/logout', async (req, res) => {
@@ -185,6 +217,7 @@ router.post('/reimposta-password/:codice', limiti.accesso, async (req, res) => {
     if (!accountLink) return res.status(410).render('auth/password_reimposta', { stato: 'nonvalido' });
     return res.status(400).render('auth/password_reimposta', { stato: 'modulo', username: accountLink.username, codice: req.params.codice, errori: esito.errori });
   }
+  await ditte.passwordScelta(esito.id);
   // Il nome utente di un corriere è la sua email (un installatore non ha mai la chiocciola): torna al suo lato dell'accesso.
   res.redirect('/login?avviso=password' + (String(esito.username || '').includes('@') ? '&profilo=corriere' : ''));
 });

@@ -1,5 +1,5 @@
 // Le pagine del corriere sul sito (docs/piano-corrieri-web.md, «Fase 2»): le quattro schede dell'app (Richieste, In corso, Storico, Profilo), il dettaglio di
-// una richiesta, il riepilogo di una consegna completata e, sotto /corriere/api/…, le piccole rotte JSON delle azioni (disponibilità, accetta, ritirato,
+// una richiesta (che si apre dentro la sua scheda, nell'elenco), il riepilogo di una consegna completata e, sotto /corriere/api/…, le piccole rotte JSON delle azioni (disponibilità, accetta, ritirato,
 // consegnato). La logica è la stessa dell'API dell'app (src/logica/corrieri/consegne.js): qui c'è solo HTTP. Si entra con la sessione del sito, ruolo corriere.
 //
 // La posizione del corriere (docs/piano-corrieri-web.md, D2) arriva come nell'app: `lat` e `lng` nell'indirizzo per le letture, nel corpo per le scritture. Non si
@@ -9,6 +9,7 @@ const { requireRole } = require('../../middleware/auth');
 const { rispondiErrore } = require('../../middleware/errori');
 const corrieri = require('../../logica/account/corrieri');
 const consegne = require('../../logica/corrieri/consegne');
+const guadagni = require('../../logica/corrieri/guadagni');
 const passwordAccount = require('../../logica/account/password_account');
 const format = require('../../comune/format');
 const { accessoBloccato, registraAccessoFallito, accessoRiuscito } = require('../../logica/account/limite_login');
@@ -72,13 +73,13 @@ router.get('/corriere', soloCorriere, async (req, res) => {
   disegna(res, 'richieste', 'richieste', { titolo: 'Richieste', elenco, conPosizione: !!pos });
 });
 
-// «Dettaglio richiesta»: le due tappe (banco e cantiere), i tempi e «Accetta richiesta». Se è già sua porta alla consegna in corso; se un altro l'ha presa o è
+// Il link di una richiesta (quello degli avvisi sul telefono). Il dettaglio non è più una pagina (12/12/2026, richiesta esplicita: «Ispeziona» apre la scheda dove
+// si trova): porta all'elenco con quella scheda già aperta (?apri=<id>, lo legge lo script). Se è già sua porta alla consegna in corso; se un altro l'ha presa o è
 // scaduta la pagina lo dice (410) e torna alle richieste.
 router.get('/corriere/richieste/:id', soloCorriere, async (req, res) => {
-  const pos = posizioneDellaRichiesta(req);
   try {
-    const richiesta = await consegne.dettaglioRichiesta(req.session.user.id, Number(req.params.id), pos);
-    disegna(res, 'richiesta', 'richieste', { titolo: 'Dettaglio richiesta', richiesta, conPosizione: !!pos });
+    const richiesta = await consegne.dettaglioRichiesta(req.session.user.id, Number(req.params.id), null);
+    res.redirect('/corriere?apri=' + Number(richiesta.id));
   } catch (err) {
     if (!(err instanceof consegne.ErroreCorriere)) throw err;
     if (err.codice === 'tua') return res.redirect('/corriere/in-corso');
@@ -102,7 +103,7 @@ router.get('/corriere/in-corso', soloCorriere, async (req, res) => {
 router.get('/corriere/completata/:id', soloCorriere, async (req, res) => {
   try {
     const riepilogo = await consegne.riepilogo(req.session.user.id, Number(req.params.id));
-    disegna(res, 'completata', 'in-corso', { titolo: 'Consegna completata', riepilogo });
+    disegna(res, 'completata', 'in-corso', { titolo: 'Consegna completata', riepilogo, guadagno: guadagni.COMPENSO_CONSEGNA });
   } catch (err) {
     if (!(err instanceof consegne.ErroreCorriere)) throw err;
     if (err.codice === 'non_consegnata') return res.redirect('/corriere/in-corso');
@@ -116,11 +117,13 @@ router.get('/corriere/storico', soloCorriere, async (req, res) => {
   disegna(res, 'storico', 'storico', { titolo: 'Storico', elenco });
 });
 
-// Disegna la scheda «Profilo»: nome, email, cambio password, «Esci». Gli avvisi sul telefono arrivano con la «Fase 4».
-function paginaProfilo(req, res, extra = {}) {
+// Disegna la scheda «Profilo»: i guadagni (totale, oggi, settimana, mese), nome, email, avvisi sul telefono, cambio password, «Esci».
+async function paginaProfilo(req, res, extra = {}) {
+  const conti = await guadagni.guadagni(req.session.user.id);
   res.status(extra.stato || 200);
   disegna(res, 'profilo', 'profilo', {
     titolo: 'Profilo',
+    guadagni: conti,
     erroriPassword: extra.erroriPassword || {},
     passwordCambiata: !extra.erroriPassword && req.query.ok === 'password',
   });
@@ -150,6 +153,14 @@ router.post('/corriere/profilo/password', soloCorriere, async (req, res) => {
 // L'elenco delle richieste in JSON (per lo script della pagina e, dalla «Fase 3», per il controllo periodico): come GET /api/v1/corrieri/richieste.
 router.get('/corriere/api/richieste', soloCorriereJson, azione(async (req, res) => {
   res.json(await consegne.elencoRichieste(req.session.user.id, posizioneDellaRichiesta(req)));
+}));
+
+// Il dettaglio di una richiesta da mettere dentro la sua scheda («Ispeziona»): un pezzo di pagina già pronto, coi tempi dalla posizione se c'è (?lat=..&lng=..). Gli
+// errori in JSON come le altre azioni (410 'gia_accettata' o 'scaduta', 404 'non_trovata').
+router.get('/corriere/api/richieste/:id/dettaglio', soloCorriereJson, azione(async (req, res) => {
+  const richiesta = await consegne.dettaglioRichiesta(req.session.user.id, Number(req.params.id), posizioneDellaRichiesta(req));
+  res.set('Cache-Control', 'no-store');
+  res.render('partials/corriere/dettaglio_richiesta', { richiesta, durata, kmTesto });
 }));
 
 // Accende o spegne «Sei disponibile». Corpo: { disponibile: true | false }.

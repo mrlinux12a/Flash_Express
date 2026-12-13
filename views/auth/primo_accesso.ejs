@@ -1,0 +1,38 @@
+<%
+  // Primo accesso con una password generata (GET/POST /primo-accesso, src/logica/account/ditte.js): la password va scelta, il nome utente si può tenere.
+  // Parametri: username (quello di oggi, o quello scritto se c'è un errore), errori ({ username, nuova, ripeti }).
+%>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <%- include('../partials/comune/app_head', { titolo: 'Primo accesso' }) %>
+</head>
+<body data-loggato="0">
+  <main class="acc">
+    <header class="acc-testata">
+      <span class="acc-icona" aria-hidden="true"><%- iconaLucchetto %></span>
+      <div class="acc-occhiello">Flash Delivery</div>
+      <h1 class="acc-titolo">Scegli la tua password</h1>
+      <p class="acc-sotto">È il tuo primo accesso per <strong><%= currentUser.ragione_sociale %></strong>. La password che hai ricevuto vale solo adesso: scegline una tua per continuare.</p>
+    </header>
+
+    <form method="POST" action="/primo-accesso" novalidate>
+      <%- include('../partials/comune/acc_campo', {
+        id: 'username', etichetta: 'Nome utente', valore: username, sbagliato: !!errori.username, hint: errori.username || 'Puoi tenere questo o sceglierne un altro.',
+        attributi: { autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', 'data-utente': true, maxlength: 30, required: true },
+      }) %>
+      <%- include('../partials/comune/acc_campo', {
+        id: 'nuova', etichetta: 'Nuova password', tipo: 'password', sbagliato: !!errori.nuova, hint: errori.nuova || 'Almeno 8 caratteri.',
+        attributi: { autocomplete: 'new-password', required: true, maxlength: 100 },
+      }) %>
+      <%- include('../partials/comune/acc_campo', {
+        id: 'ripeti', etichetta: 'Ripeti la nuova password', tipo: 'password', sbagliato: !!errori.ripeti, hint: errori.ripeti || '',
+        attributi: { autocomplete: 'new-password', required: true, maxlength: 100 },
+      }) %>
+      <button class="acc-btn" type="submit">Salva e continua</button>
+    </form>
+    <form class="acc-fondo" method="POST" action="/logout"><button class="acc-btn acc-btn-secondario" type="submit">Esci</button></form>
+  </main>
+  <script src="<%= asset('/app.js') %>" defer></script>
+</body>
+</html>

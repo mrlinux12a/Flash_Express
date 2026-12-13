@@ -8,9 +8,10 @@
   // (requests.pagamento_importo), o, se non c'è o non torna, servizio + consegna calcolati sull'ordine (vedi il commento di materiale.js).
   //
   // Filtri nell'URL: ?mese=AAAA-MM|tutto (default il mese corrente, o il più recente con ordini) e ?vista=ordine|articolo.
+  // Il capo di una ditta con collaboratori ha in più ?chi=tutti|miei|<id> (`diChi`, src/logica/account/ditte.js); per gli altri `diChi` è null.
   const m = materiale;
   const link = function (cambio) {
-    const q = Object.assign({ mese: m.mese, vista: m.vista }, cambio);
+    const q = Object.assign({ mese: m.mese, vista: m.vista }, diChi ? { chi: diChi.scelta } : {}, cambio);
     return '/storico?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&');
   };
   const nessunOrdineMai = !m.mesi.length;
@@ -26,6 +27,13 @@
     <%- include('../partials/comune/appbar', { titolo, intestazione: 'Storico ordini', indietro: '/home' }) %>
 
     <div class="contenuto">
+      <% if (diChi) { %>
+        <nav class="sm-chi" aria-label="Ordini di">
+          <% diChi.voci.forEach(function (v) { const scelta = v.valore === diChi.scelta; %>
+            <a class="<%= scelta ? 'attiva' : '' %>" href="<%= link({ chi: v.valore }) %>"<%- scelta ? ' aria-current="page"' : '' %>><%= v.nome %></a>
+          <% }); %>
+        </nav>
+      <% } %>
       <% if (nessunOrdineMai) { %>
         <div class="vuoto">
           <span class="emoji"><%- iconaVuotoScatola %></span>

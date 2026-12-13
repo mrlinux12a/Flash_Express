@@ -1,7 +1,7 @@
 {
   "_info": {
     "cosa": "Esempio dei JSON dell'area admin (docs/piano-admin.md, «Fase 2»), con i numeri della copia del database vero. Ogni chiave qui sotto è la risposta di una rotta.",
-    "creato_il": "2026-12-11T11:24:18.496Z",
+    "creato_il": "2026-12-11T17:14:43.052Z",
     "database": "prova_reale",
     "rotte": {
       "ordini": "GET /admin/api/ordini",
@@ -9,6 +9,7 @@
       "articoli": "GET /admin/api/articoli",
       "idraulici": "GET /admin/api/idraulici",
       "idraulici_ditta": "GET /admin/api/idraulici/:piva (o /admin/api/idraulici/privati)",
+      "ricerche": "GET /admin/api/ricerche (di tutti; &ditta=<piva>|privati o &account=<id> per una ditta o un account)",
       "banco": "GET /admin/api/banco",
       "corrieri": "GET /admin/api/corrieri"
     },
@@ -4559,7 +4560,7 @@
     }
   },
   "adesso": {
-    "aggiornato_il": "2026-12-11T11:24:18.502Z",
+    "aggiornato_il": "2026-12-11T17:14:43.063Z",
     "conteggi": [
       {
         "chiave": "attesa_banco",
@@ -8587,7 +8588,9 @@
         "consegnati": 95,
         "spesa": 34060.27,
         "spesa_materiale": 32202.53,
-        "spesa_consegna": 1857.74
+        "spesa_consegna": 1857.74,
+        "ricerche": 2,
+        "ricerche_senza_risultato": 1
       },
       {
         "chiave": "02345678913",
@@ -8603,7 +8606,9 @@
         "consegnati": 2,
         "spesa": 3271.86,
         "spesa_materiale": 3234.14,
-        "spesa_consegna": 37.72
+        "spesa_consegna": 37.72,
+        "ricerche": 0,
+        "ricerche_senza_risultato": 0
       },
       {
         "chiave": "02345678912",
@@ -8619,7 +8624,9 @@
         "consegnati": 2,
         "spesa": 366.79,
         "spesa_materiale": 365.79,
-        "spesa_consegna": 1
+        "spesa_consegna": 1,
+        "ricerche": 0,
+        "ricerche_senza_risultato": 0
       }
     ],
     "privati": {
@@ -8636,7 +8643,9 @@
       "consegnati": 0,
       "spesa": 0,
       "spesa_materiale": 0,
-      "spesa_consegna": 0
+      "spesa_consegna": 0,
+      "ricerche": 0,
+      "ricerche_senza_risultato": 0
     },
     "nuovi_iscritti": [
       {
@@ -8732,6 +8741,57 @@
           "ordini_sempre": 3
         }
       ]
+    },
+    "ricerche": {
+      "disponibile": true,
+      "totale": {
+        "ricerche": 2,
+        "account": 1,
+        "senza_risultato": 1,
+        "percentuale_senza_risultato": 50,
+        "dal_sito": 2,
+        "dall_app": 0,
+        "troppe": false
+      },
+      "piu_cercate": [
+        {
+          "testo": "zxqwerty",
+          "volte": 1,
+          "account": 1,
+          "senza_risultato": 1,
+          "risultati": 0,
+          "ultima_il": "2026-12-11T17:14:21Z"
+        },
+        {
+          "testo": "valvola sfera",
+          "volte": 1,
+          "account": 1,
+          "senza_risultato": 0,
+          "risultati": 100,
+          "ultima_il": "2026-12-11T17:14:16Z"
+        }
+      ],
+      "senza_risultato": [
+        {
+          "testo": "zxqwerty",
+          "volte": 1,
+          "account": 1,
+          "senza_risultato": 1,
+          "risultati": 0,
+          "ultima_il": "2026-12-11T17:14:21Z"
+        }
+      ],
+      "per_account": [
+        {
+          "id": 2,
+          "nome": "Rossi Impianti S.r.l.",
+          "username": "rossi",
+          "ditta": "02345678911",
+          "ricerche": 2,
+          "senza_risultato": 1,
+          "ultima_il": "2026-12-11T17:14:21Z"
+        }
+      ]
     }
   },
   "idraulici_ditta": {
@@ -8757,7 +8817,9 @@
       "consegnati": 95,
       "spesa": 34060.27,
       "spesa_materiale": 32202.53,
-      "spesa_consegna": 1857.74
+      "spesa_consegna": 1857.74,
+      "ricerche": 2,
+      "ricerche_senza_risultato": 1
     },
     "account": [
       {
@@ -8774,6 +8836,8 @@
         "spesa": 34060.27,
         "spesa_materiale": 32202.53,
         "spesa_consegna": 1857.74,
+        "ricerche": 2,
+        "ricerche_senza_risultato": 1,
         "articoli": [
           {
             "prodotto_id": 49381,
@@ -8874,6 +8938,38 @@
             "quantita": 4,
             "fatturato": 67.24,
             "ordini": 4
+          }
+        ],
+        "ultime_ricerche": [
+          {
+            "id": 6,
+            "il": "2026-12-11T17:14:21Z",
+            "testo": "zxqwerty",
+            "risultati": 0,
+            "troncato": false,
+            "ambito": null,
+            "origine": "sito",
+            "account": {
+              "id": 2,
+              "nome": "Rossi Impianti S.r.l.",
+              "username": "rossi",
+              "ditta": "02345678911"
+            }
+          },
+          {
+            "id": 5,
+            "il": "2026-12-11T17:14:16Z",
+            "testo": "valvola sfera",
+            "risultati": 100,
+            "troncato": true,
+            "ambito": null,
+            "origine": "sito",
+            "account": {
+              "id": 2,
+              "nome": "Rossi Impianti S.r.l.",
+              "username": "rossi",
+              "ditta": "02345678911"
+            }
           }
         ]
       }
@@ -8978,6 +9074,183 @@
         "quantita": 4,
         "fatturato": 67.24,
         "ordini": 4
+      }
+    ],
+    "ricerche": {
+      "disponibile": true,
+      "totale": {
+        "ricerche": 2,
+        "account": 1,
+        "senza_risultato": 1,
+        "percentuale_senza_risultato": 50,
+        "dal_sito": 2,
+        "dall_app": 0,
+        "troppe": false
+      },
+      "piu_cercate": [
+        {
+          "testo": "zxqwerty",
+          "volte": 1,
+          "account": 1,
+          "senza_risultato": 1,
+          "risultati": 0,
+          "ultima_il": "2026-12-11T17:14:21Z"
+        },
+        {
+          "testo": "valvola sfera",
+          "volte": 1,
+          "account": 1,
+          "senza_risultato": 0,
+          "risultati": 100,
+          "ultima_il": "2026-12-11T17:14:16Z"
+        }
+      ],
+      "senza_risultato": [
+        {
+          "testo": "zxqwerty",
+          "volte": 1,
+          "account": 1,
+          "senza_risultato": 1,
+          "risultati": 0,
+          "ultima_il": "2026-12-11T17:14:21Z"
+        }
+      ],
+      "per_account": [
+        {
+          "id": 2,
+          "nome": "Rossi Impianti S.r.l.",
+          "username": "rossi",
+          "ditta": "02345678911",
+          "ricerche": 2,
+          "senza_risultato": 1,
+          "ultima_il": "2026-12-11T17:14:21Z"
+        }
+      ],
+      "elenco": [
+        {
+          "id": 6,
+          "il": "2026-12-11T17:14:21Z",
+          "testo": "zxqwerty",
+          "risultati": 0,
+          "troncato": false,
+          "ambito": null,
+          "origine": "sito",
+          "account": {
+            "id": 2,
+            "nome": "Rossi Impianti S.r.l.",
+            "username": "rossi",
+            "ditta": "02345678911"
+          }
+        },
+        {
+          "id": 5,
+          "il": "2026-12-11T17:14:16Z",
+          "testo": "valvola sfera",
+          "risultati": 100,
+          "troncato": true,
+          "ambito": null,
+          "origine": "sito",
+          "account": {
+            "id": 2,
+            "nome": "Rossi Impianti S.r.l.",
+            "username": "rossi",
+            "ditta": "02345678911"
+          }
+        }
+      ]
+    }
+  },
+  "ricerche": {
+    "periodo": {
+      "chiave": "intervallo",
+      "etichetta": "Intervallo",
+      "da": "2026-08-29",
+      "a": "2026-12-11",
+      "giorni": 105,
+      "escludi_prova": false
+    },
+    "filtro": {
+      "tipo": "tutti"
+    },
+    "disponibile": true,
+    "totale": {
+      "ricerche": 2,
+      "account": 1,
+      "senza_risultato": 1,
+      "percentuale_senza_risultato": 50,
+      "dal_sito": 2,
+      "dall_app": 0,
+      "troppe": false
+    },
+    "piu_cercate": [
+      {
+        "testo": "zxqwerty",
+        "volte": 1,
+        "account": 1,
+        "senza_risultato": 1,
+        "risultati": 0,
+        "ultima_il": "2026-12-11T17:14:21Z"
+      },
+      {
+        "testo": "valvola sfera",
+        "volte": 1,
+        "account": 1,
+        "senza_risultato": 0,
+        "risultati": 100,
+        "ultima_il": "2026-12-11T17:14:16Z"
+      }
+    ],
+    "senza_risultato": [
+      {
+        "testo": "zxqwerty",
+        "volte": 1,
+        "account": 1,
+        "senza_risultato": 1,
+        "risultati": 0,
+        "ultima_il": "2026-12-11T17:14:21Z"
+      }
+    ],
+    "per_account": [
+      {
+        "id": 2,
+        "nome": "Rossi Impianti S.r.l.",
+        "username": "rossi",
+        "ditta": "02345678911",
+        "ricerche": 2,
+        "senza_risultato": 1,
+        "ultima_il": "2026-12-11T17:14:21Z"
+      }
+    ],
+    "elenco": [
+      {
+        "id": 6,
+        "il": "2026-12-11T17:14:21Z",
+        "testo": "zxqwerty",
+        "risultati": 0,
+        "troncato": false,
+        "ambito": null,
+        "origine": "sito",
+        "account": {
+          "id": 2,
+          "nome": "Rossi Impianti S.r.l.",
+          "username": "rossi",
+          "ditta": "02345678911"
+        }
+      },
+      {
+        "id": 5,
+        "il": "2026-12-11T17:14:16Z",
+        "testo": "valvola sfera",
+        "risultati": 100,
+        "troncato": true,
+        "ambito": null,
+        "origine": "sito",
+        "account": {
+          "id": 2,
+          "nome": "Rossi Impianti S.r.l.",
+          "username": "rossi",
+          "ditta": "02345678911"
+        }
       }
     ]
   },
@@ -10028,7 +10301,7 @@
       ]
     },
     "adesso": {
-      "aggiornato_il": "2026-12-11T11:24:18.536Z",
+      "aggiornato_il": "2026-12-11T17:14:43.110Z",
       "disponibili": 1,
       "liberi": 1,
       "in_consegna": 0,

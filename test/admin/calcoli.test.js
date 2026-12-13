@@ -19,6 +19,7 @@ const articoli = require('../../src/logica/admin/articoli');
 const idraulici = require('../../src/logica/admin/idraulici');
 const banco = require('../../src/logica/admin/banco');
 const corrieri = require('../../src/logica/admin/corrieri');
+const ricerche = require('../../src/logica/admin/ricerche');
 const { leggiPeriodo } = require('../../src/logica/admin/periodo');
 
 const PERIODO = leggiPeriodo({ periodo: 'intervallo', da: '2026-07-14', a: '2026-07-15' });
@@ -198,6 +199,62 @@ test('Idraulici: P.IVA pulita, ditte per P.IVA col nome dell\'account più recen
   assert.equal(senzaProva.ditte[0].ordini, 2);
 });
 
+test('Idraulici · ricerche: parole contate senza maiuscole, senza risultato, per account, ambito, elenco dalla più recente; senza tabella «non disponibile»', () => {
+  // Come le dà la query: dalla più recente.
+  const r = (id, utente, testo, risultati, extra = {}) => ({
+    id, utente_id: utente, testo, risultati, troncato: 0, categoria: null, sottocategoria: null, marchio: null, origine: 'sito',
+    categoria_nome: null, sottocategoria_nome: null, marchio_nome: null, creato_il: `2026-07-15T10:${String(id).padStart(2, '0')}:00Z`, ...extra,
+  });
+  const righe = [
+    r(6, 2, 'Valvola  sfera', 4, { origine: 'app' }),
+    r(5, 1, 'tubo multistrato', 0),
+    r(4, 1, 'valvola sfera', 2, { categoria: 'idraulica', sottocategoria: 'valvole', categoria_nome: 'Idraulica', sottocategoria_nome: 'Valvole' }),
+    r(3, 3, 'Tubo multistrato', 0),
+    r(2, 1, 'caleffi', 7, { marchio: 'caleffi', troncato: 1 }),
+    r(1, 1, 'valvola sfera', 3),
+  ];
+  const perId = new Map([
+    [1, { id: 1, nome: 'Rossi Impianti S.r.l.', username: 'rossi', ditta: '02345678911' }],
+    [2, { id: 2, nome: 'Rossi Impianti Srl', username: 'rossi2', ditta: '02345678911' }],
+  ]);
+  const c = ricerche.calcola(righe, perId, 3);
+  assert.deepEqual(c.totale, { ricerche: 6, account: 3, senza_risultato: 2, percentuale_senza_risultato: 33.3, dal_sito: 5, dall_app: 1, troppe: false });
+  assert.deepEqual(c.piu_cercate.map((x) => [x.testo, x.volte, x.account, x.senza_risultato, x.risultati]), [
+    ['Valvola  sfera', 3, 2, 0, 4],
+    ['tubo multistrato', 2, 2, 2, 0],
+    ['caleffi', 1, 1, 0, 7],
+  ]);
+  assert.deepEqual(c.senza_risultato.map((x) => [x.testo, x.volte, x.account]), [['tubo multistrato', 2, 2]]);
+  assert.deepEqual(c.per_account.map((x) => [x.id, x.nome, x.ricerche, x.senza_risultato, x.ultima_il]), [
+    [1, 'Rossi Impianti S.r.l.', 4, 1, '2026-07-15T10:05:00Z'],
+    [3, null, 1, 1, '2026-07-15T10:03:00Z'], // non è fra gli installatori conosciuti: resta, senza nome
+    [2, 'Rossi Impianti Srl', 1, 0, '2026-07-15T10:06:00Z'],
+  ].sort((x, y) => y[2] - x[2] || (x[4] < y[4] ? 1 : -1)));
+  assert.deepEqual(c.elenco.map((x) => [x.id, x.testo, x.ambito, x.origine, x.account.nome]), [
+    [6, 'Valvola  sfera', null, 'app', 'Rossi Impianti Srl'],
+    [5, 'tubo multistrato', null, 'sito', 'Rossi Impianti S.r.l.'],
+    [4, 'valvola sfera', 'Idraulica › Valvole', 'sito', 'Rossi Impianti S.r.l.'],
+  ]);
+  assert.equal(ricerche.ambitoDi(righe[4]), 'Marchio caleffi');
+  assert.equal(ricerche.ambitoDi({ categoria: 'idraulica', categoria_nome: null }), 'idraulica');
+  assert.equal(ricerche.calcola(righe.slice(4), perId).elenco[0].troncato, true);
+
+  // Senza la tabella (null) la zona non fallisce: dice che le ricerche non sono disponibili.
+  assert.deepEqual(ricerche.calcola(null), { disponibile: false, totale: null, piu_cercate: [], senza_risultato: [], per_account: [], elenco: [] });
+
+  // Nella zona Idraulici: quante ricerche ha fatto ogni ditta, e il riassunto senza l'elenco.
+  const account = (x) => ({ attivo: 1, ordini_sempre: 0, ordini_sempre_veri: 0, iscritto_il: '2026-07-01T08:00:00Z', giorno_iscrizione: '2026-07-01', ...x });
+  const conti = idraulici.calcola(
+    [account({ id: 1, username: 'rossi', ragione_sociale: 'Rossi Impianti S.r.l.', partita_iva: '02345678911' }), account({ id: 2, username: 'rossi2', ragione_sociale: 'Rossi Impianti Srl', partita_iva: '02345678911' })],
+    [], PERIODO, 30, righe
+  );
+  assert.deepEqual([conti.ditte[0].ricerche, conti.ditte[0].ricerche_senza_risultato], [5, 1]);
+  assert.equal(conti.ricerche.totale.ricerche, 6);
+  assert.equal(conti.ricerche.elenco, undefined);
+  assert.equal(conti.ricerche.piu_cercate[0].testo, 'Valvola  sfera');
+  assert.equal(idraulici.calcola([], [], PERIODO, 30, null).ricerche.disponibile, false);
+});
+
 test('Banco: ogni risposta finisce in un modo solo; tempi di accettazione e preparazione per ditta, filiale, dipendente e ora', () => {
   const r = (x) => ({
     request_id: 1, distributor_id: 2, esito: 'scaduto', risposto_da: null, richiesta_stato: 'ordinata', banco_nome: 'BOREA SRL', filiale: 'Banco Genova Fegino', ditta_id: 6,
@@ -251,7 +308,7 @@ test('Corrieri: per corriere (account o nome di WhatsApp) consegne, tempi, km, c
 
 test('i calcoli dell\'area admin solo leggono: nessuna scrittura nel database nei loro file', () => {
   const cartella = path.join(__dirname, '..', '..', 'src', 'logica', 'admin');
-  for (const nome of ['periodo.js', 'numeri.js', 'invii.js', 'ordini.js', 'articoli.js', 'idraulici.js', 'banco.js', 'corrieri.js']) {
+  for (const nome of ['periodo.js', 'numeri.js', 'invii.js', 'ordini.js', 'articoli.js', 'idraulici.js', 'banco.js', 'corrieri.js', 'ricerche.js']) {
     const testo = fs.readFileSync(path.join(cartella, nome), 'utf8');
     assert.doesNotMatch(testo, /\b(INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|TRUNCATE|DROP|ALTER\s+TABLE|\.run\()/i, nome);
   }

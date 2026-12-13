@@ -6,7 +6,7 @@
 <details class="sm-ordine">
   <summary>
     <span class="sm-riga1">
-      <span class="sm-nome"><strong>Ordine #<%= o.id %></strong> <span class="sm-data"><%= o.data %></span></span>
+      <span class="sm-nome"><strong>Ordine #<%= o.id %></strong> <span class="sm-data"><%= o.data %></span><% if (o.di) { %> <span class="sm-data">· <%= o.di %></span><% } %></span>
       <span class="sm-tot">€ <%= euro(o.totale) %></span>
     </span>
     <span class="sm-riga2">

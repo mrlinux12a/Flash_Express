@@ -1,5 +1,5 @@
 <%
-  // Scheda «Profilo» del corriere (GET /corriere/profilo, docs/piano-corrieri-web.md «Fase 2»): nome, email, «Avvisi sul telefono» («Fase 4»), cambio password
+  // Scheda «Profilo» del corriere (GET /corriere/profilo, docs/piano-corrieri-web.md «Fase 2»): i guadagni, nome, email, «Avvisi sul telefono» («Fase 4»), cambio password
   // (POST /corriere/profilo/password, le stesse regole dell'installatore) e «Esci», che spegne anche «Sei disponibile».
   const errP = erroriPassword || {};
   const conErrori = Object.keys(errP).length > 0;
@@ -8,6 +8,18 @@
   <header class="cor-testa">
     <h1 class="cor-titolo">Profilo</h1>
   </header>
+
+  <%# I guadagni (12/12/2026): consegne completate per il compenso fisso (src/logica/corrieri/guadagni.js). %>
+  <section class="cor-guadagni" aria-labelledby="guadagni-titolo">
+    <h2 id="guadagni-titolo">Totale guadagnato</h2>
+    <div class="cor-guadagni-totale">€ <span data-cor-conta="<%= guadagni.totale.euro %>"><%= euro(guadagni.totale.euro) %></span></div>
+    <p><%= guadagni.totale.consegne === 1 ? '1 consegna completata' : guadagni.totale.consegne + ' consegne completate' %>, € <%= euro(guadagni.a_consegna) %> l’una</p>
+    <dl class="cor-guadagni-periodi">
+      <% [['Oggi', guadagni.oggi], ['Settimana', guadagni.settimana], ['Mese', guadagni.mese]].forEach(function (p) { %>
+        <div><dt><%= p[0] %></dt><dd>€ <%= euro(p[1].euro) %></dd><dd><%= p[1].consegne === 1 ? '1 consegna' : p[1].consegne + ' consegne' %></dd></div>
+      <% }); %>
+    </dl>
+  </section>
 
   <section class="cor-scheda-box">
     <dl class="cor-riepilogo">

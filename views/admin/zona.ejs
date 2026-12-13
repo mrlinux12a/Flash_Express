@@ -1,22 +1,9 @@
-<%# Una delle quattro zone dell'area admin (GET /admin, /admin/idraulici, /admin/banco, /admin/corrieri). Fase 1: lo scheletro, con i riquadri di quello
-    che arriverà. I numeri ci sono già in JSON su /admin/api/… (fase 2); il disegno vero arriva con la fase 3 (docs/piano-admin.md). %>
-<%- include('../partials/admin/inizio', { titolo, zone, attiva }) %>
-  <header class="adm-testa">
-    <div>
-      <h1><%= zona.titolo %></h1>
-      <p class="adm-sotto"><%= zona.sottotitolo %></p>
+<%# Una pagina di dati dell'area admin (GET /admin, /admin/articoli, /admin/idraulici, /admin/idraulici/:ditta, /admin/banco, /admin/corrieri). La pagina dà
+    solo la struttura: i numeri li prende public/admin.js dai JSON di /admin/api/… (stesso periodo dell'indirizzo) e li disegna in #view; li rilegge ogni 30 s.
+    `pagina`: quale (ordini, articoli, idraulici, ditta, banco, corrieri); `ditta`: la chiave della ditta (P.IVA pulita o «privati») per la pagina della ditta. %>
+<%- include('../partials/admin/inizio', { titolo, pagine, attiva, crumb, titoloPagina, conFiltro: true, periodo }) %>
+    <div id="view" data-pagina="<%= pagina %>"<% if (typeof ditta !== 'undefined' && ditta) { %> data-ditta="<%= ditta %>"<% } %> aria-live="polite">
+      <div class="carica" aria-label="Caricamento"><i></i><i></i><i></i></div>
     </div>
-    <div class="adm-periodo" aria-label="Periodo (in arrivo)">
-      <span class="adm-pillola attiva">Oggi</span><span class="adm-pillola">7 giorni</span><span class="adm-pillola">30 giorni</span>
-    </div>
-  </header>
-  <section class="adm-griglia">
-    <% zona.blocchi.forEach(function (b) { %>
-      <article class="adm-riquadro">
-        <h2><%= b[0] %></h2>
-        <p><%= b[1] %></p>
-        <span class="adm-in-arrivo">In arrivo</span>
-      </article>
-    <% }); %>
-  </section>
+    <noscript><p class="msg warn">Per vedere i numeri serve JavaScript.</p></noscript>
 <%- include('../partials/admin/fine') %>

@@ -13,6 +13,8 @@
 <html lang="it">
 <head>
   <%- include('../comune/app_head', { titolo }) %>
+  <%# Passando da una scheda all'altra il segno della voce attiva scivola (View Transitions fra pagine; dove non c'è supporto la pagina cambia e basta). %>
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
 </head>
 <body data-loggato="0" data-corriere="<%= scheda %>" class="cor-corpo">
   <nav class="cor-schede" aria-label="Area del corriere">
@@ -21,6 +23,7 @@
       <% voci.forEach(function (v) { %>
         <a href="<%= v.href %>" class="cor-scheda<%= scheda === v.id ? ' attiva' : '' %>"<% if (scheda === v.id) { %> aria-current="page"<% } %>>
           <span class="cor-scheda-icona" aria-hidden="true"><%- v.icona %></span><span><%= v.testo %></span>
+          <% if (v.id === 'richieste') { %><%# «+1 / +n»: richieste arrivate e non ancora viste; lo accende lo script (assets/js/16_corriere.js) %><span class="cor-nuove" data-cor-nuove hidden></span><% } %>
         </a>
       <% }); %>
     </div>

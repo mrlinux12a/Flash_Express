@@ -58,4 +58,4 @@ async function cambiaPassword(utenteId, sessioneCorrente, corpo) {
   return { ok: true };
 }
 
-module.exports = { controllaCambioPassword, chiudiAltreSessioni, scriviNuovaPassword, cambiaPassword };
+module.exports = { controllaCambioPassword, chiudiAltreSessioni, revocaAccessiApp, scriviNuovaPassword, cambiaPassword };

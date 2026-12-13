@@ -1,6 +1,7 @@
 // Zona «Idraulici» dell'area admin (docs/piano-admin.md, «Cosa mostra»): le ditte degli installatori, cioè gli account `cliente` con la stessa partita IVA
 // (nessuna tabella nuova), con ordini e spesa del periodo, ultimo ordine, data d'iscrizione e numero di account; la pagina di una ditta con i suoi account e gli
-// articoli più ordinati; in più i nuovi iscritti per settimana, chi riordina e chi è fermo da un certo numero di giorni. SOLO letture.
+// articoli più ordinati; in più i nuovi iscritti per settimana, chi riordina e chi è fermo da un certo numero di giorni; le ricerche nel catalogo di ogni account
+// (src/logica/admin/ricerche.js). SOLO letture.
 //
 // La P.IVA si confronta pulita: senza spazi, in maiuscolo, senza «IT» davanti. Una P.IVA vuota o di soli zeri (quella di prova del modulo di registrazione) non
 // è una ditta: quegli account stanno nella voce «Senza partita IVA» (chiave `privati`). Il nome della ditta è la ragione sociale dell'account iscritto per ultimo.
@@ -10,6 +11,7 @@ const { invii, MEMORIA_MS } = require('./invii');
 const { periodoJson, spostaGiorno } = require('./periodo');
 const { euro, uno, numero, percentuale, raggruppa } = require('./numeri');
 const articoli = require('./articoli');
+const ricercheAdmin = require('./ricerche');
 
 const CHIAVE_PRIVATI = 'privati';
 // «Fermi da X giorni»: X di default e i limiti (dall'indirizzo, ?fermi_giorni=).
@@ -17,6 +19,10 @@ const GIORNI_FERMI_PREDEFINITI = 30;
 const GIORNI_FERMI_MASSIMI = 365;
 // Gli articoli più ordinati che si mostrano per la ditta e per ogni account.
 const QUANTI_ARTICOLI = 10;
+// Le parole nelle classifiche delle ricerche del riepilogo e della ditta, e le ultime ricerche mostrate per ogni account della ditta.
+const QUANTE_PAROLE = 10;
+const ULTIME_RICERCHE_ACCOUNT = 20;
+const ULTIME_RICERCHE_DITTA = 100;
 
 // La P.IVA pulita per il confronto, o '' se non è una P.IVA (vuota, soli zeri, caratteri strani).
 function pivaPulita(testo) {
@@ -51,7 +57,7 @@ const leggiAccount = conCache(MEMORIA_MS, () =>
            FROM orders o
            LEFT JOIN requests r ON r.id = o.request_id
        )
-       SELECT u.id, u.username, u.ragione_sociale, u.partita_iva, u.attivo,
+       SELECT u.id, u.username, u.ragione_sociale, u.partita_iva, u.attivo, u.referente, u.account_principale_id,
               to_char(COALESCE(u.iscritto_il, u.creato_il), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS iscritto_il,
               to_char((COALESCE(u.iscritto_il, u.creato_il) AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Rome', 'YYYY-MM-DD') AS giorno_iscrizione,
               COUNT(x.creato_il) AS ordini_sempre,
@@ -80,6 +86,8 @@ function accountDa(r, escludiProva) {
     piva: pivaPulita(r.partita_iva),
     ditta: chiaveDitta(r.partita_iva),
     attivo: Number(r.attivo) === 1,
+    referente: r.referente || '',
+    collaboratore: !!r.account_principale_id,
     iscritto_il: r.iscritto_il,
     giorno_iscrizione: r.giorno_iscrizione,
     ordini_sempre: Number(escludiProva ? r.ordini_sempre_veri : r.ordini_sempre) || 0,
@@ -104,22 +112,30 @@ function numeriDelPeriodo(inviiDelGruppo) {
   };
 }
 
-// La riga di un account nelle tabelle.
-function rigaAccount(a, inviiDi) {
+// Quante ricerche ha fatto un gruppo di account nel periodo, e quante senza risultati.
+function numeriRicerche(righeRicerche) {
+  return { ricerche: righeRicerche.length, ricerche_senza_risultato: righeRicerche.filter((r) => Number(r.risultati) === 0).length };
+}
+
+// La riga di un account nelle tabelle. `ricercheDi`: Map id dell'account → le sue ricerche del periodo.
+function rigaAccount(a, inviiDi, ricercheDi = new Map()) {
   return {
     id: a.id,
     username: a.username,
     nome: a.nome,
     attivo: a.attivo,
+    referente: a.referente,
+    collaboratore: a.collaboratore,
     iscritto_il: a.iscritto_il,
     ultimo_ordine_il: a.ultimo_ordine_il,
     ordini_sempre: a.ordini_sempre,
     ...numeriDelPeriodo(inviiDi.get(a.id) || []),
+    ...numeriRicerche(ricercheDi.get(a.id) || []),
   };
 }
 
 // La riga di una ditta (gruppo di account con la stessa chiave).
-function rigaDitta(chiave, accountDitta, inviiDi) {
+function rigaDitta(chiave, accountDitta, inviiDi, ricercheDi = new Map()) {
   const piuRecente = [...accountDitta].sort((x, y) => (x.iscritto_il < y.iscritto_il ? 1 : x.iscritto_il > y.iscritto_il ? -1 : y.id - x.id))[0];
   const ultimi = accountDitta.map((a) => a.ultimo_ordine_il).filter(Boolean).sort();
   const iscrizioni = accountDitta.map((a) => a.iscritto_il).filter(Boolean).sort();
@@ -133,20 +149,32 @@ function rigaDitta(chiave, accountDitta, inviiDi) {
     ultimo_ordine_il: ultimi.length ? ultimi[ultimi.length - 1] : null,
     ordini_sempre: accountDitta.reduce((s, a) => s + a.ordini_sempre, 0),
     ...numeriDelPeriodo(accountDitta.flatMap((a) => inviiDi.get(a.id) || [])),
+    ...numeriRicerche(accountDitta.flatMap((a) => ricercheDi.get(a.id) || [])),
   };
 }
 
-// Tutti i conti della zona. Pura: niente database.
-function calcola(righeAccount, elenco, periodo, giorniFermi = GIORNI_FERMI_PREDEFINITI) {
+// Map id → { id, nome, username, ditta } degli account, per dare un nome alle ricerche.
+const accountPerId = (tutti) => new Map(tutti.map((a) => [a.id, { id: a.id, nome: a.nome, username: a.username, ditta: a.ditta }]));
+
+// Il riassunto delle ricerche di un gruppo di account per il riepilogo e la ditta: le classifiche accorciate a QUANTE_PAROLE, l'elenco a `quanteElenco`.
+function riassuntoRicerche(righeRicerche, perId, quanteElenco) {
+  const r = ricercheAdmin.calcola(righeRicerche, perId, quanteElenco);
+  return { ...r, piu_cercate: r.piu_cercate.slice(0, QUANTE_PAROLE), senza_risultato: r.senza_risultato.slice(0, QUANTE_PAROLE) };
+}
+
+// Tutti i conti della zona. Pura: niente database. `righeRicerche`: le ricerche del periodo dalla più recente (src/logica/admin/ricerche.js; null = tabella
+// assente, [] = nessuna ricerca).
+function calcola(righeAccount, elenco, periodo, giorniFermi = GIORNI_FERMI_PREDEFINITI, righeRicerche = []) {
   const tutti = righeAccount.map((r) => accountDa(r, periodo.escludiProva));
   const inviiDi = raggruppa(elenco, (i) => i.cliente.id);
+  const ricercheDi = raggruppa(righeRicerche || [], (r) => r.utente_id);
   const perDitta = raggruppa(tutti, (a) => a.ditta);
 
   const ditte = [...perDitta.entries()]
     .filter(([chiave]) => chiave !== CHIAVE_PRIVATI)
-    .map(([chiave, gruppo]) => rigaDitta(chiave, gruppo, inviiDi))
+    .map(([chiave, gruppo]) => rigaDitta(chiave, gruppo, inviiDi, ricercheDi))
     .sort((a, b) => b.spesa - a.spesa || b.ordini - a.ordini || a.nome.localeCompare(b.nome, 'it'));
-  const privati = perDitta.has(CHIAVE_PRIVATI) ? rigaDitta(CHIAVE_PRIVATI, perDitta.get(CHIAVE_PRIVATI), inviiDi) : null;
+  const privati = perDitta.has(CHIAVE_PRIVATI) ? rigaDitta(CHIAVE_PRIVATI, perDitta.get(CHIAVE_PRIVATI), inviiDi, ricercheDi) : null;
 
   // Nuovi iscritti per settimana (dal lunedì), solo le settimane del periodo.
   const settimane = [];
@@ -174,13 +202,15 @@ function calcola(righeAccount, elenco, periodo, giorniFermi = GIORNI_FERMI_PREDE
     nuovi_iscritti: settimane.map((lunedi) => ({ settimana: lunedi, account: (iscrittiPerSettimana.get(lunedi) || []).length })),
     riordinano: { con_ordini: conOrdini.length, riordinano, percentuale: percentuale(riordinano, conOrdini.length), gia_clienti_prima: tornati },
     fermi: { giorni: giorniFermi, account: fermi },
+    // Le ricerche di tutti: totale, parole più cercate e senza risultato, chi cerca di più; l'elenco completo sta su /admin/api/ricerche.
+    ricerche: (({ elenco: _elenco, ...resto }) => resto)(riassuntoRicerche(righeRicerche, accountPerId(tutti), 0)),
   };
 }
 
 // La zona «Idraulici» per un periodo. `giorniFermi` viene da ?fermi_giorni= (leggiGiorniFermi).
 async function riepilogo(periodo, giorniFermi = GIORNI_FERMI_PREDEFINITI) {
-  const [righe, elenco] = await Promise.all([leggiAccount(), invii(periodo)]);
-  return calcola(righe, elenco, periodo, giorniFermi);
+  const [righe, elenco, righeRicerche] = await Promise.all([leggiAccount(), invii(periodo), ricercheAdmin.leggi(periodo)]);
+  return calcola(righe, elenco, periodo, giorniFermi, righeRicerche);
 }
 
 // La classifica degli articoli più ordinati di un gruppo di invii (righe degli ordini già lette).
@@ -194,22 +224,54 @@ function piuOrdinati(righeOrdini, ordiniIds) {
 
 // La pagina di una ditta (chiave = P.IVA pulita o `privati`) per un periodo: { ditta, account: [... con i loro articoli], articoli } o null se non c'è.
 async function ditta(chiave, periodo) {
-  const [righe, elenco] = await Promise.all([leggiAccount(), invii(periodo)]);
+  const [righe, elenco, righeRicerche] = await Promise.all([leggiAccount(), invii(periodo), ricercheAdmin.leggi(periodo)]);
   const tutti = righe.map((r) => accountDa(r, periodo.escludiProva));
   const suoi = tutti.filter((a) => a.ditta === chiave);
   if (!suoi.length) return null;
   const inviiDi = raggruppa(elenco, (i) => i.cliente.id);
+  const ids = new Set(suoi.map((a) => a.id));
+  const ricercheDitta = righeRicerche ? righeRicerche.filter((r) => ids.has(r.utente_id)) : null;
+  const ricercheDi = raggruppa(ricercheDitta || [], (r) => r.utente_id);
+  const perId = accountPerId(suoi);
   const ordiniDi = (a) => (inviiDi.get(a.id) || []).filter((i) => i.ordine_id).map((i) => i.ordine_id);
   const tuttiGliOrdini = suoi.flatMap(ordiniDi);
   const righeOrdini = await articoli.leggiRighe(tuttiGliOrdini);
   return {
     periodo: periodoJson(periodo),
-    ditta: rigaDitta(chiave, suoi, inviiDi),
+    ditta: rigaDitta(chiave, suoi, inviiDi, ricercheDi),
     account: suoi
-      .map((a) => ({ ...rigaAccount(a, inviiDi), articoli: piuOrdinati(righeOrdini, ordiniDi(a)) }))
+      .map((a) => ({
+        ...rigaAccount(a, inviiDi, ricercheDi),
+        articoli: piuOrdinati(righeOrdini, ordiniDi(a)),
+        // Le ultime ricerche dell'account nel periodo (tutte su /admin/api/ricerche?account=<id>).
+        ultime_ricerche: ricercheAdmin.calcola(ricercheDitta ? ricercheDi.get(a.id) || [] : null, perId, ULTIME_RICERCHE_ACCOUNT).elenco,
+      }))
       .sort((x, y) => y.spesa - x.spesa || y.ordini - x.ordini || x.nome.localeCompare(y.nome, 'it')),
     articoli: piuOrdinati(righeOrdini, tuttiGliOrdini),
+    ricerche: riassuntoRicerche(ricercheDitta, perId, ULTIME_RICERCHE_DITTA),
   };
 }
 
-module.exports = { CHIAVE_PRIVATI, GIORNI_FERMI_PREDEFINITI, pivaPulita, chiaveDitta, leggiGiorniFermi, lunediDi, calcola, riepilogo, ditta };
+// Le ricerche del periodo per la sezione «Ricerche»: di tutti, di una ditta (`ditta` = P.IVA pulita o `privati`) o di un account (`account` = id). null se la
+// ditta o l'account non ci sono (o l'account non è di un installatore).
+async function ricerche(periodo, { ditta: chiaveDitta = null, account = null } = {}) {
+  const [righe, righeRicerche] = await Promise.all([leggiAccount(), ricercheAdmin.leggi(periodo)]);
+  const tutti = righe.map((r) => accountDa(r, periodo.escludiProva));
+  let scelti = tutti;
+  let filtro = { tipo: 'tutti' };
+  if (account !== null) {
+    scelti = tutti.filter((a) => a.id === account);
+    if (!scelti.length) return null;
+    filtro = { tipo: 'account', account: { id: scelti[0].id, nome: scelti[0].nome, username: scelti[0].username, ditta: scelti[0].ditta } };
+  } else if (chiaveDitta !== null) {
+    scelti = tutti.filter((a) => a.ditta === chiaveDitta);
+    if (!scelti.length) return null;
+    filtro = { tipo: 'ditta', ditta: rigaDitta(chiaveDitta, scelti, new Map()).nome, chiave: chiaveDitta };
+  }
+  const ids = new Set(scelti.map((a) => a.id));
+  // Con «tutti» si tengono anche le ricerche di un account che non è (più) un installatore: non succede, ma non si perde niente.
+  const mie = righeRicerche && filtro.tipo !== 'tutti' ? righeRicerche.filter((r) => ids.has(r.utente_id)) : righeRicerche;
+  return { periodo: periodoJson(periodo), filtro, ...ricercheAdmin.calcola(mie, accountPerId(tutti)) };
+}
+
+module.exports = { CHIAVE_PRIVATI, GIORNI_FERMI_PREDEFINITI, pivaPulita, chiaveDitta, leggiGiorniFermi, lunediDi, calcola, riepilogo, ditta, ricerche };

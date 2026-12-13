@@ -45,6 +45,22 @@ function normalizzaUtente(v) {
     .replace(/\s+/g, '');
 }
 
+// Cosa non va in un nome utente nuovo (testi; vuoto = va bene o non è scritto): tutto attaccato, 3-30 caratteri ammessi, non già usato. Lo usano la registrazione
+// e il primo accesso (src/logica/account/ditte.js).
+async function erroriUsername(valore) {
+  const errori = [];
+  const utente = normalizzaUtente(valore);
+  if (/\s/.test(pulisci(valore))) errori.push('Il nome utente va scritto tutto attaccato, senza spazi (es. rossimpianti).');
+  if (utente && !/^[a-z0-9._-]{3,30}$/.test(utente)) {
+    errori.push('Il nome utente può avere da 3 a 30 caratteri: solo lettere, numeri, punto, trattino o trattino basso.');
+  }
+  if (utente) {
+    const exists = await db.prepare('SELECT id FROM users WHERE username = ?').get(utente);
+    if (exists) errori.push('Questo nome utente è già in uso.');
+  }
+  return errori;
+}
+
 // Controlli volutamente leggeri: bloccano gli errori di battitura, non fanno le veci
 // di una verifica fiscale vera (quella la fa il distributore approvando l'anagrafica).
 // Ritorna [{ testo, campi }]: il messaggio e i campi del modulo a cui si riferisce (nomi dei `name`).
@@ -89,18 +105,7 @@ async function validaIscrizione(dati) {
     errore("L'email non sembra valida.", 'email');
   }
 
-  // Il nome utente si scrive tutto attaccato: niente spazi, niente accenti, minuscolo.
-  const utente = normalizzaUtente(dati.username);
-  if (pulisci(dati.username) && /\s/.test(pulisci(dati.username))) {
-    errore('Il nome utente va scritto tutto attaccato, senza spazi (es. rossimpianti).', 'username');
-  }
-  if (utente && !/^[a-z0-9._-]{3,30}$/.test(utente)) {
-    errore('Il nome utente può avere da 3 a 30 caratteri: solo lettere, numeri, punto, trattino o trattino basso.', 'username');
-  }
-  if (utente) {
-    const exists = await db.prepare('SELECT id FROM users WHERE username = ?').get(utente);
-    if (exists) errore('Questo nome utente è già in uso.', 'username');
-  }
+  for (const testo of await erroriUsername(dati.username)) errore(testo, 'username');
 
   const pwd = typeof dati.password === 'string' ? dati.password : '';
   if (pwd.length < 8) errore('La password deve avere almeno 8 caratteri.', 'password');
@@ -146,8 +151,8 @@ function approvazioneAutomatica() {
 }
 
 // Registra un nuovo installatore: crea l'account con la password cifrata e lo collega ai banchi indicati (già approvato, se l'approvazione è
-// automatica).
-async function iscriviCliente(dati, distributoriScelti) {
+// automatica). `passwordDaCambiare`: la password l'ha generata il programma (ditta registrata dal pannello admin) e al primo accesso va scelta la propria.
+async function iscriviCliente(dati, distributoriScelti, { passwordDaCambiare = false } = {}) {
   const utente = normalizzaUtente(dati.username);
   const automatica = approvazioneAutomatica() && distributoriScelti.length > 0;
   // L'hash (asincrono, ~60 ms di calcolo) si fa prima della transazione: non tiene occupata una
@@ -191,6 +196,7 @@ async function iscriviCliente(dati, distributoriScelti) {
       );
 
     const clienteId = Number(info.lastInsertRowid);
+    if (passwordDaCambiare) await db.prepare('UPDATE users SET deve_cambiare_password = 1 WHERE id = ?').run(clienteId);
     const insLegame = db.prepare(
       automatica
         ? `INSERT INTO client_distributors (cliente_id, distributor_id, stato, deciso_il) VALUES (?, ?, 'approvato', NOW())`
@@ -423,6 +429,8 @@ module.exports = {
   TIPI_SOGGETTO,
   distributorePerId,
   validaIscrizione,
+  normalizzaUtente,
+  erroriUsername,
   primoPassoConErrori,
   distributoriPredefiniti,
   iscriviCliente,

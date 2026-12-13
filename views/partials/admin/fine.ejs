@@ -1,3 +1,11 @@
+<%# La fine delle pagine interne dell'area admin: i pannelli che stanno sopra la pagina (dettaglio di un ordine, «Cerca e vai»), il suggerimento al passaggio
+    del mouse, gli avvisi brevi e lo script (public/admin.js). %>
   </main>
+</div>
+<div class="mod" id="dr"><div class="ov" data-chiudi></div><div class="pan" role="dialog" aria-modal="true" aria-labelledby="drt" id="drp"></div></div>
+<div class="mod" id="pal"><div class="ov" data-chiudi></div><div class="box" role="dialog" aria-modal="true" aria-label="Cerca e vai"><label class="srch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="pq" placeholder="Pagina, ditta o ordine…" autocomplete="off" aria-label="Pagina, ditta o ordine"></label><ul id="pl"></ul></div></div>
+<div id="tip" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
+<script src="<%= asset('/admin.js') %>" defer></script>
 </body>
 </html>

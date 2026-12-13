@@ -8,6 +8,7 @@ const anagrafiche = require('../../logica/account/anagrafiche');
 const push = require('../../logica/notifiche/push');
 const { accessoBloccato, registraAccessoFallito, accessoRiuscito, iscrizioneBloccata, registraIscrizione } = require('../../logica/account/limite_login');
 const { passwordValida } = require('../../logica/account/password');
+const ditte = require('../../logica/account/ditte');
 const limiti = require('../../middleware/limiti');
 const { richiedeCliente, tokenDellaRichiesta, utenteJson } = require('./ausiliari');
 
@@ -29,6 +30,10 @@ router.post('/login', limiti.accesso, async (req, res) => {
     // Un corriere (o il suo supervisore) ha la sua schermata di accesso nell'app: qui gli si dice che è quella sbagliata. Banco e agente usano il sito.
     if (corrieri.eDeiCorrieri(user.ruolo)) return res.status(403).json({ errore: 'Questo account non è un account installatore' });
     return res.status(403).json({ errore: "Per ora l'app è riservata agli installatori: accedi dal sito." });
+  }
+  // Password generata (ditta registrata dai titolari, collaboratore): la prima scelta si fa sul sito, l'app non ha ancora quella schermata.
+  if (ditte.deveScegliere(user)) {
+    return res.status(403).json({ errore: 'È il tuo primo accesso: entra dal sito, scegli la tua password e poi torna nell’app.', codice: 'primo_accesso' });
   }
   const token = await tokenApp.creaToken(user.id, req.body && req.body.dispositivo);
   res.json({ token, utente: utenteJson(user) });

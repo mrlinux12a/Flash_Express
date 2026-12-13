@@ -505,6 +505,20 @@ function eseguiProve() {
     assert.ok(voce.banco.length > 0);
     assert.equal(voce.installatore, rossi.ragione_sociale);
     assert.ok(voce.distanza_km > 0);
+    // più informazioni (12/12/2026): indirizzi, orari dei passi, pezzi, giorno e compenso
+    assert.equal(voce.giorno.consegne, 1);
+    assert.equal(voce.giorno.euro, 2.5);
+    assert.equal(voce.cantiere_indirizzo, INDIRIZZO_CANTIERE);
+    assert.ok(voce.banco_indirizzo.length > 0);
+    assert.ok(voce.pezzi > 0);
+    for (const o of [voce.accettata_alle, voce.ritirata_alle, voce.consegnata_alle]) assert.match(o, /^\d\d:\d\d$/);
+    assert.ok(voce.tempo_effettivo_min >= 1 && voce.tempo_stimato_min >= 1);
+    assert.equal(st.guadagno_totale, 2.5);
+    // i guadagni del Profilo: 2,50 € a consegna completata; niente per chi non ne ha
+    const { guadagni } = require('../../src/logica/corrieri/guadagni');
+    const una = { consegne: 1, euro: 2.5 };
+    assert.deepEqual(await guadagni(s.A.id), { a_consegna: 2.5, totale: una, oggi: una, settimana: una, mese: una });
+    assert.deepEqual((await guadagni(s.B.id)).totale, { consegne: 0, euro: 0 });
     assert.equal((await consegne.storico(s.B.id, 1)).totale, 0, 'B non ha consegne fatte');
     assert.deepEqual((await consegne.storico(s.A.id, 2)).consegne, [], 'oltre l\'ultima pagina, vuoto');
     const dallApp = await api('GET', '/corrieri/storico', { token: s.A.token });

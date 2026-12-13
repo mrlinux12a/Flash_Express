@@ -5,6 +5,7 @@ const pricing = require('../../logica/pagamenti/pricing');
 const { prodottoJson } = require('../../logica/catalogo/prodotto_json');
 const limiti = require('../../middleware/limiti');
 const { richiedeCliente } = require('./ausiliari');
+const ricerche = require('../../logica/catalogo/ricerche');
 
 const router = creaRouter();
 
@@ -68,6 +69,8 @@ router.get('/cerca', limiti.ricerca, richiedeCliente, async (req, res) => {
     macroSlug: req.query.macro || null,
     sotto: req.query.sotto || null,
   });
+  // Salvata per l'area admin (src/logica/catalogo/ricerche.js), senza aspettarla.
+  ricerche.registra({ utenteId: req.utente.id, q, risultati, ambito: { categoria: req.query.macro, sottocategoria: req.query.sotto }, origine: 'app' });
   res.json({ risultati: risultati.map((p) => prodottoApp(p)), troncato: !!risultati.troncato });
 });
 

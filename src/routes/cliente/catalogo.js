@@ -6,6 +6,7 @@ const geo = require('../../logica/ordini/geo');
 const { prodottoJson } = require('../../logica/catalogo/prodotto_json');
 const { getCarrello } = require('../../logica/ordini/carrello_sessione');
 const limiti = require('../../middleware/limiti');
+const ricerche = require('../../logica/catalogo/ricerche');
 
 const router = creaRouter();
 
@@ -20,9 +21,15 @@ router.get('/home', requireRole('cliente'), async (req, res) => {
   res.render('cliente/home', { titolo: 'Flash Delivery', inEvidenza, altre, prodottiConFotoConta, carrello: getCarrello(req) });
 });
 
-// Una ricerca dentro una categoria o un marchio, nella forma dell'elenco delle pagine ({ righe, ricerca, troncato }).
-async function cercaComeElenco(q, ambito) {
+// Salva la ricerca dell'installatore per l'area admin (src/logica/catalogo/ricerche.js), senza aspettarla: non rallenta né rompe la risposta.
+function salvaRicerca(req, q, risultati, ambito = {}) {
+  ricerche.registra({ utenteId: req.session.user.id, q, risultati, ambito, origine: 'sito' });
+}
+
+// Una ricerca dentro una categoria o un marchio, nella forma dell'elenco delle pagine ({ righe, ricerca, troncato }). `req` serve a salvarla.
+async function cercaComeElenco(req, q, ambito) {
   const righe = await catalogo.cercaProdotti(q, ambito);
+  salvaRicerca(req, q, righe, { categoria: ambito.macroSlug, sottocategoria: ambito.sotto, marchio: ambito.brandSlug });
   return { righe, ricerca: true, troncato: !!righe.troncato };
 }
 
@@ -32,6 +39,7 @@ router.get('/cerca', limiti.ricerca, requireRole('cliente'), async (req, res) =>
   const diametro = req.query.diametro || null;
   const materiale = req.query.materiale || null;
   const risultati = q ? await catalogo.cercaProdotti(q, { diametro, materiale }) : [];
+  if (q) salvaRicerca(req, q, risultati);
   res.render('cliente/cerca', {
     titolo: 'Cerca',
     q,
@@ -57,6 +65,7 @@ router.get('/api/cerca', limiti.ricerca, requireRole('cliente'), async (req, res
     diametro: req.query.diametro || null,
   };
   const risultati = q.length >= 2 ? await catalogo.cercaProdotti(q, ambito) : [];
+  if (q.length >= 2) salvaRicerca(req, q, risultati, { categoria: ambito.macroSlug, sottocategoria: ambito.sotto, marchio: ambito.brandSlug });
   res.json({ risultati: risultati.map((p) => prodottoJson(p)), troncato: !!risultati.troncato });
 });
 
@@ -118,7 +127,7 @@ router.get('/categoria/:slug', requireRole('cliente'), async (req, res) => {
 
   // Con una ricerca attiva l'elenco è quello dei risultati, senza paginazione.
   const elenco = q
-    ? await cercaComeElenco(q, { macroSlug: macro.slug, sotto: sottoSlug })
+    ? await cercaComeElenco(req, q, { macroSlug: macro.slug, sotto: sottoSlug })
     : sottoSlug || sfogliaDiretto
     ? await catalogo.prodottiDellaCategoria(macro.slug, { sotto: sottoSlug, misura, marchio, pagina: req.query.p })
     : null;
@@ -183,7 +192,7 @@ router.get('/marchi/:slug', requireRole('cliente'), async (req, res) => {
 
   // Cercando dentro un marchio i risultati restano dentro quel marchio (e, se si sta sfogliando una famiglia, dentro quella famiglia).
   const elenco = q
-    ? await cercaComeElenco(q, { brandSlug: marca.slug, famiglia: codice })
+    ? await cercaComeElenco(req, q, { brandSlug: marca.slug, famiglia: codice })
     : codice
     ? await catalogo.prodottiDelMarchio(marca.slug, codice, req.query.p)
     : null;

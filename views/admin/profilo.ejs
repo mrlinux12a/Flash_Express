@@ -4,40 +4,32 @@
   const errP = erroriPassword || {};
   const emailValore = typeof emailScritta === 'string' ? emailScritta : (profilo.email || '');
 %>
-<%- include('../partials/admin/inizio', { titolo, zone, attiva }) %>
-  <header class="adm-testa">
-    <div>
-      <h1>Profilo</h1>
-      <p class="adm-sotto">Il tuo account dell’area admin</p>
+<%- include('../partials/admin/inizio', { titolo, pagine, attiva, crumb, titoloPagina }) %>
+    <div class="pg stack profilo">
+      <% if (obbligatoria) { %>
+        <p class="msg warn" role="alert"><strong>Primo accesso:</strong> scegli una password tua. Le altre pagine si aprono dopo.</p>
+      <% } %>
+      <div class="row">
+        <section class="card" id="password">
+          <form method="POST" action="/admin/profilo/password" novalidate>
+            <h2>Cambia password</h2>
+            <% if (ok === 'password') { %><p class="msg ok" role="status">Password cambiata. Le altre sessioni dovranno accedere di nuovo.</p><% } %>
+            <%- include('../partials/admin/campo', { id: 'attuale', etichetta: obbligatoria ? 'Password iniziale (quella che ti è stata data)' : 'Password attuale', tipo: 'password', occhio: true, errore: errP.attuale, attributi: { autocomplete: 'current-password', required: true, maxlength: 100 } }) %>
+            <%- include('../partials/admin/campo', { id: 'nuova', etichetta: 'Nuova password', tipo: 'password', occhio: true, errore: errP.nuova, nota: 'Almeno 8 caratteri.', attributi: { autocomplete: 'new-password', required: true, maxlength: 100, 'data-forza': true } }) %>
+            <div class="met" data-misura aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <%- include('../partials/admin/campo', { id: 'ripeti', etichetta: 'Ripeti la nuova password', tipo: 'password', occhio: true, errore: errP.ripeti, attributi: { autocomplete: 'new-password', required: true, maxlength: 100 } }) %>
+            <button class="btn" type="submit" style="align-self:flex-start">Salva la nuova password</button>
+          </form>
+        </section>
+        <section class="card">
+          <form method="POST" action="/admin/profilo/email" novalidate>
+            <h2>Dati di accesso</h2>
+            <div class="now n0"><span class="av" style="width:44px;height:44px;font-size:16px"><%= profilo.username.slice(0, 1) %></span><span><b><%= profilo.username %></b><div class="sub">Titolare · il nome utente non si cambia</div></span></div>
+            <% if (ok === 'email') { %><p class="msg ok" role="status">Email salvata.</p><% } %>
+            <%- include('../partials/admin/campo', { id: 'email', etichetta: 'Email', tipo: 'email', valore: emailValore, errore: erroreEmail, nota: 'Facoltativa. Serve per «Password dimenticata». Lascia vuoto per toglierla.', attributi: { autocomplete: 'email', maxlength: 200, placeholder: 'nome@esempio.it' } }) %>
+            <button class="btn" type="submit" style="align-self:flex-start">Salva l’email</button>
+          </form>
+        </section>
+      </div>
     </div>
-  </header>
-
-  <% if (obbligatoria) { %>
-    <p class="adm-avviso" role="alert"><strong>Primo accesso:</strong> scegli una password tua. Le altre pagine si aprono dopo.</p>
-  <% } %>
-
-  <div class="adm-colonne">
-    <section class="adm-riquadro" id="password">
-      <h2>Password</h2>
-      <% if (ok === 'password') { %><p class="adm-ok" role="status">Password cambiata. Le altre sessioni dovranno accedere di nuovo.</p><% } %>
-      <form method="POST" action="/admin/profilo/password" novalidate>
-        <%- include('../partials/admin/campo', { id: 'attuale', etichetta: obbligatoria ? 'Password iniziale (quella che ti è stata data)' : 'Password attuale', tipo: 'password', errore: errP.attuale, attributi: { autocomplete: 'current-password', required: true, maxlength: 100 } }) %>
-        <%- include('../partials/admin/campo', { id: 'nuova', etichetta: 'Nuova password', tipo: 'password', errore: errP.nuova, nota: 'Almeno 8 caratteri.', attributi: { autocomplete: 'new-password', required: true, maxlength: 100 } }) %>
-        <%- include('../partials/admin/campo', { id: 'ripeti', etichetta: 'Ripeti la nuova password', tipo: 'password', errore: errP.ripeti, attributi: { autocomplete: 'new-password', required: true, maxlength: 100 } }) %>
-        <button class="adm-btn adm-btn-pieno" type="submit">Salva la nuova password</button>
-      </form>
-    </section>
-
-    <section class="adm-riquadro">
-      <h2>Account</h2>
-      <dl class="adm-dati">
-        <div><dt>Nome utente</dt><dd><%= profilo.username %></dd></div>
-      </dl>
-      <% if (ok === 'email') { %><p class="adm-ok" role="status">Email salvata.</p><% } %>
-      <form method="POST" action="/admin/profilo/email" novalidate>
-        <%- include('../partials/admin/campo', { id: 'email', etichetta: 'Email', tipo: 'email', valore: emailValore, errore: erroreEmail, nota: 'Serve per «Password dimenticata». Lascia vuoto per toglierla.', attributi: { autocomplete: 'email', maxlength: 200 } }) %>
-        <button class="adm-btn" type="submit">Salva l’email</button>
-      </form>
-    </section>
-  </div>
 <%- include('../partials/admin/fine') %>

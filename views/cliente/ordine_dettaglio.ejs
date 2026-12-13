@@ -14,11 +14,13 @@
     <%- include('../partials/comune/appbar', {
           titolo,
           intestazione: str ? 'Stato ordini' : (currentUser.ruolo === 'cliente' ? 'Ordine' : 'Ordine #' + ordine.id),
-          indietro: str ? null : (currentUser.ruolo === 'agente' ? '/agente/ordini' : (currentUser.ruolo === 'distributore' ? '/distributore' : '/home'))
+          indietro: str ? null : (currentUser.ruolo === 'agente' ? '/agente/ordini' : (currentUser.ruolo === 'distributore' ? '/distributore' : (delCollaboratore ? '/storico?chi=' + ordine.cliente_id : '/home')))
         }) %>
     <% if (str) { %><%- include('../partials/cliente/striscia_ordini', { striscia: str }) %><% } %>
 
     <div class="contenuto">
+      <%# Il capo della ditta guarda l'ordine di un suo collaboratore: solo lettura, niente "Riordina". %>
+      <% if (delCollaboratore) { %><p class="sm-di-chi">Ordine di <strong><%= cliente.referente || cliente.username %></strong></p><% } %>
       <%
         // "In consegna" = ordine del cliente non ancora consegnato (la modalità "ritiro" è del vecchio flusso).
         // Consegnato e ritiro, e le viste di banco e agente, restano com'erano.
@@ -81,7 +83,7 @@
           </div>
           <h2 class="att-titolo<%= portatoDa || arrivoIl ? '' : ' att-titolo-solo' %>"><span class="att-punto" aria-hidden="true"></span><% if (arrivoIl) { %><span data-eta-testo="<%= titoloNormale %>"><%= titoloConsegna %></span><% } else { %><%= titoloConsegna %><% } %></h2>
           <% if (arrivoIl) { %><p class="att-minuti<%= portatoDa ? '' : ' att-minuti-solo' %>" data-eta-testo="Mancano {t}" data-eta-nascondi<%- inArrivoOra ? ' style="display: none"' : '' %>>Mancano <%= fmt.durataMinuti(minutiMancano) %></p><% } %>
-          <% if (portatoDa) { %><p class="att-sotto">Te lo porta <strong><%= portatoDa %></strong></p><% } %>
+          <% if (portatoDa) { %><p class="att-sotto"><%= delCollaboratore ? 'Lo porta' : 'Te lo porta' %> <strong><%= portatoDa %></strong></p><% } %>
           <ol class="att-passi">
             <li class="att-passo att-fatto">
               <span class="att-barretta"></span>
@@ -175,9 +177,11 @@
         </div>
 
         <%# 2. Riordina: lo stesso POST di "Riordina" dello storico (somma al carrello, salta gli articoli non più disponibili, torna a /carrello con l'avviso). %>
+        <% if (!delCollaboratore) { %>
         <form class="att-riordina" method="POST" action="/storico/<%= ordine.id %>/riordina">
           <button class="att-rinvia" type="submit"><%- iconaRiprova %><span>Riordina gli stessi pezzi</span></button>
         </form>
+        <% } %>
 
         <%# 3. Banco e materiale in una sola scheda: righe a PREZZO DEL BANCO e "Merce · IVA esclusa". %>
         <div class="card att-card att-ordine">

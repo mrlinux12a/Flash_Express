@@ -1,11 +1,19 @@
 <%
   // Scheda «Storico» del corriere (GET /corriere/storico, docs/piano-corrieri-web.md «Fase 2»): le consegne completate, dalla più recente, a pagine di 20
-  // (consegne.storico). Ogni riga apre il suo riepilogo.
+  // (consegne.storico), raggruppate per giorno con quante consegne e quanto guadagnato. Ogni riga si apre sul posto (<details>, funziona anche senza script) e mostra
+  // gli orari dei passi, gli indirizzi, il tempo impiegato con la stima, i km, i pezzi e la nota.
+  const giorni = [];
+  elenco.consegne.forEach(function (s) {
+    const g = s.giorno || { chiave: '', etichetta: '', consegne: 0, euro: 0 };
+    if (!giorni.length || giorni[giorni.length - 1].giorno.chiave !== g.chiave) giorni.push({ giorno: g, consegne: [] });
+    giorni[giorni.length - 1].consegne.push(s);
+  });
+  const quante = (n) => (n === 1 ? '1 consegna' : n + ' consegne');
 %>
 <%- include('../partials/corriere/inizio', { titolo, scheda }) %>
   <header class="cor-testa">
     <h1 class="cor-titolo">Storico</h1>
-    <% if (elenco.totale) { %><p class="cor-conta"><%= elenco.totale === 1 ? '1 consegna completata' : elenco.totale + ' consegne completate' %></p><% } %>
+    <% if (elenco.totale) { %><p class="cor-conta"><%= elenco.totale === 1 ? '1 consegna completata' : elenco.totale + ' consegne completate' %>, € <%= euro(elenco.guadagno_totale) %> in tutto</p><% } %>
   </header>
 
   <% if (!elenco.consegne.length) { %>
@@ -15,22 +23,38 @@
       <p>Qui troverai le consegne che porti a termine.</p>
     </section>
   <% } else { %>
-    <ul class="cor-elenco cor-storico">
-      <% elenco.consegne.forEach(function (s) { %>
-        <li>
-          <a class="cor-scheda-box cor-storico-riga" href="/corriere/completata/<%= s.ordine_id %>">
-            <div>
-              <div class="cor-tratta-titolo">Ordine <%= s.codice %></div>
-              <div class="cor-tratta-sotto"><%= s.banco || 'Banco' %> → <%= s.installatore || 'Cantiere' %></div>
+    <% giorni.forEach(function (g) { %>
+      <section class="cor-giorno">
+        <h2><span><%= g.giorno.etichetta %></span><small><%= quante(g.giorno.consegne) %> · € <%= euro(g.giorno.euro) %></small></h2>
+        <% g.consegne.forEach(function (s) { %>
+          <details class="cor-scheda-box cor-fatta">
+            <summary>
+              <span class="cor-tratta-icona cor-acceso" aria-hidden="true"><%- iconaSpunta %></span>
+              <span class="cor-fatta-testi">
+                <strong><%= s.installatore || 'Cantiere' %></strong>
+                <span><%= [s.consegnata_alle, s.zona, s.distanza_km ? kmTesto(s.distanza_km) : ''].filter(Boolean).join(' · ') %></span>
+              </span>
+              <span class="cor-fatta-euro">€ <%= euro(s.guadagno) %></span>
+              <span class="cor-fatta-freccia" aria-hidden="true"><%- iconaGiu %></span>
+            </summary>
+            <div class="cor-fatta-corpo">
+              <ol class="cor-orari">
+                <li><time><%= s.accettata_alle || '—' %></time><div><strong>Accettata</strong></div></li>
+                <li><time><%= s.ritirata_alle || '—' %></time><div><strong>Ritirata da <%= s.banco || 'banco' %></strong><% if (s.banco_indirizzo) { %><span><%= s.banco_indirizzo %></span><% } %></div></li>
+                <li><time><%= s.consegnata_alle || '—' %></time><div><strong>Consegnata a <%= s.installatore || 'cantiere' %></strong><% if (s.cantiere_indirizzo) { %><span><%= s.cantiere_indirizzo %></span><% } %></div></li>
+              </ol>
+              <% if (s.nota) { %><p class="cor-det-nota"><span aria-hidden="true"><%- iconaNota %></span><%= s.nota %></p><% } %>
+              <dl class="cor-numeri">
+                <div><dt>Tempo</dt><dd><%= durata(s.tempo_effettivo_min) %></dd><dd><%= s.tempo_stimato_min ? 'stima ' + durata(s.tempo_stimato_min) : '' %></dd></div>
+                <div><dt>Percorso</dt><dd><%= kmTesto(s.distanza_km) %></dd></div>
+                <div><dt>Materiale</dt><dd><%= s.pezzi === 1 ? '1 pezzo' : s.pezzi + ' pezzi' %></dd></div>
+              </dl>
+              <p class="cor-fatta-codice">Ordine <%= s.codice %> · <%= s.consegnata_quando %></p>
             </div>
-            <div class="cor-storico-destra">
-              <div class="cor-storico-quando"><%= s.consegnata_quando %></div>
-              <div class="cor-tratta-sotto"><%= kmTesto(s.distanza_km) %></div>
-            </div>
-          </a>
-        </li>
-      <% }); %>
-    </ul>
+          </details>
+        <% }); %>
+      </section>
+    <% }); %>
     <%- include('../partials/comune/paginazione', { elenco, base: '/corriere/storico?', parametro: 'pagina', unita: 'consegne' }) %>
   <% } %>
 <%- include('../partials/corriere/fine') %>

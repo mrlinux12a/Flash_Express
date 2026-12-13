@@ -15,6 +15,7 @@ const PEZZI_DI_QUERY_VERIFICATI = new Set([
   // condizioni costruite aggiungendo testo scritto da noi, ognuna con i suoi `?` (i valori vanno nei parametri)
   "ids ? 'AND r.id = ANY(?::int[])' : ''",
   "distributorId === null ? '' : ' AND o.distributor_id = ?'",
+  "nomi ? 'ANY(?::int[])' : '?'",
   "incasso ? 'NOW()' : 'NULL'",
   "incasso && !candidati.length ? 'NOW()' : 'NULL'",
   "where.join(' AND ')",
@@ -52,8 +53,9 @@ const PEZZI_DI_QUERY_VERIFICATI = new Set([
   'LIMITE_LAVORI',
   'GIORNI_INATTIVITA',
   'MASSIMO_PER_UTENTE',
+  'MASSIMO_RIGHE',
 ]);
-const COSTANTI_NUMERICHE = ['RICHIESTE_RECENTI', 'MAX_ACCOUNT_PER_RICHIESTA', 'VALIDITA_MIN', 'TENTATIVI_MASSIMI', 'LIMITE_LAVORI', 'GIORNI_INATTIVITA', 'MASSIMO_PER_UTENTE'];
+const COSTANTI_NUMERICHE = ['RICHIESTE_RECENTI', 'MAX_ACCOUNT_PER_RICHIESTA', 'VALIDITA_MIN', 'TENTATIVI_MASSIMI', 'LIMITE_LAVORI', 'GIORNI_INATTIVITA', 'MASSIMO_PER_UTENTE', 'MASSIMO_RIGHE'];
 
 // Tutti i file JS del backend (server, src, db), senza node_modules.
 function filesBackend(percorso) {

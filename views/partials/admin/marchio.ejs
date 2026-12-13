@@ -1,0 +1,3 @@
+<%# Il marchio dell'area admin: il fulmine e «Flash Delivery», con una riga sotto (`sotto`). `href`: dove porta (facoltativo). %>
+<% const tag = typeof href !== 'undefined' && href ? 'a' : 'div'; %>
+<<%= tag %> class="brand"<% if (tag === 'a') { %> href="<%= href %>"<% } %>><span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><span><b>Flash Delivery</b><small><%= sotto %></small></span></<%= tag %>>
