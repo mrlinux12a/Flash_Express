@@ -87,6 +87,17 @@ test('asset versionati: ?v=<data di modifica> con cache lunga, senza ?v solo ETa
   }
 });
 
+test('installa l\'app su ogni interfaccia: script condiviso, manifest dell\'admin, pagina di accesso e landing lo caricano', async () => {
+  let r = await chiedi('/installa.js');
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /beforeinstallprompt/);
+  r = await chiedi('/admin.webmanifest');
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).start_url, '/admin');
+  assert.match(await (await chiedi('/login')).text(), /installa\.js/);
+  assert.match(await (await chiedi('/')).text(), /installa\.js/);
+});
+
 test('file statici della PWA: favicon, manifest, service worker, icone', async () => {
   let r = await chiedi('/favicon.ico');
   assert.equal(r.status, 200);
