@@ -18,6 +18,15 @@
 
   <main class="bacheca" data-bacheca
         data-soglia-urgente="<%= bacheca.urgenteSec %>">
+    <% if (locals.oggi) { %>
+      <p class="bacheca-oggi" data-oggi>
+        <strong>Oggi</strong>
+        <span><b><%= oggi.ordini %></b> <%= oggi.ordini === 1 ? 'ordine' : 'ordini' %></span>
+        <span><b><%= oggi.usciti %></b> <%= oggi.usciti === 1 ? 'uscito' : 'usciti' %></span>
+        <span><b><%= oggi.consegnati %></b> <%= oggi.consegnati === 1 ? 'consegnato' : 'consegnati' %></span>
+        <span><b>€ <%= euro(oggi.valore) %></b> di materiale</span>
+      </p>
+    <% } %>
     <div class="bacheca-colonne">
 
     <%# ---------- Da confermare ---------- %>
@@ -161,6 +170,46 @@
                 <input type="hidden" name="torna" value="home">
                 <button class="btn-banco btn-banco-ritirato" type="submit"><%- iconaSpunta %>Ritirato dal corriere</button>
               </form>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+    </section>
+
+    <%# ---------- In consegna: dopo il ritiro, quanto manca all'arrivo dal cliente ---------- %>
+    <section class="colonna colonna-consegna" aria-labelledby="col-consegna">
+      <div class="colonna-testa">
+        <span class="colonna-punto" aria-hidden="true"></span>
+        <h2 class="colonna-titolo" id="col-consegna">In consegna</h2>
+        <span class="colonna-conta" aria-label="<%= inConsegna.filter((o) => !o.consegnato).length %> in consegna"><%= inConsegna.filter((o) => !o.consegnato).length %></span>
+      </div>
+      <div class="colonna-lista">
+        <% if (!inConsegna.length) { %>
+          <p class="colonna-vuota">Nessun ordine in consegna.</p>
+        <% } %>
+        <% inConsegna.forEach(function (o) { %>
+          <article class="scheda scheda-ordine" data-chiave="<%= o.consegnato ? 'consegnato' : 'consegna' %>-<%= o.id %>" data-lavoro="<%= o.lavoro %>">
+            <div class="ordine-codice-riga">
+              <span class="ordine-etichetta"><span class="ordine-etichetta-tit">Ordine</span><span class="ordine-etichetta-cod"><%= o.codice %></span></span>
+              <span class="consegna-ora">ore <%= o.ora %></span>
+            </div>
+            <h3 class="scheda-nome"><%= o.cliente_nome %></h3>
+            <% if (o.consegnato) { %>
+              <p class="consegnato-segno"><%- iconaSpunta %>Consegnato</p>
+            <% } else if (o.arrivo) { %>
+              <div class="arrivo<%= o.arrivo.secondi <= 0 ? ' arrivato' : '' %>" data-arrivo data-secondi="<%= o.arrivo.secondi %>" data-totale="<%= o.arrivo.totale %>" data-testo-attesa="Dal cliente tra" data-testo-arrivato="Dovrebbe essere arrivato">
+                <div class="arrivo-riga">
+                  <span class="arrivo-ico" aria-hidden="true"><%- iconaFurgone %></span>
+                  <span class="arrivo-testo" data-arrivo-testo><%= o.arrivo.secondi <= 0 ? 'Dovrebbe essere arrivato' : 'Dal cliente tra' %></span>
+                  <span class="arrivo-punto" aria-hidden="true"></span>
+                  <span class="arrivo-tempo" data-arrivo-tempo><%= fmt.mmss(Math.max(0, o.arrivo.secondi)) %></span>
+                </div>
+                <div class="timer-barra" aria-hidden="true"><span class="timer-barra-riempita" data-barra style="width: <%= percentuale(1 - Math.max(0, o.arrivo.secondi) / o.arrivo.totale) %>%"></span></div>
+              </div>
+            <% } %>
+            <%- include('../partials/banco/banco_codici', { articoli: o.anteprima, altre: o.altre }) %>
+            <div class="scheda-azioni scheda-azioni-ordine">
+              <a class="btn-banco btn-banco-secondario" href="/distributore/ordini/<%= o.id %>"><%- iconaLente %>Ispeziona</a>
             </div>
           </article>
         <% }); %>

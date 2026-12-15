@@ -17,7 +17,9 @@
   <div class="app app-categoria<%= elenco ? '' : ' app-sotto' %>">
     <%- include('../partials/comune/appbar', {
           titolo,
-          indietro: sottoSlug || q ? '/categoria/' + macro.slug : '/home'
+          indietro: q ? '/categoria/' + macro.slug
+            : sottoSlug && sottoSlug.indexOf('--') > 0 ? '/categoria/' + macro.slug + '?sotto=' + sottoSlug.split('--')[0]
+            : sottoSlug ? '/categoria/' + macro.slug : '/home'
         }) %>
 
     <%# Elenco delle sottocategorie: la ricerca resta fissa sotto l'intestazione (sticky funziona solo se il
@@ -32,7 +34,7 @@
     </div>
 
     <% if (!elenco) { %>
-      <% if (macro.descrizione) { %>
+      <% if (macro.descrizione && !schedeTipi) { %>
         <div class="contenuto" style="padding-top:0;">
           <p class="sottotitolo"><%= macro.descrizione %></p>
         </div>
@@ -44,6 +46,34 @@
       <% } else { %>
         <%# Foto in src/logica/catalogo/catalogo.js (s.foto): c'è solo se il file esiste. Senza foto, o se non si carica
             (onerror toglie l'<img>), resta il riquadro grigio con l'icona della categoria madre. %>
+        <% if (schedeTipi) { %>
+        <%# Terzo livello: le schede dei tipi come nel catalogo (foto, nome, quanti prodotti e articoli, cosa li distingue). %>
+        <div class="griglia-tipi">
+          <% sottocategorie.forEach(function (s) { %>
+            <% const attributi = String(s.keywords || '').split('|').filter(Boolean); %>
+            <a class="tipo-scheda" href="<%= conFiltri({ sotto: s.slug, misura: null, marchio: null }) %>">
+              <span class="tipo-testa">
+                <span class="tipo-foto">
+                  <%- iconaCategoria(macro.slug) %>
+                  <% if (s.foto) { %><img src="<%= s.foto %>" alt="" width="84" height="84" loading="lazy" decoding="async" onerror="this.remove()"><% } %>
+                </span>
+                <span class="tipo-titolo">
+                  <span class="tipo-nome"><%= s.nome %></span>
+                  <span class="tipo-conti"><b><%= s.n_prodotti %></b> prodotti · <%= s.n %> articoli</span>
+                </span>
+              </span>
+              <% if (attributi.length || Number(s.n_marche) > 1) { %>
+                <span class="tipo-pillole">
+                  <% attributi.slice(0, 4).forEach(function (a) { %><span class="tipo-pillola"><%= a %></span><% }); %>
+                  <% if (attributi.length > 4) { %><span class="tipo-pillola">+<%= attributi.length - 4 %></span><% } %>
+                  <% if (Number(s.n_marche) > 1) { %><span class="tipo-pillola tipo-marche">in <%= s.n_marche %> marche</span><% } %>
+                </span>
+              <% } %>
+            </a>
+          <% }); %>
+          <a class="tipo-scheda tipo-tutti" href="<%= conFiltri({ misura: null, marchio: null }) + '&tutti=1' %>">Tutti gli articoli</a>
+        </div>
+        <% } else { %>
         <div class="griglia-sotto">
           <% sottocategorie.forEach(function (s) { %>
             <a class="sotto-scheda" href="<%= conFiltri({ sotto: s.slug, misura: null, marchio: null }) %>">
@@ -63,6 +93,7 @@
             </a>
           <% }); %>
         </div>
+        <% } %>
       <% } %>
 
     <% } else { %>
@@ -133,7 +164,7 @@
     <% } %>
   </div>
 
-  <%- include('../partials/cliente/nav', { attivo: 'catalogo' }) %>
+  <%- include('../partials/cliente/nav', { attivo: 'home', navOrdine: true }) %>
   <script src="<%= asset('/app.js') %>" defer></script>
 </body>
 </html>

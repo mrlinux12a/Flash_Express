@@ -14,6 +14,7 @@
         Scaduta (nessuna_offerta) ha il layout nuovo, in rosso, come "Verifica disponibilità" e "Ordine in
         consegna" (classi att-*); annullata resta com'era. %>
     <div class="contenuto">
+      <% if (richiesta.ordinato_da) { %><p class="sq-nota">Ordinato da <strong><%= richiesta.ordinato_da %></strong></p><% } %>
       <% if (richiesta.stato === 'nessuna_offerta') { %>
         <%
           // Il banco ha accettato ma nessun corriere ha preso la consegna in tempo: la causa è il corriere, non il banco.
@@ -55,7 +56,7 @@
         <%# 2. Banchi interpellati (uno per ditta, con il suo stato) %>
         <% risposte.forEach(function (r) { %>
           <div class="card att-card att-banco">
-            <span class="att-icona" aria-hidden="true"><%- iconaNegozio %></span>
+            <%- logoOIcona(r.distributore_nome, 'att-icona att-logo') %>
             <div class="att-banco-testo">
               <div class="att-occhiello">Banco interpellato</div>
               <div class="att-banco-nome"><%= r.distributore_nome %></div>
@@ -87,7 +88,7 @@
         </form>
 
         <%# 6. Elimina: stessa azione e stessa conferma di prima %>
-        <form method="POST" action="/richieste/<%= richiesta.id %>/elimina" onsubmit="return confirm('Eliminare definitivamente questa richiesta?')">
+        <form method="POST" action="/richieste/<%= richiesta.id %>/elimina" data-conferma="Eliminare definitivamente questa richiesta?" data-conferma-si="Elimina">
           <button class="att-elimina" type="submit">Elimina richiesta</button>
         </form>
 
@@ -149,7 +150,7 @@
       <% } %>
 
       <a class="btn btn-primary btn-blocco" href="/home">Torna alla home</a>
-      <form method="POST" action="/richieste/<%= richiesta.id %>/elimina" onsubmit="return confirm('Eliminare definitivamente questa richiesta?')">
+      <form method="POST" action="/richieste/<%= richiesta.id %>/elimina" data-conferma="Eliminare definitivamente questa richiesta?" data-conferma-si="Elimina">
         <button class="btn btn-rosso btn-blocco" type="submit" style="margin-top:8px;">Elimina richiesta</button>
       </form>
       <% } %>

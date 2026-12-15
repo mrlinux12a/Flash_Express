@@ -15,7 +15,7 @@ const dbFinto = {
     const s = sql.replace(/\s+/g, ' ');
     const esegui = async (...p) => {
       chiamate.push({ s, p });
-      if (/FROM config WHERE chiave/.test(s)) return [{ valore: p[0] === 'iva_pct' ? '22' : p[0] === 'servizio_pct' ? '10' : p[0] === 'spedizione_fissa' ? '5' : '33' }];
+      if (/FROM config WHERE chiave/.test(s)) return [{ valore: p[0] === 'servizio_fisso_soglia' ? '0' : p[0] === 'iva_pct' ? '22' : p[0] === 'servizio_pct' ? '10' : p[0] === 'spedizione_fissa' ? '5' : '33' }];
       if (/FROM orders o LEFT JOIN distributors/.test(s)) {
         const filiale = /AND o\.distributor_id = \?/.test(s) ? p[1] : null;
         return ordini.filter((o) => o.cliente_id === p[0] && (filiale === null || o.distributor_id === filiale)).sort((a, b) => b.id - a.id); // ORDER BY o.id DESC
@@ -177,7 +177,7 @@ test('più distributori: un gruppo (un riquadro) per ditta; il filtro sul banco 
   assert.equal(m.senzaOrdine[0].data, '2 ott, 12:00');
   assert.equal(m.senzaOrdine[0].primo, '2× Valvola a sfera');
   assert.equal(m.senzaOrdine[0].altri, 1);
-  assert.deepEqual(m.senzaOrdine[0].righe, [{ quantita: 2, nome: 'Valvola a sfera' }, { quantita: 1, nome: 'Raccordo a T' }]);
+  assert.deepEqual(m.senzaOrdine[0].righe, [{ quantita: 2, nome: 'Valvola a sfera', foto: null }, { quantita: 1, nome: 'Raccordo a T', foto: null }]);
   assert.deepEqual([m.senzaOrdine[1].primo, m.senzaOrdine[1].altri, m.senzaOrdine[1].righe], ['', 0, []]);
   // le righe di tutte le richieste con UNA sola lettura, insieme alle altre (non una in fila dopo)
   assert.equal(chiamate.filter((c) => /FROM request_items/.test(c.s)).length, 1);
@@ -286,11 +286,12 @@ test('materialeCliente: i due mesi più recenti, gli altri a parte; mese corrent
   ordine(42, { data: quando(2026, 6, 20) });
   ordine(43, { data: quando(2026, 3, 2) });
   const chiedi = (mese, adesso = quando(2026, 10, 20)) => materiale.materialeCliente(2, 1, { mese, adesso });
-  const m = await chiedi(undefined);
+  assert.equal((await chiedi(undefined)).mese, 'tutto', 'il banco parte da «Tutto»');
+  const m = await chiedi('2026-10');
   assert.equal(m.mese, '2026-10');
   assert.deepEqual(m.mesiRecenti.map((x) => x.chiave), ['2026-10', '2026-09']);
   assert.deepEqual(m.mesiAltri.map((x) => x.titolo), ['Giugno 2026', 'Marzo 2026']);
-  assert.equal((await chiedi(undefined, quando(2026, 11, 3))).mese, '2026-10', 'novembre non ha ordini: il più recente che ne ha');
+  assert.equal((await chiedi('2026-11', quando(2026, 11, 3))).mese, '2026-10', 'novembre non ha ordini: il più recente che ne ha');
   const tutto = await chiedi('tutto');
   assert.deepEqual([tutto.mese, tutto.meseNome, tutto.riepilogo.nOrdini], ['tutto', '', 4]);
   const giugno = await chiedi('2026-06');
@@ -299,7 +300,7 @@ test('materialeCliente: i due mesi più recenti, gli altri a parte; mese corrent
   // nessun ordine: scheda vuota, nome del banco dal ripiego, mese corrente
   ordini = []; righe = [];
   const vuoto = await materiale.materialeCliente(2, 1, { adesso: quando(2026, 10, 20), ditta: 'AFIS SPA' });
-  assert.deepEqual([vuoto.vuoto, vuoto.mese, vuoto.meseNome, vuoto.ditta, vuoto.mesiRecenti.length], [true, '2026-10', 'ottobre', 'AFIS', 0]);
+  assert.deepEqual([vuoto.vuoto, vuoto.mese, vuoto.meseNome, vuoto.ditta, vuoto.mesiRecenti.length], [true, 'tutto', '', 'AFIS', 0]);
   assert.deepEqual(vuoto.riepilogo, { nOrdini: 0, nArticoli: 0, pezzi: 0, totale: 0, iva: 0 });
 }));
 
@@ -383,7 +384,7 @@ test('scheda "Materiale ordinato" (partial): stato vuoto, "Altri mesi" solo con 
   assert.match(t, /<span class="mc-totale-eti">Totale giugno<\/span>\s*<strong class="mc-totale-val">€ 122,00<\/strong>/);
   // nessuna voce mensile attiva fra i segmenti (è la select ad esserlo) e "Tutto" non lo è
   assert.deepEqual([...t.matchAll(/<a class="mc-seg-voce( attiva)?" href="[^"]+"[^>]*>([^<]+)<\/a>/g)].map((x) => [x[2], !!x[1]]),
-    [['Ottobre 2026', false], ['Settembre 2026', false], ['Tutto', false], ['Per ordine', true], ['Per articolo', false]]);
+    [['Tutto', false], ['Ottobre 2026', false], ['Settembre 2026', false], ['Per ordine', true], ['Per articolo', false]]);
 }));
 
 test('elenco: ordini e richieste chiuse INSIEME, dal più recente per data di creazione (niente sezione a parte); a parità, prima l\'ordine', prova(async () => {

@@ -39,7 +39,7 @@ test('oggetto e testo dell\'email "Pagamento ricevuto"', () => {
   const t = email.testoPagamentoRicevuto(d);
   assert.match(t, /^Pagamento ricevuto\n/);
   assert.match(t, /BOREA SRL ha confermato il tuo ordine #97\. Abbiamo addebitato la consegna in cantiere sulla tua Visa •••• 4242\./);
-  assert.match(t, /Consegna in cantiere: € 20,07\n  Corriere · costo fisso: € 10,00\n  Servizio · 10% della merce: € 6,45\n  IVA 22%: € 3,62/);
+  assert.match(t, /Consegna in cantiere: € 20,07\n  Consegna: € 10,00\n  Commissione di servizio: € 6,45\n  IVA 22%: € 3,62/);
   assert.match(t, /Materiale € 78,69 IVA inclusa: non è in questo pagamento, lo paghi a BOREA SRL con la sua fattura\./);
   assert.match(t, /Ricevuta N\. R-2026-000123 · 15\/10\/2026, 21:16\nTrovi tutte le ricevute in Storico ordini → Ricevute del mese\./);
   assert.doesNotMatch(t, /Scarica la ricevuta|Segui l'ordine/, 'senza APP_URL i link non ci sono');
@@ -53,7 +53,7 @@ test('email con l\'IVA DENTRO il servizio (dal 23/10/2026): corriere 5,00 + serv
   const d = conAmbiente({}, () => dati({ importi: nuovo }));
   assert.equal(email.oggettoPagamentoRicevuto(d), 'Pagamento ricevuto · Ordine #97 · € 12,87');
   const t = email.testoPagamentoRicevuto(d);
-  assert.match(t, /Consegna in cantiere: € 12,87\n  Corriere · costo fisso: € 5,00\n  Servizio · 10% della merce \+ IVA: € 7,87\n\nMateriale € 78,69/);
+  assert.match(t, /Consegna in cantiere: € 12,87\n  Consegna: € 5,00\n  Commissione di servizio: € 7,87\n\nMateriale € 78,69/);
   assert.doesNotMatch(t, /IVA 22%/);
   const html = conAmbiente({}, () => email.htmlPagamentoRicevuto(d));
   assert.match(html, /€ 5,00<\/td>[\s\S]*?€ 7,87<\/td>/);
@@ -71,7 +71,7 @@ test('HTML: larga 520px, intestazione blu col nome, riquadro verde con le tre vo
   // riquadro verde: titolo, totale grande e le tre voci
   assert.match(html, /background:#E3F3E6/);
   assert.match(html, /Consegna in cantiere<\/td><td align="right"[^>]*>€ 20,07<\/td>/);
-  for (const voce of ['Corriere · costo fisso', 'Servizio · 10% della merce', 'IVA 22%']) assert.ok(html.includes(voce), voce);
+  for (const voce of ['Consegna', 'Commissione di servizio', 'IVA 22%']) assert.ok(html.includes(voce), voce);
   assert.match(html, /€ 10,00<\/td>[\s\S]*?€ 6,45<\/td>[\s\S]*?€ 3,62<\/td>/);
   // riquadro grigio: il materiale NON è in questo pagamento
   assert.match(html, /background:#F7F6F2;border:1px solid #E2DED3/);

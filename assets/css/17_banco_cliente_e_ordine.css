@@ -48,18 +48,6 @@ a.cli-pill .cli-pill-ico { color: var(--blu); }
 a.cli-pill:hover { background: #FAF9F6; }
 a.cli-pill:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }
 
-/* "Dati cliente ▾": il <summary>. Chiuso all'arrivo; aperto, il pannello sta sotto la riga. */
-.cli-dati-btn {
-  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px;
-  border: 1.5px solid #245A8F; border-radius: 18px; background: var(--surface); color: #245A8F;
-  font-family: inherit; font-size: 14px; font-weight: 700; list-style: none; cursor: pointer; user-select: none;
-}
-.cli-dati-btn::-webkit-details-marker { display: none; }
-.cli-dati-btn:hover, .cli-dati-det[open] > .cli-dati-btn { background: var(--blu-chiaro); }
-.cli-dati-btn:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }
-.cli-dati-chev { display: inline-flex; font-size: 16px; transition: transform 0.15s; }
-.cli-dati-det[open] .cli-dati-chev { transform: rotate(180deg); }
-
 /* Pannello: i blocchi in 3-4 colonne (quante ne stanno, almeno 260px l'una), le voci di ogni blocco in due o tre. */
 .cli-pannello {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 40px;
@@ -82,9 +70,6 @@ a.cli-pill:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }
     padding-right: max(32px, env(safe-area-inset-right, 0px));
     padding-left: max(32px, env(safe-area-inset-left, 0px));
   }
-  /* il pulsante sta in fondo a destra della riga (132px + 16px di aria: la riga lascia quel posto alle pillole) */
-  .cli-dati-btn { position: absolute; top: 12px; right: var(--cli-gutter); width: 132px; }
-  .cli-barra-riga { padding-right: 148px; }
 }
 /* Fra 900 e 1100px il posto è poco: l'email si accorcia prima */
 @media (min-width: 900px) and (max-width: 1099.98px) {
@@ -102,7 +87,6 @@ a.cli-pill:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }
   .cli-pill { flex: none; height: 44px; }
   .cli-pill-testo { overflow: visible; }
   .cli-dati-det { margin-top: 10px; }
-  .cli-dati-btn { display: flex; width: 100%; height: 44px; }
   .cli-pannello { gap: 18px; }
 }
 
@@ -255,7 +239,7 @@ a.cli-pill:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }
   .mc-cad-sub, .mc-negli-sub { display: inline; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mc-freccia, .cli-dati-chev, .mc-fisso { transition: none; }
+  .mc-freccia, .mc-fisso { transition: none; }
 }
 
 /* Pagine pubbliche: privacy e eliminazione dell'account (views/comune/legale.ejs) */

@@ -35,7 +35,7 @@ const dbFinto = {
       if (/FROM stripe_pagamenti WHERE request_id = \? AND stato IN/.test(s)) return stato.riga;
       if (/^SELECT \* FROM users WHERE id = \?/.test(s)) return stato.cliente;
       if (/^SELECT \* FROM distributors WHERE id = \?/.test(s)) return stato.distributore;
-      if (/FROM config WHERE chiave/.test(s)) return { valore: p[0] === 'iva_pct' ? '22' : p[0] === 'servizio_pct' ? '10' : p[0] === 'spedizione_fissa' ? '10' : '33' };
+      if (/FROM config WHERE chiave/.test(s)) return { valore: p[0] === 'servizio_fisso_soglia' ? '0' : p[0] === 'iva_pct' ? '22' : p[0] === 'servizio_pct' ? '10' : p[0] === 'spedizione_fissa' ? '10' : '33' };
       throw new Error('query non prevista dal DB finto: ' + s.slice(0, 110));
     };
     return { get: esegui, all: esegui, run: esegui };
@@ -202,15 +202,15 @@ test('modelloRicevuta: cosa c\'è scritto (titolo, numero, emessa da / intestata
   assert.equal(m.ordine, 'Ordine #97 (richiesta #177) · materiale da BOREA SRL');
   assert.equal(m.consegna, 'Consegna in cantiere: Via Puggia 22/3, 16131 Genova (GE)');
   assert.deepEqual(m.voci, [
-    { testo: 'Corriere · consegna in cantiere (costo fisso)', importo: '€ 10,00', grassetto: false },
-    { testo: 'Servizio · 10% sulla merce di € 64,50', importo: '€ 6,45', grassetto: false },
+    { testo: 'Consegna', importo: '€ 10,00', grassetto: false },
+    { testo: 'Commissione di servizio', importo: '€ 6,45', grassetto: false },
     { testo: 'Imponibile', importo: '€ 16,45', grassetto: true },
     { testo: 'IVA 22%', importo: '€ 3,62', grassetto: false },
   ]);
   assert.deepEqual(m.totale, { etichetta: 'Totale pagato', importo: '€ 20,07' });
   assert.deepEqual(m.pagamento, { etichetta: 'PAGAMENTO', righe: ['Carta Visa •••• 4242 · 15/10/2026, 21:16', 'Transazione pi_3QxExample0123456789'] });
   // il materiale lo fattura il banco: mai dentro la ricevuta
-  assert.deepEqual(m.notaMateriale, { prima: 'Il materiale (€ 64,50 + IVA = € 78,69) ', evidenza: 'non è compreso', dopo: ' in questa ricevuta: te lo fattura direttamente BOREA SRL.' });
+  assert.equal(m.notaMateriale, null);
   assert.doesNotMatch(JSON.stringify(m.voci), /78,69|14,19/, 'né il materiale né la sua IVA tra le voci pagate');
   // piè di pagina: i dati dell'azienda e, se c'è, la nota fiscale
   assert.deepEqual(m.piede, ['Flash Delivery · Via dell\'Esempio 1, 16100 Genova (GE) · P. IVA 01234567890 · assistenza@example.com', 'La fattura elettronica è inviata tramite SDI.']);
@@ -226,9 +226,8 @@ test('modelloRicevuta con l\'IVA DENTRO il servizio (dal 23/10/2026): corriere e
   );
   const m = ricevute.modelloRicevuta({ ...d, importi: nuovo });
   assert.deepEqual(m.voci, [
-    { testo: 'Corriere · consegna in cantiere (costo fisso)', importo: '€ 5,00', grassetto: false },
-    { testo: 'Servizio · 10% sulla merce di € 64,50 + IVA', importo: '€ 7,87', grassetto: false },
-    { testo: 'Di cui imponibile', importo: '€ 10,55', grassetto: false },
+    { testo: 'Consegna', importo: '€ 5,00', grassetto: false },
+    { testo: 'Commissione di servizio', importo: '€ 7,87', grassetto: false },
     { testo: 'Di cui IVA 22%', importo: '€ 2,32', grassetto: false },
   ]);
   assert.deepEqual(m.totale, { etichetta: 'Totale pagato', importo: '€ 12,87' });

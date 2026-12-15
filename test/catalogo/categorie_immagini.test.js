@@ -37,8 +37,9 @@ const SLUG = [
 ];
 const CARTELLA = path.join(__dirname, '..', '..', 'public', 'img', 'categorie');
 
-test('i file ci sono: un .svg per ognuna delle 11 categorie (solo svg), ben formati (XML valido)', () => {
-  const file = fs.readdirSync(CARTELLA).sort();
+test('i file ci sono: un .svg per ognuna delle 11 categorie ben formati (XML valido)', () => {
+  // accanto ci sono le copertine .webp del catalogo nuovo (non in questa prova)
+  const file = fs.readdirSync(CARTELLA).filter((f) => !f.endsWith('.webp')).sort();
   assert.deepEqual(file, SLUG.map((s) => s + '.svg').sort(), 'solo gli svg, niente png');
   for (const s of SLUG) {
     const testo = fs.readFileSync(path.join(CARTELLA, s + '.svg'), 'utf8');
@@ -50,8 +51,11 @@ test('i file ci sono: un .svg per ognuna delle 11 categorie (solo svg), ben form
 });
 
 test('immagineCategoria: l\'indirizzo solo se il file esiste (un file mancante non è un 404 innocuo sotto /img); "Riscaldamento e Caldaie" ed "Elementi con foto" no', async () => {
-  assert.equal(await catalogo.immagineCategoria('trattamento-acqua'), '/img/categorie/trattamento-acqua.svg');
-  for (const s of SLUG) assert.equal(await catalogo.immagineCategoria(s), '/img/categorie/' + s + '.svg', s);
+  // la copertina .webp, se c'è, vince sul disegno .svg
+  for (const s of SLUG) {
+    const est = fs.existsSync(path.join(CARTELLA, s + '.webp')) ? '.webp' : '.svg';
+    assert.equal(await catalogo.immagineCategoria(s), '/img/categorie/' + s + est, s);
+  }
   assert.equal(await catalogo.immagineCategoria('riscaldamento-e-caldaie'), null);
   assert.equal(await catalogo.immagineCategoria('con-foto'), null);
   // mai un percorso costruito da un valore strano

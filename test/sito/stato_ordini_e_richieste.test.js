@@ -25,13 +25,15 @@ test('Stato ordini vuoto: furgone, "Come funziona" in tre passaggi, catalogo e r
   assert.equal((t.match(/<li class="cf-passo">/g) || []).length, 3);
   for (const [colore, titolo, spiegazione] of [
     ['cf-blu', 'Mandi la richiesta', 'Scegli i pezzi e paghi dal carrello.'],
-    ['cf-arancio', 'Il banco conferma', 'Entro 10 minuti, o ti rimborsiamo.'], // la finestra viene dalla configurazione (10 nel DB finto)
+    ['cf-arancio', 'Il banco conferma', 'Entro 10 minuti.'], // la finestra viene dalla configurazione (10 nel DB finto)
     ['cf-verde', 'Arriva in cantiere', 'Vedi chi lo porta e quanto manca.'],
   ]) {
     assert.match(t, new RegExp(`<span class="cf-ico ${colore}" aria-hidden="true"><svg[\\s\\S]*?</svg></span>\\s*<span class="cf-testi">\\s*<strong>${titolo}</strong>\\s*<span>${spiegazione.replace(/\./g, '\\.')}</span>`));
   }
   assert.match(t, /<a class="btn-vuoto-pieno" href="\/home"><svg[\s\S]*?<\/svg><span>Vai al catalogo<\/span><\/a>/);
-  assert.match(t, /<a class="riga-storico" href="\/storico">[\s\S]*?<strong>Storico ordini<\/strong>\s*<span>Richieste e ordini passati<\/span>/);
+  assert.match(t, /<a class="riga-storico riga-storico-alto" href="\/storico">[\s\S]*?<strong>Storico ordini<\/strong>\s*<span>Richieste e ordini passati<\/span>/);
+  // In cima, prima della figura (12/12/2026).
+  assert.ok(t.indexOf("riga-storico-alto") < t.indexOf("vuoto-fig"), "lo storico sta in alto");
   // niente più la frase che mandava al menu account, né la scatola e il pulsante di prima
   assert.doesNotMatch(t, /menu account|Crea il tuo ordine dal catalogo|class="btn btn-primary btn-blocco"/);
   // con una sola richiesta in corso la pagina non c'è: si va dritti alla richiesta
@@ -288,7 +290,7 @@ test('richiesta in attesa: righe e "Merce" a prezzo del banco, scheda "Pagamenti
     assert.match(t, /<span class="att-qta">1×<\/span>\s*<div class="att-desc">\s*<div class="att-nome">Adattatore Ø80\/100mm Per Caldaia 45-65kw<\/div>\s*<div class="att-cod">Cod\. 12514597 · € 54,50 cad\.<\/div>/);
     assert.match(t, /<span class="att-prezzo-riga">€ 54,50<\/span>/);
     assert.match(t, /<div class="att-cod">Cod\. 12697319 · € 10,00 cad\.<\/div>\s*<\/div>\s*<span class="att-prezzo-riga">€ 10,00<\/span>/);
-    assert.match(t, /<dt>Merce · IVA esclusa · prezzi del banco<\/dt><dd>€ 64,50<\/dd>/);
+    assert.match(t, /<dt>Merce · IVA esclusa · prezzi del distributore<\/dt><dd>€ 64,50<\/dd>/);
     assert.doesNotMatch(t, /att-pagato|<span>Pagato<\/span>|Richiesta del|prezzi IVA esclusa/);
     // 2. "Pagamenti", stato 'bloccato': la carta è solo AUTORIZZATA. Consegna azzurra con il lucchetto, materiale tratteggiato "solo se conferma"
     assert.match(t, /<div class="card att-card pg-card" data-pagamenti data-stato="attesa" data-pagamento="bloccato">\s*<h2 class="pg-titolo">Pagamenti<\/h2>/);
@@ -299,13 +301,13 @@ test('richiesta in attesa: righe e "Merce" a prezzo del banco, scheda "Pagamenti
     // 3. il dettaglio (chiuso): consegna bloccata 5,00 / 7,87 (servizio con la sua IVA, nessuna riga IVA) e materiale 64,50 / 14,19, senza RAEE
     assert.match(t, /<details class="pg-dettaglio">/);
     assert.doesNotMatch(t, /<details class="pg-dettaglio" open/);
-    assert.match(t, /<h3>Consegna · bloccata sulla carta<\/h3>/);
-    assert.match(t, /Corriere<\/span> <span class="pg-sp">· costo fisso<\/span><\/dt><dd>€ 5,00<\/dd>/);
-    assert.match(t, /Servizio<\/span> <span class="pg-sp">· 10% della merce \+ IVA<\/span><\/dt><dd>€ 7,87<\/dd>/);
+    assert.match(t, /<h3>Bloccato sulla carta<\/h3>/);
+    assert.match(t, /Consegna<\/span><\/dt><dd>€ 5,00<\/dd>/);
+    assert.match(t, /Commissione di servizio<\/span><\/dt><dd>€ 7,87<\/dd>/);
     assert.equal((t.match(/<span class="pg-et">IVA 22%<\/span>/g) || []).length, 1, 'una sola riga IVA: quella del materiale');
     assert.doesNotMatch(t, /IVA 22%<\/span> <span class="pg-sp">· su € (10,55|11,45)/);
-    assert.match(t, /<h3>Materiale · se BOREA conferma<\/h3>/);
-    assert.match(t, /Merce<\/span> <span class="pg-sp">· prezzo del banco<\/span><\/dt><dd>€ 64,50<\/dd>/);
+    assert.match(t, /<h3>Da pagare se BOREA conferma<\/h3>/);
+    assert.match(t, /Merce<\/span> <span class="pg-sp">· prezzo del distributore<\/span><\/dt><dd>€ 64,50<\/dd>/);
     assert.match(t, /IVA 22%<\/span> <span class="pg-sp">· su € 64,50<\/span><\/dt><dd>€ 14,19<\/dd>/);
     assert.doesNotMatch(t, /Contributo RAEE/);
     // 4. si può solo annullare (fase 1: nessun banco ha ancora accettato): niente "Elimina definitivamente" (la rotta c'è, si usa dalla richiesta chiusa)
@@ -327,7 +329,7 @@ test('richiesta in attesa: righe e "Merce" a prezzo del banco, scheda "Pagamenti
     t = await (await chiedi('/richieste/6')).text();
     assert.match(t, /addebitati solo se il banco conferma/);
     assert.match(t, /Lo paghi al banco solo se conferma/);
-    assert.match(t, /<h3>Materiale · se il banco conferma<\/h3>/);
+    assert.match(t, /<h3>Da pagare se il banco conferma<\/h3>/);
   });
 });
 
@@ -335,11 +337,11 @@ test('richiesta in attesa VECCHIA (importi non salvati): si ricalcolano sulle ri
   await conRichiesta(6, { ...IMPORTI_A_ZERO, pagamento_importo: 66.9, pagamento_metodo: 'simulato', pagato_il: fa(60000) }, DUE_ARTICOLI(), async () => {
     storico.risposte[6] = [rispostaProva(6)];
     const t = await (await chiedi('/richieste/6')).text();
-    assert.match(t, /<dt>Merce · IVA esclusa · prezzi del banco<\/dt><dd>€ 64,50<\/dd>/);
+    assert.match(t, /<dt>Merce · IVA esclusa · prezzi del distributore<\/dt><dd>€ 64,50<\/dd>/);
     assert.match(t, /<div class="pg-importo" data-importo-app>€ 66,90<\/div>/, 'la consegna è il pagamento_importo');
     assert.match(t, /<div class="pg-importo" data-importo-banco>€ 78,69<\/div>/, 'il materiale è ricalcolato');
     // le voci del dettaglio sono quelle del calcolo di oggi, come nel carrello
-    assert.match(t, /Servizio<\/span> <span class="pg-sp">· 10% della merce \+ IVA<\/span><\/dt><dd>€ 7,87<\/dd>/);
+    assert.match(t, /Commissione di servizio<\/span><\/dt><dd>€ 7,87<\/dd>/);
     assert.match(t, /IVA 22%<\/span> <span class="pg-sp">· su € 64,50<\/span><\/dt><dd>€ 14,19<\/dd>/);
   });
 });
@@ -349,8 +351,8 @@ test('richiesta in attesa nata COL MODELLO DI PRIMA (IVA sopra: 10,00 + 6,45 + I
     storico.risposte[6] = [rispostaProva(6)];
     const t = await (await chiedi('/richieste/6')).text();
     assert.match(t, /<div class="pg-importo" data-importo-app>€ 20,07<\/div>/);
-    assert.match(t, /Corriere<\/span> <span class="pg-sp">· costo fisso<\/span><\/dt><dd>€ 10,00<\/dd>/);
-    assert.match(t, /Servizio<\/span> <span class="pg-sp">· 10% della merce<\/span><\/dt><dd>€ 6,45<\/dd>/);
+    assert.match(t, /Consegna<\/span><\/dt><dd>€ 10,00<\/dd>/);
+    assert.match(t, /Commissione di servizio<\/span><\/dt><dd>€ 6,45<\/dd>/);
     assert.match(t, /IVA 22%<\/span> <span class="pg-sp">· su € 16,45<\/span><\/dt><dd>€ 3,62<\/dd>/);
   });
 });
@@ -359,7 +361,7 @@ test('richiesta in attesa del vecchio flusso (mai pagata): righe e materiale, ma
   await conRichiesta(6, { ...IMPORTI_A_ZERO, pagamento_stato: null, pagamento_importo: null }, DUE_ARTICOLI(), async () => {
     storico.risposte[6] = [rispostaProva(6)];
     const t = await (await chiedi('/richieste/6')).text();
-    assert.match(t, /<dt>Merce · IVA esclusa · prezzi del banco<\/dt><dd>€ 64,50<\/dd>/);
+    assert.match(t, /<dt>Merce · IVA esclusa · prezzi del distributore<\/dt><dd>€ 64,50<\/dd>/);
     assert.doesNotMatch(t, /data-pagamenti/);
   });
 });
@@ -375,7 +377,7 @@ test('richiesta scaduta: UNA sola riga grigia "Nessun addebito € 0,00" (niente
     assert.match(t, /<span class="att-rimborso">[\s\S]*?Nessun addebito sulla carta<\/span>/);
     assert.doesNotMatch(t, /rimborsati|Rimborso in corso|Rimborsata/);
     // materiale richiesto: prezzi del banco, niente più "Richiesta del …"
-    assert.match(t, /<dt>Merce · IVA esclusa · prezzi del banco<\/dt><dd>€ 64,50<\/dd>/);
+    assert.match(t, /<dt>Merce · IVA esclusa · prezzi del distributore<\/dt><dd>€ 64,50<\/dd>/);
     assert.doesNotMatch(t, /Richiesta del|prezzi IVA esclusa/);
     // Pagamenti, stato 'annullato': UNA riga grigia con la carta di credito; niente consegna, materiale, dettaglio né ricevuta
     assert.match(t, /<div class="card att-card pg-card" data-pagamenti data-stato="chiusa" data-pagamento="annullato">/);
@@ -437,7 +439,7 @@ test('richiesta annullata da te in fase 1: UNA riga grigia "Hai annullato la ric
     try {
       const t = await (await chiedi('/richieste/2')).text();
       assert.match(t, /Hai annullato questa richiesta\.\s*Nessun addebito sulla carta\./);
-      assert.match(t, /<dt>Merce · IVA esclusa · prezzi del banco<\/dt><dd>€ 64,50<\/dd>/);
+      assert.match(t, /<dt>Merce · IVA esclusa · prezzi del distributore<\/dt><dd>€ 64,50<\/dd>/);
       assert.doesNotMatch(t, /già comprensivi del servizio|Richiesta del|rimborsato/);
       assert.match(t, /<div class="card att-card pg-card" data-pagamenti data-stato="chiusa" data-pagamento="annullato">/);
       assert.match(t, /<div class="pg-riga pg-nessuno">[\s\S]*?<div class="pg-nome">Nessun addebito<\/div>\s*<div class="pg-sub">Hai annullato la richiesta: il blocco di € 12,87 è stato tolto dalla carta\.<\/div>[\s\S]*?<div class="pg-importo" data-importo-app>€ 0,00<\/div>/);

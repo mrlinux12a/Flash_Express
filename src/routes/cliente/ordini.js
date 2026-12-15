@@ -14,6 +14,7 @@ const flusso = require('../../logica/ordini/flusso_cliente');
 const { getCarrello } = require('../../logica/ordini/carrello_sessione');
 const { rifiutaEliminazioneOrdine, inviaPdf } = require('../../logica/ordini/risposte_flusso');
 const { strisciaPer } = require('../../logica/ordini/striscia_ordini');
+const { logoDitta } = require('../../comune/logo_ditta');
 
 const router = creaRouter();
 
@@ -52,7 +53,8 @@ router.get('/ordini', requireRole('cliente'), async (req, res) => {
 // servizio e la consegna; il calcolo è di src/logica/ordini/materiale.js, lo stesso che usa il banco (vedi quel file). Raggiungibile dal menu del profilo.
 router.get('/storico', requireRole('cliente'), async (req, res) => {
   const materiale = await materialeModulo.materialeOrdini({
-    clienteId: req.session.user.id, mese: req.query.mese, vista: req.query.vista,
+    // Solo la vista «per ordine» (11/12/2026): ?vista=articolo di un vecchio link non cambia più niente.
+    clienteId: req.session.user.id, mese: req.query.mese, vista: 'ordine',
   });
   res.render('cliente/storico', { titolo: 'Storico ordini', materiale });
 });
@@ -81,10 +83,19 @@ async function ricevutaPdfDellOrdine(req, res, tipo) {
       linkTesto: "Torna all'ordine",
     });
   }
+  if (req.query.vista === 'pagina') return ricevutaInPagina(req, res, [dati]);
   inviaPdf(res, await ricevuteModulo.pdfRicevute([dati], tipo === 'rimborso' ? 'Ricevuta di rimborso' : 'Ricevuta di pagamento'), ricevuteModulo.nomeFilePdf(dati));
 }
 
 // Apre la ricevuta di pagamento di un ordine.
+// Con ?vista=pagina la stessa ricevuta arriva come pezzo di pagina, da mostrare sopra a quella aperta (13/12/2026, «la ricevuta deve aprirtela dentro la
+// page», assets/js/25_ricevuta.js): stesse parole del PDF (modelloRicevuta), più il tasto per scaricarlo.
+function ricevutaInPagina(req, res, elenco) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const pdf = req.originalUrl.replace(/([?&])vista=pagina&?/, '$1').replace(/[?&]$/, '');
+  res.render('partials/cliente/ricevuta_foglio', { ricevute: elenco.map(ricevuteModulo.modelloRicevuta), pdf });
+}
+
 router.get('/ordini/:id/ricevuta.pdf', requireRole('cliente'), (req, res) => ricevutaPdfDellOrdine(req, res, 'pagamento'));
 
 // Apre la ricevuta di rimborso di un ordine.
@@ -110,6 +121,7 @@ router.get('/storico/ricevute.pdf', requireRole('cliente'), async (req, res) => 
       linkTesto: 'Torna allo storico',
     });
   }
+  if (req.query.vista === 'pagina') return ricevutaInPagina(req, res, elenco);
   inviaPdf(res, await ricevuteModulo.pdfRicevute(elenco, 'Ricevute ' + materiale.mese), `ricevute-${materiale.mese}.pdf`);
 });
 
@@ -169,6 +181,8 @@ router.get('/ordini/:id', requireLogin, async (req, res) => {
     nuovo: req.query.nuovo === '1',
     striscia,
     ...dettaglio,
+    // Il logo del distributore da cui si è comprato (src/comune/logo_ditta.js), nei riquadri del materiale dell'installatore (11/12/2026); null = icona del negozio.
+    logoDistributore: eCliente && dettaglio.distributore ? logoDitta(dettaglio.distributore.nome) : null,
   });
 });
 

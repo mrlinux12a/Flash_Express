@@ -123,14 +123,26 @@
   function scegli(profilo, conFocus) {
     if (radice.getAttribute('data-profilo') === profilo) return;
     radice.setAttribute('data-profilo', profilo);
+    // Quello che si è già scritto passa all'altro profilo (12/12/2026, richiesta esplicita): nome utente/email e password.
+    const campoProfilo = radice.querySelector('[data-profilo-campo]');
+    if (campoProfilo && profilo !== 'corriere') campoProfilo.value = profilo;
+    [['username', 'email'], ['password', 'password-corriere']].forEach(function (coppia) {
+      const banco = radice.querySelector('#' + coppia[0]);
+      const corriere = radice.querySelector('#' + coppia[1]);
+      if (!banco || !corriere) return;
+      const da = profilo === 'corriere' ? banco : corriere;
+      const a = profilo === 'corriere' ? corriere : banco;
+      if (da.value && !a.value) a.value = da.value;
+    });
     voci.forEach(function (voce) {
       const aperta = voce.getAttribute('data-profilo-scelta') === profilo;
       voce.classList.toggle('attiva', aperta);
       if (aperta) voce.setAttribute('aria-current', 'page');
       else voce.removeAttribute('aria-current');
     });
+    // `data-solo-profilo` può elencare più profili separati da spazi (es. il modulo con nome utente vale per installatore e distributore).
     radice.querySelectorAll('[data-solo-profilo]').forEach(function (el) {
-      el.hidden = el.getAttribute('data-solo-profilo') !== profilo;
+      el.hidden = el.getAttribute('data-solo-profilo').split(' ').indexOf(profilo) === -1;
     });
     radice.querySelectorAll('[data-href-corriere]').forEach(function (link) {
       if (!link.hasAttribute('data-href-installatore')) link.setAttribute('data-href-installatore', link.getAttribute('href'));
@@ -139,7 +151,7 @@
     const messaggio = radice.querySelector('[data-messaggio-accesso]');
     if (messaggio) messaggio.remove();
     try {
-      history.replaceState(null, '', profilo === 'corriere' ? '/login?profilo=corriere' : '/login');
+      history.replaceState(null, '', profilo === 'installatore' ? '/login' : '/login?profilo=' + profilo);
     } catch (e) { /* indirizzo non aggiornabile: la pagina funziona lo stesso */ }
     if (conFocus) {
       const campo = radice.querySelector('form:not([hidden]) input:not([type="hidden"])');

@@ -112,8 +112,8 @@ function htmlPagamentoRicevuto(d) {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#E3F3E6;border-radius:14px"><tr><td style="padding:16px 18px">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr><td style="padding-bottom:6px;font-size:15px;font-weight:700;color:#1F5F2E">Consegna in cantiere</td><td align="right" style="padding-bottom:6px;font-size:26px;font-weight:800;color:#1F5F2E">€ ${euro(app.totale)}</td></tr>
-          ${riga('Corriere · costo fisso', app.corriere)}
-          ${riga(`Servizio · ${d.importi.servizioPct}% della merce${app.ivaInclusa ? ' + IVA' : ''}`, app.servizioIva)}
+          ${riga('Consegna', app.corriere)}
+          ${riga('Commissione di servizio', app.servizioIva)}
           ${app.ivaInclusa ? '' : riga(`IVA ${d.importi.ivaPct}%`, app.iva)}
         </table>
       </td></tr></table>
@@ -144,8 +144,8 @@ function testoPagamentoRicevuto(d) {
     frasePagamento(d),
     '',
     `Consegna in cantiere: € ${euro(app.totale)}`,
-    `  Corriere · costo fisso: € ${euro(app.corriere)}`,
-    `  Servizio · ${d.importi.servizioPct}% della merce${app.ivaInclusa ? ' + IVA' : ''}: € ${euro(app.servizioIva)}`,
+    `  Consegna: € ${euro(app.corriere)}`,
+    `  Commissione di servizio: € ${euro(app.servizioIva)}`,
     app.ivaInclusa ? '' : `  IVA ${d.importi.ivaPct}%: € ${euro(app.iva)}`,
     '',
     `Materiale € ${euro(d.importi.banco.totale)} IVA inclusa: non è in questo pagamento, lo paghi a ${d.ditta || 'il banco'} con la sua fattura.`,

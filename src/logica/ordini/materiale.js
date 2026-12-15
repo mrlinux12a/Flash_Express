@@ -15,8 +15,10 @@
 //  app = `app.totale` (corriere + servizio + IVA: l'importo realmente addebitato quando torna col calcolo, altrimenti il calcolo). Le
 //  righe, arrotondate una per una, possono differire dal totale di un centesimo o due. Il servizio non entra MAI nel totale del materiale.
 //  L'IVA è quella dell'ordine (pricing.ivaPctOrdine).
+const ambito = require('../account/ambito');
 const db = require('../../../db');
 const format = require('../../comune/format');
+const { logoDitta } = require('../../comune/logo_ditta');
 const pricing = require('../pagamenti/pricing');
 const { statoStorico } = require('../banco/storico');
 
@@ -41,6 +43,7 @@ function calcolaOrdine(o, righe, ivaConfig, servizioPct) {
       prodottoId: r.product_id,
       codice: r.codice_snapshot,
       nome: r.nome_snapshot,
+      foto: r.foto_url || null,
       quantita: Number(r.quantita),
       cad: arrotonda2((Number(r.prezzo_netto_unitario) + Number(r.raee_unitario || 0)) * k),
       totale: arrotonda2(nettoRiga * k),
@@ -104,13 +107,13 @@ async function materialeOrdini({
   hrefOrdine = (id) => '/ordini/' + id, conRichiesteSenzaOrdine = distributorId === null, conRiordina = distributorId === null,
   conRicevute = distributorId === null, adesso = new Date(),
 }) {
-  const [ordiniGrezzi, ivaConfig, servizioPct, richiesteSenza, righeRichiesteGrezze] = await Promise.all([
+  let [ordiniGrezzi, ivaConfig, servizioPct, richiesteSenza, righeRichiesteGrezze] = await Promise.all([
     db
       .prepare(
         `SELECT o.id, o.creato_il, o.stato, o.consegnato_il, o.distributor_id, o.costo_consegna, o.contributo_raee, o.iva,
                 o.totale_netto, o.totale_finale, o.servizio, o.imponibile_app, o.iva_app, o.da_pagare_app,
                 o.imponibile_banco, o.iva_banco, o.materiale_banco, o.request_id, d.nome AS distributore_nome,
-                r.pagamento_importo, r.pagamento_stato, r.pagamento_metodo, r.pagato_il
+                r.pagamento_importo, r.pagamento_stato, r.pagamento_metodo, r.pagato_il, r.ordinato_da
            FROM orders o
            LEFT JOIN distributors d ON d.id = o.distributor_id
            LEFT JOIN requests r ON r.id = o.request_id
@@ -134,7 +137,7 @@ async function materialeOrdini({
     conRichiesteSenzaOrdine
       ? db
           .prepare(
-            `SELECT ri.request_id, ri.quantita, p.nome
+            `SELECT ri.request_id, ri.quantita, p.nome, p.foto_url
                FROM request_items ri JOIN products p ON p.id = ri.product_id
               WHERE ri.request_id IN (
                 SELECT id FROM requests
@@ -157,7 +160,8 @@ async function materialeOrdini({
       db
         .prepare(
           `SELECT order_id, product_id, codice_snapshot, nome_snapshot, quantita, prezzo_netto_unitario, subtotale,
-                  subtotale_cliente, raee_unitario, raee_riga
+                  subtotale_cliente, raee_unitario, raee_riga,
+                  (SELECT p.foto_url FROM products p WHERE p.id = order_items.product_id) AS foto_url
              FROM order_items WHERE order_id = ANY(?::int[]) ORDER BY id`
         )
         .all(ordiniGrezzi.map((o) => o.id)),
@@ -177,6 +181,10 @@ async function materialeOrdini({
     for (const r of ricevute) richiesteConRicevuta.add(Number(r.request_id));
   }
 
+  // Il dipendente della squadra vede solo quello che ha ordinato lui.
+  ordiniGrezzi = await ambito.soloMiei(ordiniGrezzi, 'ordini');
+  richiesteSenza = await ambito.soloMiei(richiesteSenza, 'richieste');
+
   const ordini = ordiniGrezzi.map((o) => {
     const calcolo = calcolaOrdine(o, righePerOrdine.get(o.id) || [], ivaConfig, servizioPct);
     const mesePrimo = format.meseRoma(o.creato_il);
@@ -184,6 +192,7 @@ async function materialeOrdini({
       id: o.id,
       meseChiave: mesePrimo.chiave,
       data: dataCompatta(o.creato_il),
+      ordinatoDa: o.ordinato_da || '',
       dataSola: format.dataSolaRoma(o.creato_il),
       stato: statoOrdine(o),
       // Lo stato come lo chiama il banco (Da preparare / In consegna / Consegnato), la colonna `stato` grezza (serve a
@@ -197,6 +206,8 @@ async function materialeOrdini({
       ricevuta: conRicevute && !!o.request_id && (richiesteConRicevuta.has(Number(o.request_id)) || (o.pagamento_metodo === 'simulato' && o.pagamento_stato === 'pagato')),
       consegnato: !!o.consegnato_il,
       ditta: String(o.distributore_nome || '').trim() || 'il distributore',
+      // Il logo del distributore da cui si è comprato, sulla scheda dell'ordine (src/comune/logo_ditta.js); null se non c'è il file.
+      logo: logoDitta(o.distributore_nome),
       ...calcolo,
       primo: calcolo.righe[0] ? calcolo.righe[0].quantita + '× ' + calcolo.righe[0].nome : '',
       altri: Math.max(0, calcolo.righe.length - 1),
@@ -208,7 +219,7 @@ async function materialeOrdini({
   for (const x of righeRichiesteGrezze) {
     const id = Number(x.request_id);
     if (!righePerRichiesta.has(id)) righePerRichiesta.set(id, []);
-    righePerRichiesta.get(id).push({ quantita: x.quantita, nome: x.nome });
+    righePerRichiesta.get(id).push({ quantita: x.quantita, nome: x.nome, foto: x.foto_url || null });
   }
   // Le richieste hanno la stessa forma di un ordine (data compatta, primo articolo e "+altri"): la scheda è la stessa, senza importi.
   const senzaOrdineTutte = richiesteSenza.map((r) => {
@@ -295,7 +306,8 @@ async function materialeOrdini({
 //  · `ditta`: nome mostrato nella frase "lo paga a …", se il cliente non ha ordini (nessun nome da leggere) vale quello passato.
 async function materialeCliente(distributorId, clienteId, { mese = null, vista = 'ordine', ditta = '', adesso } = {}) {
   const m = await materialeOrdini({
-    clienteId, distributorId, mese, vista, hrefOrdine: () => null, conRichiesteSenzaOrdine: false, conRiordina: false,
+    // Il banco parte da «Tutto» (12/12/2026, richiesta esplicita).
+    clienteId, distributorId, mese: mese || 'tutto', vista, hrefOrdine: () => null, conRichiesteSenzaOrdine: false, conRiordina: false,
     ...(adesso ? { adesso } : {}),
   });
   // Dal più recente per data di creazione (a parità, l'id più alto): materialeOrdini li dà per id, che di norma è lo stesso ordine.
@@ -396,5 +408,5 @@ function nomeFileCsvCliente(ragioneSociale, mese) {
 }
 
 module.exports = {
-  materialeOrdini, materialeCliente, csvMateriale, csvMaterialeCliente, nomeFileCsv, nomeFileCsvCliente, calcolaOrdine,
+  cella, numeroCsv, materialeOrdini, materialeCliente, csvMateriale, csvMaterialeCliente, nomeFileCsv, nomeFileCsvCliente, calcolaOrdine,
 };

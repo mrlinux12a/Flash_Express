@@ -1,4 +1,6 @@
 // I clienti del banco: l'elenco, la scheda di un cliente (con il materiale ordinato), l'approvazione o il rifiuto.
+const { conFoto } = require('../../logica/banco/foto');
+const modifiche = require('../../logica/account/modifiche_anagrafica');
 const { creaRouter } = require('../base');
 const { requireRole } = require('../../middleware/auth');
 const format = require('../../comune/format');
@@ -64,8 +66,12 @@ router.get('/distributore/clienti/:id', requireRole('distributore'), async (req,
         ditta: res.locals.bancoTesta ? res.locals.bancoTesta.nome : '',
       })
     : null;
+  if (materiale) {
+    await conFoto(materiale.articoli || [], (materiale.ordini || []).flatMap((o) => o.righe));
+  }
 
   res.render('banco/cliente', {
+    modificato: await modifiche.ultimaModifica(cliente.id),
     titolo: cliente.ragione_sociale,
     cliente,
     rapporto,

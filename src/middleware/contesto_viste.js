@@ -12,6 +12,17 @@ const { TESTO_DISPONIBILITA } = require('../logica/catalogo/prodotto_json');
 const { contaCarrello } = require('../logica/ordini/carrello_sessione');
 const { letturaBanco, intestazioneBanco } = require('../logica/banco/banco');
 const { temaDaCookie } = require('../comune/tema_banco');
+const { logoDitta } = require('../comune/logo_ditta');
+
+// Il logo della ditta (public/img/ditte/<nome>.png, src/comune/logo_ditta.js) al posto dell'icona del negozio, ovunque si nomina un distributore
+// (11/12/2026, richiesta esplicita: «ovunque vedi Borea aggiungi il loro logo»). `classe` è quella dell'icona che sostituisce (una costante della vista);
+// senza file resta l'icona del negozio, con la stessa classe.
+function logoOIcona(nomeDitta, classe) {
+  const url = logoDitta(nomeDitta || '');
+  const cl = String(classe || '').replace(/[^a-z0-9 _-]/gi, '');
+  if (url) return '<img class="' + cl + ' logo-ditta" src="' + url + '" alt="" width="40" height="40" loading="lazy" decoding="async">';
+  return '<span class="' + cl + '" aria-hidden="true">' + icone.iconaNegozio + '</span>';
+}
 
 // Rende disponibili utente, funzioni di aiuto e contatori a tutte le viste (res.locals). Una pagina non deve mai rompersi perché una di queste letture
 // è fallita: gli errori si scrivono nel log e la parte relativa resta vuota.
@@ -19,6 +30,7 @@ async function contestoViste(req, res, next) {
   res.locals.currentUser = req.session.user || null;
   res.locals.euro = pricing.euro;
   res.locals.fmt = format;
+  res.locals.logoOIcona = logoOIcona;
   Object.assign(res.locals, icone);
   res.locals.carrelloPezzi = contaCarrello(req);
   res.locals.testoDisponibilita = TESTO_DISPONIBILITA;
@@ -74,6 +86,10 @@ async function contestoViste(req, res, next) {
   res.locals.ordiniNonLetti = ordiniNonLetti + richiesteNonLette;
   res.locals.statoOrdini = statoOrdini;
   res.locals.profiloCliente = profiloCliente;
+  // Richieste di modifica dei dipendenti ancora aperte (solo per il titolare): accendono il pallino rosso (barra, Account, La mia squadra, anagrafica, home).
+  res.locals.richiesteDipendenti = utente && utente.ruolo === 'cliente' && !utente.membro && !req.path.startsWith('/api/')
+    ? await require('../logica/account/squadra').richieste(utente.id).catch(() => [])
+    : [];
   res.locals.bancoTesta = bancoTesta;
   res.locals.percorso = req.path; // la voce attiva dell'intestazione del banco si sceglie da qui
   // Aspetto delle pagine del banco (src/comune/tema_banco.js): «sobrio» o «vivace», dal cookie del browser. Le viste lo scrivono sul tag <html>

@@ -4,6 +4,7 @@ const { creaRouter } = require('./base');
 const { requireRole } = require('../middleware/auth');
 const { passwordValida } = require('../logica/account/password');
 const utenti = require('../logica/account/utenti');
+const squadra = require('../logica/account/squadra');
 const corrieri = require('../logica/account/corrieri');
 const consegneCorrieri = require('../logica/corrieri/consegne');
 const anagrafiche = require('../logica/account/anagrafiche');
@@ -14,6 +15,8 @@ const { accessoBloccato, registraAccessoFallito, accessoRiuscito, iscrizioneBloc
 const { avviaSessione } = require('../logica/account/sessione_utente');
 const { eLocale, urlPerEmail } = require('../comune/url_sito');
 const limiti = require('../middleware/limiti');
+const comuni = require('../logica/account/comuni');
+const vie = require('../logica/ordini/vie');
 
 const router = creaRouter();
 
@@ -39,13 +42,13 @@ const AVVISI_LOGIN = {
 // Il profilo con cui si entra o si recupera la password: 'corriere' solo se lo dice il modulo (campo `profilo`) o l'indirizzo (?profilo=corriere), altrimenti
 // 'installatore' (che vale anche per banco e agente: entrano tutti con il nome utente).
 function profiloDa(valore) {
-  return valore === 'corriere' ? 'corriere' : 'installatore';
+  return valore === 'corriere' || valore === 'distributore' ? valore : 'installatore';
 }
 
 // Disegna la pagina di accesso con lo stato giusto. `profilo` decide quale dei due moduli è aperto (l'altro c'è ma è nascosto, e lo script li scambia senza
 // ricaricare); `email` riempie di nuovo il campo del corriere dopo un errore.
-function mostraLogin(res, { stato = 200, profilo = 'installatore', errore = null, avviso = '', email = '' } = {}) {
-  return res.status(stato).render('auth/login', { titolo: 'Accedi', errore, avviso, scheda: 'accedi', profilo, email });
+function mostraLogin(res, { stato = 200, profilo = 'installatore', errore = null, avviso = '', email = '', username = '' } = {}) {
+  return res.status(stato).render('auth/login', { titolo: 'Accedi', errore, avviso, scheda: 'accedi', profilo, email, username });
 }
 
 // Mostra la pagina di accesso, con il selettore «Installatore | Corriere» in cima. Chi è già collegato va alla sua pagina.
@@ -65,13 +68,24 @@ router.post('/login', limiti.accesso, async (req, res) => {
   const username = String(req.body.username || '').trim().slice(0, 100);
 
   if (accessoBloccato(req, username)) {
-    return mostraLogin(res, { stato: 429, errore: 'Troppi tentativi non riusciti. Riprova tra qualche minuto.' });
+    return mostraLogin(res, { stato: 429, profilo: profiloDa(req.body.profilo), username, errore: 'Troppi tentativi non riusciti. Riprova tra qualche minuto.' });
   }
 
   const user = await utenti.utenteAttivoPerUsername(username);
   if (!(await passwordValida(req.body.password, user))) {
+    // Non è un account dell'impresa: può essere quello di un suo dipendente.
+    const dip = profiloDa(req.body.profilo) === 'installatore' ? await squadra.accesso(username, req.body.password) : null;
+    if (dip) {
+      accessoRiuscito(req, username);
+      const i = dip.impresa;
+      await avviaSessione(req, {
+        id: i.id, ruolo: 'cliente', username: dip.membro.username, ragione_sociale: i.ragione_sociale, zona: i.zona, distributor_id: i.distributor_id,
+        deve_cambiare_password: false, membro: dip.membro,
+      });
+      return res.redirect('/');
+    }
     registraAccessoFallito(req, username);
-    return mostraLogin(res, { stato: 401, errore: 'Credenziali non valide.' });
+    return mostraLogin(res, { stato: 401, profilo: profiloDa(req.body.profilo), username, errore: 'Credenziali non valide.' });
   }
   accessoRiuscito(req, username);
   // Il supervisore dei corrieri usa solo l'app; il corriere ha il suo lato della pagina (con l'email).
@@ -86,7 +100,10 @@ router.post('/login', limiti.accesso, async (req, res) => {
     ragione_sociale: user.ragione_sociale,
     zona: user.zona,
     distributor_id: user.distributor_id,
+    // Password iniziale data da noi (anagrafiche importate, 11/12/2026): al primo accesso si cambia, poi si entra nel resto del sito.
+    deve_cambiare_password: user.ruolo === 'cliente' && Number(user.deve_cambiare_password) === 1,
   });
+  if (user.ruolo === 'cliente' && Number(user.deve_cambiare_password) === 1) return res.redirect('/profilo?primo=1#accesso');
   res.redirect('/');
 });
 
@@ -156,7 +173,8 @@ router.post('/password-dimenticata', limiti.accesso, async (req, res) => {
   }
   if (recuperoBloccato(req, identificativo)) return res.status(429).render('auth/password_dimenticata', { stato: 'troppe', profilo });
   registraRecupero(req, identificativo);
-  const ruolo = profilo === 'corriere' ? corrieri.RUOLO_CORRIERE : 'cliente';
+  // Dal 12/12/2026 anche il distributore (il banco) recupera la password da qui.
+  const ruolo = profilo === 'corriere' ? corrieri.RUOLO_CORRIERE : profilo === 'distributore' ? 'distributore' : 'cliente';
   const esito = await recuperoPassword.richiedi(identificativo, { baseUrl: urlPerEmail(req), ruolo });
   // Non si aspetta l'invio (nemmeno il tempo di risposta deve dire se l'account c'è). In locale, se l'email non è partita (niente SMTP), il link si scrive
   // nel log del server: serve a provare senza posta. Mai su un indirizzo pubblico: nel log finirebbe un link che apre un account.
@@ -193,13 +211,43 @@ router.post('/reimposta-password/:codice', limiti.accesso, async (req, res) => {
 
 // Pagine pubbliche richieste da Google Play per l'app (src/comune/testi_legali.js). Senza accesso.
 
-// Mostra l'informativa sulla privacy.
-router.get('/privacy', (req, res) => res.render('comune/legale', { pagina: testiLegali.privacy() }));
+// Mostra l'informativa sulla privacy. Aperta dalla pagina di pagamento (?da=/pagamento/12), il link in alto torna lì («← Ordine», 12/12/2026), non
+// alla home. `da` vale solo se è proprio una pagina di pagamento: nessun altro indirizzo entra nel link.
+router.get('/privacy', (req, res) => {
+  const da = /^\/pagamento\/\d+$/.test(String(req.query.da || '')) ? String(req.query.da) : '';
+  res.render('comune/legale', { pagina: testiLegali.privacy(), tornaOrdine: da });
+});
 
 // Mostra come eliminare il proprio account.
 router.get('/elimina-account', (req, res) => res.render('comune/legale', { pagina: testiLegali.eliminazione() }));
 
 // ---------- Registrazione cliente ----------
+
+// I comuni italiani che somigliano a ?q= (campo «Città» della registrazione, 11/12/2026): al massimo 8, con provincia e CAP. Pubblica (chi si registra
+// non è collegato), con lo stesso limite delle ricerche del catalogo.
+router.get('/api/comuni', limiti.ricerca, (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 60) : '';
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.json({ comuni: comuni.cerca(q) });
+});
+
+// Le vie che somigliano a ?q= (12/12/2026): per ogni campo dove si scrive un indirizzo (sede legale, consegna). ?lat=&lng= (facoltativi) mettono
+// prima le vie vicine. Pubblica come /api/comuni (chi si registra non è collegato), con lo stesso limite delle ricerche.
+router.get('/api/vie', limiti.ricerca, async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q : '';
+  res.set('Cache-Control', 'private, max-age=600');
+  res.json({ vie: await vie.cerca(q, { lat: Number(req.query.lat), lng: Number(req.query.lng) }) });
+});
+
+// Il CAP di una via di Genova con il civico (12/12/2026): ?via=&civico=&citta=. Risponde { cap } ('' se la via non è in tabella, la città non è
+// Genova o il CAP dipende da un civico che manca). Lo chiede lo script dei campi indirizzo quando si scrive o si cambia il civico.
+router.get('/api/cap-via', limiti.ricerca, (req, res) => {
+  const testo = (v) => (typeof v === 'string' ? v.slice(0, 160) : '');
+  const capGenova = require('../logica/ordini/cap_genova');
+  const cap = capGenova.eGenova(testo(req.query.citta)) ? capGenova.capPerVia(testo(req.query.via), testo(req.query.civico)) : '';
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.json({ cap });
+});
 
 // Mostra il modulo di registrazione. La pagina ha tre passi (uno script li mostra uno alla volta) ma è un unico modulo. Il distributore non si sceglie:
 // ogni nuovo cliente è collegato a quello predefinito (anagrafiche.distributoriPredefiniti).

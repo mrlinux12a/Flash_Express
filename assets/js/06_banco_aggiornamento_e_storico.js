@@ -112,14 +112,58 @@
   campo.addEventListener('input', function () { svuota.hidden = !campo.value; });
 })();
 
+/* Storico ordini del banco: ricerca mentre si scrive (12/12/2026, richiesta esplicita). Poco dopo l'ultimo tasto si chiede la stessa pagina con la ricerca
+   nuova e si cambiano risultati, schede di stato, «Esporta» e periodi: il campo resta dov'è, col suo cursore. «Invio» continua a funzionare come prima. */
+(function () {
+  'use strict';
+  const campo = document.querySelector('[data-storico-cerca]');
+  if (!campo || !campo.form) return;
+  const PEZZI = ['[data-sto-risultati]', '.sto-schede', '.sto-esporta', '.sto-periodo'];
+  let attesa = null;
+  let giro = 0;
+
+  function cerca() {
+    const url = campo.form.getAttribute('action') + '?' + new URLSearchParams(new FormData(campo.form)).toString();
+    const mio = ++giro;
+    fetch(url, { cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'text/html' } })
+      .then(function (r) {
+        if (r.redirected) { window.location.reload(); return null; }
+        return r.ok ? r.text() : null;
+      })
+      .then(function (html) {
+        if (html === null || mio !== giro) return; // una risposta vecchia non scavalca quella nuova
+        const nuova = new DOMParser().parseFromString(html, 'text/html');
+        PEZZI.forEach(function (s) {
+          const vecchio = document.querySelector(s);
+          const fresco = nuova.querySelector(s);
+          if (vecchio && fresco) vecchio.innerHTML = fresco.innerHTML;
+        });
+        // La ricerca è «inviata»: la pagina può di nuovo aggiornarsi da sola, con questo indirizzo.
+        campo.defaultValue = campo.value;
+        const filtri = document.querySelector('[data-storico-filtri]');
+        if (filtri) {
+          let q = filtri.querySelector('input[name="q"]');
+          if (!q) { q = document.createElement('input'); q.type = 'hidden'; q.name = 'q'; filtri.appendChild(q); }
+          q.value = campo.value.trim();
+        }
+        try { history.replaceState(null, '', url); } catch (e) { /* l'indirizzo resta com'è */ }
+      })
+      .catch(function () { /* senza rete resta «Invio» */ });
+  }
+
+  campo.addEventListener('input', function () {
+    clearTimeout(attesa);
+    attesa = setTimeout(cerca, 250);
+  });
+})();
+
 /* Storico ordini del banco: OGNI riga si apre nella stessa pagina e mostra il dettaglio sotto di sé (views/banco/storico.ejs). La riga è un <button>
    (aria-expanded, Invio e Spazio); il pannello sotto è vuoto e nascosto, e al primo clic si riempie con il frammento di GET /distributore/storico/:id/dettaglio
    (la lista resta leggera). Una voce aperta alla volta: aprirne un'altra chiude la prima, un secondo clic la richiude. L'id aperto sta nell'ancora dell'indirizzo
    (#o149, scritta con replaceState: non sporca la cronologia), così dopo una ricarica o tornando indietro dalla pagina dell'ordine la stessa voce si riapre. */
 (function () {
   'use strict';
-  const voci = document.querySelectorAll('.sto-voce[data-voce]');
-  if (!voci.length) return;
+  if (!document.querySelector('[data-sto-risultati]')) return; // le righe possono arrivare anche dopo, con la ricerca
 
   let aperta = null;
 
@@ -160,6 +204,7 @@
   }
 
   function apri(voce) {
+    if (aperta && !aperta.isConnected) aperta = null; // la ricerca ha rifatto l'elenco
     if (aperta === voce) return;
     // Se la voce che si chiude sta sopra, la pagina si accorcia e la riga cliccata salterebbe in su: si riporta dov'era sotto il dito.
     const prima = voce.getBoundingClientRect().top;
@@ -210,3 +255,19 @@
   daAncora();
 })();
 
+
+/* Storico ordini del banco: i filtri (cliente, mese, giorno, dal/al) si applicano appena scelti; mese, giorno e intervallo si escludono a vicenda. */
+(function () {
+  const modulo = document.querySelector('[data-storico-filtri]');
+  if (!modulo) return;
+  modulo.addEventListener('change', function (e) {
+    const nome = e.target.name;
+    const valore = e.target.value;
+    if (e.target.type === 'date' && valore && valore < '2000') return; // l'anno è ancora a metà
+    const c = modulo.elements;
+    if (valore && nome === 'mese') { c.giorno.value = ''; c.dal.value = ''; c.al.value = ''; }
+    if (valore && nome === 'giorno') { c.mese.value = ''; c.dal.value = ''; c.al.value = ''; }
+    if (valore && (nome === 'dal' || nome === 'al')) { c.mese.value = ''; c.giorno.value = ''; }
+    modulo.submit();
+  });
+})();

@@ -1,0 +1,26 @@
+/* La foto dell'articolo in ogni elenco (12/12/2026, richiesta esplicita: «in tutti i punti in cui c'è un articolo quando ci saranno le foto deve
+   inserirle, sia nel catalogo che nel riepilogo ordine»). Il catalogo le aveva già (prodotto_riga, più ordinati); qui carrello, riepilogo del
+   pagamento, righe di richieste e ordini, storico e ultimo ordine. Solo se products.foto_url c'è: senza foto la riga resta com'era. */
+.art-foto {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid #e7e3d8;
+  border-radius: 8px;
+}
+.ro-pezzi-elenco li { align-items: center; }
+.ro-pezzi-elenco .art-foto { width: 36px; height: 36px; }
+.uo-riga .art-foto { width: 36px; height: 36px; }
+.riga-articolo .art-foto { margin-right: 10px; }
+
+/* Carrello: la foto a sinistra di nome e prezzo; quantità e totale restano sotto, su tutta la larghezza. */
+.carrello-articolo:has(> .art-foto) {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+}
+.carrello-articolo > .art-foto { width: 60px; height: 60px; grid-row: 1 / 3; }
+.carrello-articolo:has(> .art-foto) > .art-azioni { grid-column: 1 / -1; }

@@ -129,7 +129,12 @@ async function indirizzoDaPosizioneDettaglio(lat, lng, opzioni = {}) {
     const provincia = String(a['ISO3166-2-lvl6'] || '').replace(/^IT-/, '');
     // Il CAP si scrive (richiesta esplicita del 22/10/2026) ma solo se OpenStreetMap ne dà UNO di cinque cifre: per le vie che attraversano più CAP risponde "16141;16142"
     // e sceglierne uno a caso sarebbe peggio di niente. Può comunque essere di una zona vicina (a Genova 16141 al posto di 16138): al tragitto non serve, usa le coordinate.
-    const cap = String(a.postcode || '').match(/\b\d{5}\b/g) || [];
+    let cap = String(a.postcode || '').match(/\b\d{5}\b/g) || [];
+    // A Genova il CAP viene dalla tabella delle vie (12/12/2026, src/logica/ordini/cap_genova.js), se la via c'è e il CAP non dipende da un civico che manca.
+    if (String(citta).toLowerCase() === 'genova') {
+      const dallaTabella = require('./cap_genova').capPerVia(via, civico);
+      if (dallaTabella) cap = [dallaTabella];
+    }
     const luogo = [cap.length === 1 ? cap[0] : '', citta].filter(Boolean).join(' ') + (provincia && citta ? ' (' + provincia + ')' : '');
     // `campi` = l'indirizzo già diviso per il carrello a campi separati (richiesta del 10/11/2026): via, CAP (solo se univoco) e città con la provincia. Il
     // numero civico NON c'è mai: lo scrive sempre l'installatore (un civico preso dalla posizione poteva essere quello di un'altra casa).

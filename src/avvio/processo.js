@@ -1,6 +1,8 @@
 // Il processo Node del server: le reti di sicurezza per gli errori, l'ascolto sulla porta e la chiusura pulita. I servizi che girano accanto al sito
 // (controllo delle scadenze, Stripe, WhatsApp) stanno in servizi.js.
 const os = require('os');
+const fs = require('fs');
+const https = require('https');
 const eventi = require('../logica/notifiche/eventi');
 const { PORT, HOST } = require('../config/ambiente');
 
@@ -31,7 +33,34 @@ function ascolta(app) {
       }
     }
   });
+  ascoltaHttps(app);
   return server;
+}
+
+// Solo per le prove dal telefono (12/12/2026, richiesta esplicita: «dal telefono dammelo in https»): con HTTPS_PORTA, HTTPS_CERT e HTTPS_CHIAVE (percorsi
+// di un certificato fatto da noi, vedi docs/convenzioni-web-e-audit.md) il server ascolta anche in HTTPS su quella porta, accanto all'HTTP. Il telefono
+// mostra un avviso perché il certificato non è di un'autorità: si accetta una volta. Sulla VPS non serve (l'HTTPS lo fa il proxy) e le variabili non ci sono.
+let serverHttps = null;
+function ascoltaHttps(app) {
+  const porta = Number(process.env.HTTPS_PORTA);
+  if (!porta || !process.env.HTTPS_CERT || !process.env.HTTPS_CHIAVE) return;
+  let opzioni;
+  try {
+    opzioni = { cert: fs.readFileSync(process.env.HTTPS_CERT), key: fs.readFileSync(process.env.HTTPS_CHIAVE) };
+  } catch (err) {
+    console.error('[https] certificato non leggibile, niente HTTPS:', err.message);
+    return;
+  }
+  serverHttps = https.createServer(opzioni, app).listen(porta, HOST, () => {
+    console.log(`[https] anche in HTTPS su https://localhost:${porta}`);
+    if (HOST === '0.0.0.0' || HOST === '::') {
+      for (const schede of Object.values(os.networkInterfaces())) {
+        for (const s of schede || []) {
+          if (s.family === 'IPv4' && !s.internal) console.log(`  dal telefono: https://${s.address}:${porta}`);
+        }
+      }
+    }
+  });
 }
 
 // Chiude il server in modo pulito: pm2 (e Ctrl+C in locale) chiedono la chiusura con un segnale: si smette di accettare richieste nuove e si lascia
@@ -39,6 +68,7 @@ function ascolta(app) {
 function chiudiConGrazia(server, segnale) {
   console.log(`${segnale}: chiudo il server...`);
   eventi.chiudiTutti(); // le connessioni degli eventi non finiscono da sole e terrebbero aperto il server
+  if (serverHttps) serverHttps.close();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 10 * 1000).unref();
 }

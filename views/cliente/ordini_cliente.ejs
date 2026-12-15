@@ -10,6 +10,16 @@
     <%# Nessuna attività in corso (altrimenti /ordini rimanda alla richiesta o all'ordine). Figura, titolo, "Come
         funziona", catalogo e storico: classi vuoto-*, cf-*, riga-storico (blocco "Pagine vuote" di style.css). %>
     <div class="contenuto vuoto-pagina">
+      <%# «Storico ordini» in cima quando non c'è niente in corso (12/12/2026, richiesta esplicita): è la cosa più utile di questa pagina vuota. %>
+      <a class="riga-storico riga-storico-alto" href="/storico">
+        <span class="riga-storico-ico" aria-hidden="true"><%- iconaOrario %></span>
+        <span class="riga-storico-testi">
+          <strong>Storico ordini</strong>
+          <span>Richieste e ordini passati</span>
+        </span>
+        <span class="riga-storico-freccia" aria-hidden="true">›</span>
+      </a>
+
       <div class="vuoto-fig" aria-hidden="true">
         <span class="vuoto-fig-tratt"></span>
         <%- iconaFurgone %>
@@ -34,7 +44,7 @@
             <span class="cf-ico cf-arancio" aria-hidden="true"><%- iconaNegozio %></span>
             <span class="cf-testi">
               <strong>Il banco conferma</strong>
-              <span>Entro <%= Math.round(minutiTesto) %> minuti, o ti rimborsiamo.</span>
+              <span>Entro <%= Math.round(minutiTesto) %> minuti.</span>
             </span>
           </li>
           <li class="cf-passo">
@@ -48,15 +58,6 @@
       </section>
 
       <a class="btn-vuoto-pieno" href="/home"><%- iconaCatalogo %><span>Vai al catalogo</span></a>
-
-      <a class="riga-storico" href="/storico">
-        <span class="riga-storico-ico" aria-hidden="true"><%- iconaOrario %></span>
-        <span class="riga-storico-testi">
-          <strong>Storico ordini</strong>
-          <span>Richieste e ordini passati</span>
-        </span>
-        <span class="riga-storico-freccia" aria-hidden="true">›</span>
-      </a>
     </div>
   </div>
 

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <%- include('../partials/comune/app_head', { titolo }) %>
+</head>
+<body data-loggato="1">
+  <%#
+    «Lingua» dell'installatore (GET /account/lingua, 11/12/2026, richiesta esplicita). Per ora Flash Delivery è solo in italiano: la pagina lo dice e mostra
+    l'italiano scelto. Quando arriveranno altre lingue la scelta andrà salvata sull'account e tutti i testi del sito tradotti.
+  %>
+  <div class="app">
+    <%- include('../partials/comune/appbar', { titolo, intestazione: 'Lingua', indietro: '/account' }) %>
+
+    <div class="contenuto">
+      <section class="an-scheda">
+        <h2 class="an-titolo">Lingua dell'app</h2>
+        <div class="an-riga">
+          <span class="an-icona an-icona-blu" aria-hidden="true"><%- iconaLingua %></span>
+          <div class="an-testi">
+            <div class="an-valore">Italiano</div>
+            <div class="an-dettaglio">Per ora Flash Delivery è disponibile solo in italiano.</div>
+          </div>
+          <span class="an-scelta" aria-label="Lingua scelta"><%- iconaSpunta %></span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <%- include('../partials/cliente/nav', { attivo: 'account' }) %>
+  <script src="<%= asset('/app.js') %>" defer></script>
+</body>
+</html>

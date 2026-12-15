@@ -1,4 +1,5 @@
 // La bacheca del banco (la home `GET /distributore`): le tre colonne nell'ordine in cui passa una richiesta, già pronte per la vista views/banco/richieste.ejs.
+const format = require('../../comune/format');
 const db = require('../../../db');
 const pricing = require('../pagamenti/pricing');
 const orariCorriere = require('../ordini/corriere');
@@ -20,7 +21,7 @@ async function bachecaBanco(distributorId) {
   // distributore): ci pensa già il job periodico ogni 30s, e la singola richiesta si autoaggiorna quando la si apre (vedi GET /distributore/richieste/:id).
 
   // Letture indipendenti: partono insieme (col DB su un altro server ogni query in sequenza costa ~50 ms).
-  const [aperte, ordiniDaPreparare, minutiRisposta, contatori] = await Promise.all([
+  const [aperte, ordiniDaPreparare, minutiRisposta, contatori, partiti] = await Promise.all([
     // Le due colonne "di richiesta" in una query sola. Le colonne TIMESTAMP (risposto_il) sono ora UTC senza fuso: si confrontano con NOW() in SQL,
     // mai con un Date di JS.
     db
@@ -52,18 +53,36 @@ async function bachecaBanco(distributorId) {
       .all(distributorId),
     pricing.getFinestraMinuti(),
     contatoriBanco(distributorId),
+    // Partiti dal banco e non ancora consegnati (ultime 12 ore): quanto manca all'arrivo dal cliente. Se il corriere ha segnato il ritiro,
+    // il tragitto banco -> cliente si conta da lì; altrimenti vale l'arrivo stimato all'accettazione.
+    db
+      .prepare(
+        `SELECT o.id, o.request_id, o.corriere_nome, u.ragione_sociale AS cliente_nome, (o.consegnato_il IS NOT NULL) AS consegnato, o.creato_il,
+                EXTRACT(EPOCH FROM (o.corriere_arrivo_il - o.corriere_risposto_il - COALESCE(o.corriere_minuti, 0) * INTERVAL '1 minute'))::int AS secondi_tragitto,
+                EXTRACT(EPOCH FROM (o.ritirato_il - NOW()))::int AS secondi_dal_ritiro,
+                EXTRACT(EPOCH FROM (o.corriere_arrivo_il - NOW()))::int AS secondi_stimati
+           FROM orders o
+           JOIN users u ON u.id = o.cliente_id
+          WHERE o.distributor_id = ?
+            AND ((o.consegnato_il IS NULL AND o.stato IN ('in_evasione', 'evaso'))
+                 OR o.consegnato_il >= (NOW() AT TIME ZONE 'UTC') - INTERVAL '30 minutes')
+            AND o.creato_il >= (NOW() AT TIME ZONE 'UTC') - INTERVAL '12 hours'
+          ORDER BY o.id
+          LIMIT 100`
+      )
+      .all(distributorId),
   ]);
 
   // Gli articoli di tutte le schede si leggono insieme (una query per le richieste, una per gli ordini), non una per scheda.
   const [righePerRichiesta, righeOrdini] = await Promise.all([
     richieste.righeRichieste(aperte.map((r) => r.id)),
-    ordiniDaPreparare.length
+    ordiniDaPreparare.length || (partiti || []).length
       ? db
           .prepare(
             `SELECT order_id, codice_snapshot AS codice, nome_snapshot AS nome, quantita
                FROM order_items WHERE order_id = ANY(?::int[]) ORDER BY order_id, id`
           )
-          .all(ordiniDaPreparare.map((o) => o.id))
+          .all(ordiniDaPreparare.concat(partiti || []).map((o) => o.id))
       : [],
   ]);
   const righePerOrdine = new Map();
@@ -94,7 +113,7 @@ async function bachecaBanco(distributorId) {
     })
     .sort((a, b) => a.secondi - b.secondi || b.id - a.id);
 
-  // In attesa da più tempo per prime: è quella a cui ricordare di più il corriere.
+  // La scadenza più vicina in alto, come in «Da confermare» (12/12/2026, richiesta esplicita).
   const attesaCorriere = aperte
     .filter((r) => r.esito === 'confermato')
     .map((r) => ({
@@ -104,7 +123,7 @@ async function bachecaBanco(distributorId) {
       lavoro: 'r' + r.id,
       trascorsi: Math.max(0, Number(r.secondi_da_risposta) || 0),
     }))
-    .sort((a, b) => b.trascorsi - a.trascorsi);
+    .sort((a, b) => Number(a.secondi) - Number(b.secondi) || b.trascorsi - a.trascorsi);
 
   // Il corriere che arriva prima in alto, quelli senza corriere in fondo. `arrivo.totale` è il tempo scritto dal corriere (minuti → secondi): la barra
   // della scheda si riempie man mano che il tempo passa. Senza corriere (modulo WhatsApp spento) non c'è un orario d'arrivo da mostrare.
@@ -121,7 +140,24 @@ async function bachecaBanco(distributorId) {
     })
     .sort((a, b) => (a.arrivo ? a.arrivo.secondi : Infinity) - (b.arrivo ? b.arrivo.secondi : Infinity) || a.id - b.id);
 
-  return { contatori, finestraSecondi, daConfermare, attesaCorriere, daPreparare };
+  // Chi arriva prima dal cliente in alto.
+  const inConsegna = (partiti || [])
+    .map((o) => {
+      const tragitto = o.secondi_tragitto === null || o.secondi_tragitto === undefined ? null : Math.max(0, Number(o.secondi_tragitto));
+      let secondi = o.secondi_stimati === null || o.secondi_stimati === undefined ? null : Number(o.secondi_stimati);
+      if (tragitto !== null && o.secondi_dal_ritiro !== null && o.secondi_dal_ritiro !== undefined) secondi = Number(o.secondi_dal_ritiro) + tragitto;
+      return {
+        ...o,
+        ...riassuntoArticoli(righePerOrdine.get(Number(o.id)) || []),
+        ora: format.oraSolaRoma(o.creato_il),
+        codice: 'ORD-' + o.id,
+        lavoro: o.request_id ? 'r' + o.request_id : 'o' + o.id,
+        arrivo: secondi === null ? null : { secondi, totale: Math.max(1, tragitto || 0, secondi) },
+      };
+    })
+    .sort((a, b) => (a.arrivo ? a.arrivo.secondi : Infinity) - (b.arrivo ? b.arrivo.secondi : Infinity) || a.id - b.id);
+
+  return { contatori, finestraSecondi, daConfermare, attesaCorriere, daPreparare, inConsegna };
 }
 
 module.exports = { bachecaBanco };

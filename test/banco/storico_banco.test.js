@@ -119,7 +119,7 @@ test('le condizioni SQL degli stati sono le stesse di statoStorico (conteggi e f
       assert.deepEqual(cadute, [filtroDi[sb.statoStorico(o).chiave]], stato + ' ' + (consegnato_il ? 'consegnato' : ''));
     }
   }
-  assert.deepEqual(sb.PERIODI.map((p) => p.valore), ['oggi', '7', '30', 'tutti']);
+  assert.deepEqual(sb.PERIODI.map((p) => p.valore), ['tutti', 'oggi', '7', '30']);
 });
 
 test('materialeDegliOrdini: la prima riga con la quantità e quante altre', () => {

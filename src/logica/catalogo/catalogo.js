@@ -3,6 +3,7 @@ const path = require('path');
 const db = require('../../../db');
 const { conCache } = require('../../comune/memo');
 const { escapeLike } = require('../../comune/input');
+const motore = require('./motore');
 
 const PER_PAGINA = 40;
 
@@ -377,6 +378,12 @@ function conTroncato(righe, troncato) {
 async function cercaProdotti(query, opzioni = {}) {
   const limite = Number(opzioni.limite) > 0 ? Math.floor(Number(opzioni.limite)) : LIMITE_RISULTATI;
   if (!dividiTermini(query).length) return conTroncato([], false); // niente di cercabile (vuoto, solo segni): non tutto il catalogo
+  // La ricerca del catalogo originale, se è accesa (src/logica/catalogo/motore.js); con i filtri che lei non conosce resta quella di sempre.
+  const { brandSlug, famiglia, misura, materiale, diametro, macroSlug, sotto } = opzioni;
+  if (motore.attivo() && !brandSlug && !famiglia && !misura && !materiale && !diametro) {
+    const dalMotore = await cercaColMotore(query, { macroSlug, sotto, limite });
+    if (dalMotore) return dalMotore;
+  }
   const esatti = await cercaConModo(query, { ...opzioni, limite, refusi: false });
   const daCorreggere = terminiPerRefusi(query);
   if (!daCorreggere.length || esatti.length >= MINIMO_RISULTATI_SENZA_REFUSI) return esatti;
@@ -420,6 +427,43 @@ async function cercaConModo(query, opzioni) {
   return eseguiRicerca(query, opzioni, false);
 }
 
+// Gli articoli di un elenco di codici (quello del motore), con i filtri della pagina, nello stesso ordine e a schede.
+async function prodottiPerCodici(codici, { macroSlug = null, sotto = null, limite = LIMITE_RISULTATI, altri = false } = {}) {
+  if (!codici.length) return conTroncato([], false);
+  const placeholders = codici.map(() => '?').join(',');
+  const where = [`p.attivo = 1`, `p.codice IN (${placeholders})`];
+  const params = [...codici];
+  if (sotto) {
+    where.push('EXISTS (SELECT 1 FROM product_sottocategorie ps WHERE ps.product_id = p.id AND ps.sottocategoria_slug = ?)');
+    params.push(sotto);
+  } else if (macroSlug) {
+    where.push('p.macro_slug = ?');
+    params.push(macroSlug);
+  }
+  const trovati = await db
+    .prepare(
+      `SELECT p.*, m.nome AS macro_nome, b.nome AS brand_nome, b.colore AS brand_colore
+         FROM products p
+         LEFT JOIN macro_categorie m ON m.slug = p.macro_slug
+         LEFT JOIN brands b ON b.slug = p.brand_slug
+        WHERE ${where.join(' AND ')}`
+    )
+    .all(...params);
+  const posto = new Map(codici.map((c, i) => [c, i]));
+  trovati.sort((a, b) => posto.get(a.codice) - posto.get(b.codice));
+  const schede = await raggruppaVarianti(trovati);
+  return conTroncato(schede.slice(0, limite), altri || schede.length > limite);
+}
+
+// Ricerca col motore del catalogo originale; null = motore spento o non raggiungibile.
+async function cercaColMotore(q, { macroSlug = null, sotto = null, limite = LIMITE_RISULTATI } = {}) {
+  // dentro una categoria si tengono solo i suoi articoli: servono più risultati da cui scegliere
+  const trovati = await motore.cerca(q, { pagine: macroSlug || sotto ? 6 : 2 });
+  if (!trovati) return null;
+  const righe = await prodottiPerCodici(trovati.codici, { macroSlug, sotto, limite, altri: trovati.altri });
+  return righe;
+}
+
 // Stessa espressione dell'indice idx_products_ricerca_trgm: scritta identica lo usa.
 function testoRicerca(alias) {
   return `ricerca_testo(${alias}.nome, ${alias}.codice, ${alias}.categoria, ${alias}.ean, ${alias}.macro_slug, ${alias}.brand_slug)`;
@@ -449,7 +493,7 @@ async function eseguiRicerca(
 
   // Gli stessi filtri della pagina da cui si cerca: chi sta sfogliando una famiglia
   // cerca dentro quella famiglia, non in tutto il catalogo.
-  if (macroSlug) {
+  if (macroSlug && !sotto) {
     where.push('p.macro_slug = ?');
     params.push(macroSlug);
   }
@@ -657,12 +701,16 @@ const CARTELLA_IMMAGINI_CATEGORIE = path.join(__dirname, '..', '..', '..', 'publ
 // L'indirizzo dell'immagine di una categoria, se il file esiste; altrimenti niente (e il sito usa l'icona).
 async function immagineCategoria(slug) {
   if (typeof slug !== 'string' || !/^[a-z0-9-]+$/.test(slug)) return null; // lo slug viene dal DB, ma non si costruisce mai un percorso da un valore strano
-  try {
-    await fs.promises.access(path.join(CARTELLA_IMMAGINI_CATEGORIE, slug + '.svg'));
-    return '/img/categorie/' + slug + '.svg';
-  } catch (e) {
-    return null;
+  // .webp: le copertine del catalogo nuovo (scripts/db/importa_catalogo_nuovo.js); .svg: i disegni di prima.
+  for (const file of [slug + '.webp', slug + '.svg']) {
+    try {
+      await fs.promises.access(path.join(CARTELLA_IMMAGINI_CATEGORIE, file));
+      return '/img/categorie/' + file;
+    } catch (e) {
+      // si prova il prossimo
+    }
   }
+  return null;
 }
 
 const macroCategorie = conCache(60 * 1000, async function macroCategorie() {
@@ -712,18 +760,29 @@ async function fotoSottocategoria(macroSlug, slug) {
   }
 }
 
-const sottocategorieDi = conCache(60 * 1000, async function sottocategorieDi(macroSlug) {
+// Tre livelli come il catalogo (categoria madre -> categoria -> tipo): il tipo è una sottocategoria con slug "categoria--tipo".
+// Senza `padre` si hanno le categorie, con `padre` i suoi tipi.
+const sottocategorieDi = conCache(60 * 1000, async function sottocategorieDi(macroSlug, padre = null) {
   const rows = await db
     .prepare(
       `SELECT s.*, (SELECT COUNT(*) FROM products p
                      JOIN product_sottocategorie ps ON ps.product_id = p.id
-                     WHERE ps.macro_slug = s.macro_slug AND ps.sottocategoria_slug = s.slug AND p.attivo = 1) AS n
+                     WHERE ps.macro_slug = s.macro_slug AND ps.sottocategoria_slug = s.slug AND p.attivo = 1) AS n${
+        // le schede dei tipi dicono anche quanti prodotti (le varianti contano una volta) e di quante marche
+        padre
+          ? `,
+              (SELECT COUNT(DISTINCT COALESCE(p.gruppo_id, -p.id)) FROM products p JOIN product_sottocategorie ps ON ps.product_id = p.id
+                WHERE ps.macro_slug = s.macro_slug AND ps.sottocategoria_slug = s.slug AND p.attivo = 1) AS n_prodotti,
+              (SELECT COUNT(DISTINCT p.marca) FROM products p JOIN product_sottocategorie ps ON ps.product_id = p.id
+                WHERE ps.macro_slug = s.macro_slug AND ps.sottocategoria_slug = s.slug AND p.attivo = 1) AS n_marche`
+          : ''
+      }
          FROM sottocategorie s
         WHERE s.macro_slug = ?
         ORDER BY s.ordine, s.nome`
     )
     .all(macroSlug);
-  const conArticoli = rows.filter((s) => s.n > 0);
+  const conArticoli = rows.filter((s) => s.n > 0 && (padre ? s.slug.startsWith(padre + '--') : !s.slug.includes('--')));
   const foto = await Promise.all(conArticoli.map((s) => fotoSottocategoria(macroSlug, s.slug)));
   return conArticoli.map((s, i) => ({ ...s, foto: foto[i] }));
 });
@@ -740,7 +799,7 @@ async function sottocategoria(macroSlug, slug) {
 async function marchiNellaCategoria({ macroSlug = null, sotto = null } = {}) {
   const where = ["p.attivo = 1", "p.brand_slug <> ''"];
   const params = [];
-  if (macroSlug) {
+  if (macroSlug && !sotto) {
     where.push('p.macro_slug = ?');
     params.push(macroSlug);
   }
@@ -826,8 +885,8 @@ async function prodottiDellaCategoria(
   macroSlug,
   { sotto = null, misura = null, marchio = null, materiale = null, diametro = null, pagina = 1 } = {}
 ) {
-  const where = ['p.attivo = 1', 'p.macro_slug = ?'];
-  const params = [macroSlug];
+  const where = sotto ? ['p.attivo = 1'] : ['p.attivo = 1', 'p.macro_slug = ?'];
+  const params = sotto ? [] : [macroSlug];
   if (sotto) {
     where.push('EXISTS (SELECT 1 FROM product_sottocategorie ps WHERE ps.product_id = p.id AND ps.sottocategoria_slug = ?)');
     params.push(sotto);

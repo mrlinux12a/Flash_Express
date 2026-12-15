@@ -72,13 +72,26 @@
         }) %>
         <%- include('../partials/comune/acc_campo', {
           id: 'codice_fiscale', etichetta: 'Codice fiscale', valore: v('codice_fiscale'), sbagliato: sbagliato('codice_fiscale'),
-          hint: 'Facoltativo, se diverso dalla Partita IVA',
+          hint: 'Facoltativo se uguale alla Partita IVA: lasciato vuoto, usiamo la Partita IVA.',
           attributi: { maxlength: 20, autocomplete: 'off', autocapitalize: 'characters' },
         }) %>
+        <%# Sede legale divisa (11/12/2026, richiesta esplicita): la via (via, piazza, largo, salita…) e, sotto, numero civico e interno (facoltativo). Il
+            server le riunisce in un solo indirizzo («Via Roma 5 int. 3»), come prima. %>
         <%- include('../partials/comune/acc_campo', {
           id: 'indirizzo', etichetta: 'Sede legale', valore: v('indirizzo'), sbagliato: sbagliato('indirizzo'),
-          attributi: { placeholder: 'Via e numero civico', maxlength: 200, autocomplete: 'street-address', required: true },
+          attributi: { placeholder: 'Via, piazza, largo, salita…', maxlength: 160, autocomplete: 'off', required: true, 'data-vie': true },
         }) %>
+        <div class="reg-riga-civico">
+          <%- include('../partials/comune/acc_campo', {
+            id: 'civico', etichetta: 'Numero civico', valore: v('civico'), sbagliato: sbagliato('civico'),
+            attributi: { maxlength: 12, autocomplete: 'off', required: true },
+          }) %>
+          <%- include('../partials/comune/acc_campo', {
+            id: 'interno', etichetta: 'Interno', valore: v('interno'), sbagliato: sbagliato('interno'),
+            hint: 'Facoltativo',
+            attributi: { maxlength: 12, autocomplete: 'off' },
+          }) %>
+        </div>
         <div class="reg-riga-citta">
           <%- include('../partials/comune/acc_campo', {
             id: 'cap', etichetta: 'CAP', valore: v('cap'), sbagliato: sbagliato('cap'),
@@ -86,18 +99,14 @@
           }) %>
           <%- include('../partials/comune/acc_campo', {
             id: 'citta', etichetta: 'Città', valore: v('citta'), sbagliato: sbagliato('citta'),
-            attributi: { maxlength: 200, autocomplete: 'address-level2', required: true },
+            attributi: { maxlength: 200, autocomplete: 'off', required: true, 'data-comuni': true },
           }) %>
           <%- include('../partials/comune/acc_campo', {
             id: 'provincia', etichetta: 'Prov.', valore: v('provincia'), sbagliato: sbagliato('provincia'),
             attributi: { maxlength: 2, autocomplete: 'address-level1', autocapitalize: 'characters', required: true },
           }) %>
         </div>
-        <%- include('../partials/comune/acc_campo', {
-          id: 'sdi_pec', etichetta: 'Codice SDI o PEC', valore: v('sdi_pec'), sbagliato: sbagliato('sdi_pec'),
-          hint: 'Facoltativo: serve per la fattura elettronica',
-          attributi: { maxlength: 200, autocomplete: 'off' },
-        }) %>
+        <%# Tolto «Codice SDI o PEC» (11/12/2026, richiesta esplicita). %>
       </fieldset>
 
       <fieldset class="reg-passo" data-reg-passo aria-labelledby="reg-t3">

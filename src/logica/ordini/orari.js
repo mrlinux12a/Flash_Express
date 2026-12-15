@@ -288,8 +288,12 @@ function orariImpostati(valore) {
   return !!leggiOrari(valore);
 }
 
+// La promessa del servizio che la home dell'installatore scrive quando il banco è aperto (richiesta esplicita dell'11/12/2026: «in massimo 1 ora arriva la merce
+// in cantiere»). Un solo posto: una pagina nuova che la ripete la prende da qui.
+const PROMESSA_CONSEGNA = 'Il materiale sarà in cantiere entro 59 minuti'; // dall'11/12/2026 (richiesta esplicita); prima «In massimo 1 ora la merce arriva in cantiere»
+
 module.exports = {
-  GIORNI, NOMI, FUSO,
+  GIORNI, NOMI, FUSO, PROMESSA_CONSEGNA,
   leggiOrari, orariImpostati, orariDaModulo, valoriPerModulo,
   apertoAdesso, statoOrari, statoBanchi, frasePerCarrello, riassunto,
   IN_CHIUSURA_MIN, inChiusura, avvisoChiusura, secondiAlCambio, testiChiuso, unisciOrari, paginaOrari,

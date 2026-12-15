@@ -15,6 +15,18 @@
   const CIRC_SCHEDA = 150.8; // 2 * PI * 24
 %>
 <div class="stato-home-slot" data-stato-home>
+<% (soHome && Array.isArray(soHome.voci) ? soHome.voci : []).filter(function (v) { return v.fase === 'scaduta'; }).forEach(function (v) { %>
+  <%# Nessuno ha confermato: popup in home (12/12/2026). Nasce nascosto; lo mostra assets/js «Popup richiesta non confermata», una volta per richiesta. Sta qui dentro così
+      compare anche senza ricaricare, quando lo script di nav_ordini.ejs rimpiazza le schede. %>
+  <div class="scaduta-velo" data-scaduta="<%= v.id %>" hidden role="alertdialog" aria-modal="true" aria-labelledby="scaduta-titolo-<%= v.id %>">
+    <div class="scaduta-foglio">
+      <strong id="scaduta-titolo-<%= v.id %>">Nessuno ha confermato la richiesta</strong>
+      <span>Non ti è stato addebitato nulla. Puoi rinviarla adesso.</span>
+      <a class="scaduta-vai" href="<%= v.href %>" data-scaduta-vista>Vedi e rinvia</a>
+      <button type="button" class="scaduta-chiudi" data-scaduta-vista>Chiudi</button>
+    </div>
+  </div>
+<% }); %>
 <% schede.forEach(function (v) { %>
 <% if (v.fase === 'richiesta') { %>
   <%
@@ -35,7 +47,7 @@
       <span class="stato-testi">
         <span class="stato-occhiello">Richiesta inviata</span>
         <span class="stato-titolo">Aspettiamo che un banco accetti</span>
-        <span class="stato-sub">Se nessuno accetta entro <%= minutiFinestra %> min, ti rimborsiamo.</span>
+        <span class="stato-sub">Il banco risponde entro <%= minutiFinestra %> min.</span>
       </span>
       <span class="stato-freccia" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
     </div>

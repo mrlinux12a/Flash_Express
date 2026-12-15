@@ -1,0 +1,59 @@
+<%#
+  Striscia del servizio in cima alla home dell'installatore (richiesta esplicita dell'11/12/2026, ragionamento in docs/aspetto-grafico.md, «Home dell'installatore»).
+  Prima di scegliere i pezzi l'installatore deve sapere se può ordinare adesso:
+    · aperto  → solo la promessa del servizio (orari.PROMESSA_CONSEGNA: «Il materiale sarà in cantiere entro 59 minuti», col tempo in evidenza);
+                poco prima della chiusura (orari.IN_CHIUSURA_MIN) la riga sotto diventa «Ancora N min per ordinare · chiude alle HH:MM»;
+    · chiuso  → «Ordini chiusi…» e quando riapre (orari.testiChiuso, gli stessi testi del carrello), con il link agli orari.
+  È una zona `data-orari-sync="servizio"`: quando il banco cambia gli orari, o lo stato cambia da solo (data-cambia-sec), assets/js («Orari del banco in tempo
+  reale») rilegge /home e sostituisce solo questa striscia. I minuti di «Ancora N min» li fa scendere lo stesso script (data-chiusura-sec, data-chiusura-min).
+%>
+<%# Senza `servizio` (una pagina che non lo passa, o una prova che disegna solo la vista) la striscia non c'è: il contenitore resta, vuoto. %>
+<%
+  // Con un ordine già partito (richiesta in attesa o consegna: le schede qui sotto) la striscia non c'è, anche col carrello pieno (11/12/2026, richiesta
+  // esplicita: «se c'è una richiesta partita rimane solo quella»). Senza ordini in corso la promessa resta solo nei primi 5 minuti dall'apertura dell'app
+  // (lo script qui sotto); «Ordini chiusi» e «Ancora N min per ordinare» invece restano sempre, perché dicono se si può ordinare.
+  const svVoci = (typeof statoOrdini !== 'undefined' && statoOrdini && Array.isArray(statoOrdini.voci)) ? statoOrdini.voci : [];
+  const svInCorso = svVoci.some(function (v) { return v.fase === 'richiesta' || v.fase === 'consegna'; });
+  const sv = (typeof servizio !== 'undefined' && servizio && !svInCorso) ? servizio : {};
+%>
+<div class="servizio-slot" data-orari-sync="servizio"<%- sv.cambiaSec ? ' data-cambia-sec=' + JSON.stringify(String(sv.cambiaSec)) : '' %>>
+<% if (sv.aperto) { %>
+  <div class="servizio servizio-aperto<%= sv.avvisoChiusura ? '' : ' servizio-con-promessa' %>" role="status">
+    <span class="servizio-ico" aria-hidden="true"><%- iconaFurgone %></span>
+    <span class="servizio-testi">
+      <%# Niente più titolo «Ordini aperti» (11/12/2026, richiesta esplicita): basta la promessa, o «Ancora N min…» quando sta per chiudere. %>
+      <% if (sv.avvisoChiusura) { %>
+        <span class="servizio-sotto servizio-chiusura" data-chiusura-sec="<%= sv.avvisoChiusura.secondi %>">Ancora <strong data-chiusura-min><%= sv.avvisoChiusura.mancanoMin %> min</strong> per ordinare · chiude alle <%= sv.avvisoChiusura.ora %></span>
+      <% } else { %>
+        <%# La promessa nel carattere dei titoli (Sora), con «entro 59 minuti» in evidenza (11/12/2026, richiesta esplicita: «font estetico e commerciale»). %>
+        <% const taglioPromessa = String(sv.promessa || '').lastIndexOf(' entro '); %>
+        <span class="servizio-sotto servizio-promessa"><% if (taglioPromessa > 0) { %><%= sv.promessa.slice(0, taglioPromessa) %> <strong><%= sv.promessa.slice(taglioPromessa + 1) %></strong><% } else { %><%= sv.promessa %><% } %></span>
+      <% } %>
+    </span>
+  </div>
+<% } else if (sv.aperto === false && sv.testiChiuso) { %>
+  <a class="servizio servizio-chiuso" href="/orari">
+    <span class="servizio-ico" aria-hidden="true"><%- iconaLuna %></span>
+    <span class="servizio-testi">
+      <span class="servizio-titolo"><%= sv.testiChiuso.titolo %></span>
+      <span class="servizio-sotto"><%= sv.testiChiuso.sottoPrefisso %><% if (sv.testiChiuso.quando) { %><strong><%= sv.testiChiuso.quando %></strong><% } %></span>
+    </span>
+    <span class="servizio-orari">Orari<%- iconaAvanti %></span>
+  </a>
+<% } %>
+</div>
+<%# I 5 minuti dall'apertura dell'app (11/12/2026): l'istante del primo caricamento sta in sessionStorage, che si azzera chiudendo l'app (o la scheda). Passati i 5
+    minuti la classe promessa-scaduta su <html> nasconde la promessa (CSS in 07_stato_ordini_e_home.css), anche se la striscia viene ridisegnata dagli orari.
+    Script in linea, subito dopo la striscia: così non compare per un attimo prima di sparire. %>
+<script>
+  (function () {
+    try {
+      var chiave = 'minuteria.apertura.app';
+      var inizio = Number(window.sessionStorage.getItem(chiave));
+      if (!inizio) { inizio = Date.now(); window.sessionStorage.setItem(chiave, String(inizio)); }
+      var resta = inizio + 5 * 60 * 1000 - Date.now();
+      var nascondi = function () { document.documentElement.classList.add('promessa-scaduta'); };
+      if (resta <= 0) nascondi(); else window.setTimeout(nascondi, resta);
+    } catch (e) { /* senza sessionStorage la promessa resta */ }
+  })();
+</script>

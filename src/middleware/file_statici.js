@@ -8,7 +8,7 @@ const { leggiComposto } = require('../comune/asset_composti');
 // I file con una versione nell'indirizzo (?v=<data di modifica>, scritta nelle pagine da asset()): un indirizzo con la versione non cambia mai
 // contenuto, quindi il browser lo tiene un anno senza richiederlo a ogni pagina (2-3 richieste in meno a ogni apertura, su una rete da cantiere).
 // Quando il file cambia cambia anche la versione e il browser lo riscarica da solo. Senza ?v= (collegamenti vecchi) resta la sola verifica ETag.
-const ASSET_VERSIONATI = new Set(['/style.css', '/app.js', '/mappa.js', '/pagamento.js', '/landing.css', '/landing.js']);
+const ASSET_VERSIONATI = new Set(['/style.css', '/app.js', '/mappa.js', '/pagamento.js', '/landing.css', '/landing.js', '/lancio.js']);
 
 // Dice al browser di tenere un anno il file con la versione nell'indirizzo.
 function cacheAssetVersionati(req, res, next) {
@@ -23,6 +23,8 @@ function creaFileStatici() {
   // Foto e librerie cambiano di rado: il browser (e l'app) le tiene 7 giorni invece di richiederle a ogni pagina. CSS e JS restano con la sola
   // verifica (ETag), così una modifica si vede subito.
   router.use('/img', express.static(path.join(cartellaPublic, 'img'), { maxAge: '7d' }));
+  // Il video di lancio (public/lancio.js, 11/12/2026): 5 MB, si tiene 30 giorni per non riscaricarlo a ogni apertura.
+  router.use('/video', express.static(path.join(cartellaPublic, 'video'), { maxAge: '30d' }));
   // Le librerie di terze parti si tengono in cache per 7 giorni.
   router.use('/vendor', express.static(path.join(cartellaPublic, 'vendor'), { maxAge: '7d' }));
   // Gli indirizzi con ?v=... (CSS e JS versionati) si possono tenere in cache per un anno.

@@ -16,11 +16,12 @@ const SCHEDE = [
   { filtro: 'consegnati', chiave: 'consegnato', etichetta: 'Consegnati' },
 ];
 
+// «Tutti» per primo (12/12/2026, richiesta esplicita).
 const PERIODI = [
+  { valore: 'tutti', etichetta: 'Tutti' },
   { valore: 'oggi', etichetta: 'Oggi' },
   { valore: '7', etichetta: '7 giorni' },
   { valore: '30', etichetta: '30 giorni' },
-  { valore: 'tutti', etichetta: 'Tutti' },
 ];
 
 // Le condizioni SQL di ogni stato. SONO LA STESSA REGOLA di statoStorico, nello stesso ordine: "consegnato_il" per primo,
@@ -61,18 +62,33 @@ function leggiFiltri(query) {
   const periodo = PERIODI.some((p) => p.valore === q.periodo) ? q.periodo : '7';
   const ricerca = String(q.q || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const pagina = Math.min(100000, Math.max(1, parseInt(q.pagina, 10) || 1));
-  return { stato, periodo, q: ricerca, pagina };
+  // Filtri in più (12/12/2026): un giorno, un intervallo «dal / al», un mese, un cliente. Entrano nel risultato solo se scritti e validi.
+  const filtri = { stato, periodo, q: ricerca, pagina };
+  const giornoVero = (v) => /^20\d\d-\d\d-\d\d$/.test(String(v || '')) && !Number.isNaN(Date.parse(v + 'T00:00:00Z'))
+    && new Date(v + 'T00:00:00Z').toISOString().startsWith(v);
+  for (const nome of ['giorno', 'dal', 'al']) if (giornoVero(q[nome])) filtri[nome] = q[nome];
+  if (/^20\d\d-(0[1-9]|1[0-2])$/.test(String(q.mese || ''))) filtri.mese = q.mese;
+  if (/^[1-9]\d{0,8}$/.test(String(q.cliente || ''))) filtri.cliente = Number(q.cliente);
+  return filtri;
+}
+
+// Vero se c'è un filtro di date scritto a mano: vince sui pulsanti del periodo.
+function conDate(filtri) {
+  return !!(filtri.giorno || filtri.dal || filtri.al || filtri.mese);
 }
 
 // L'indirizzo dello Storico con i filtri correnti, con qualche valore cambiato (`modifiche`). Stato e periodo ci sono
 // sempre, la ricerca e la pagina solo se servono; cambiando stato, periodo o ricerca si torna alla prima pagina.
 function urlStorico(filtri, modifiche = {}) {
   const f = { ...filtri, ...modifiche };
+  // Un pulsante del periodo toglie le date scritte a mano.
+  if ('periodo' in modifiche) for (const nome of ['giorno', 'dal', 'al', 'mese']) delete f[nome];
   if ('stato' in modifiche || 'periodo' in modifiche || 'q' in modifiche) {
     if (!('pagina' in modifiche)) f.pagina = 1;
   }
   const parti = [`stato=${encodeURIComponent(f.stato)}`, `periodo=${encodeURIComponent(f.periodo)}`];
   if (f.q) parti.push(`q=${encodeURIComponent(f.q)}`);
+  for (const nome of ['giorno', 'dal', 'al', 'mese', 'cliente']) if (f[nome]) parti.push(`${nome}=${f[nome]}`);
   if (f.pagina > 1) parti.push(`pagina=${f.pagina}`);
   return '/distributore/storico?' + parti.join('&');
 }
@@ -85,11 +101,26 @@ function urlStorico(filtri, modifiche = {}) {
 function condizioni(distributorId, filtri) {
   const dove = ['o.distributor_id = ?'];
   const parametri = [distributorId];
-  if (filtri.periodo === 'oggi') {
+  // Il giorno italiano dell'ordine, per i filtri di date.
+  const GIORNO = "((o.creato_il AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Rome')::date";
+  if (filtri.giorno) {
+    dove.push(GIORNO + ' = ?::date');
+    parametri.push(filtri.giorno);
+  } else if (filtri.dal || filtri.al) {
+    if (filtri.dal) { dove.push(GIORNO + ' >= ?::date'); parametri.push(filtri.dal); }
+    if (filtri.al) { dove.push(GIORNO + ' <= ?::date'); parametri.push(filtri.al); }
+  } else if (filtri.mese) {
+    dove.push("TO_CHAR(" + GIORNO + ", 'YYYY-MM') = ?");
+    parametri.push(filtri.mese);
+  } else if (filtri.periodo === 'oggi') {
     dove.push("o.creato_il >= (DATE_TRUNC('day', NOW() AT TIME ZONE 'Europe/Rome') AT TIME ZONE 'Europe/Rome') AT TIME ZONE 'UTC'");
   } else if (filtri.periodo === '7' || filtri.periodo === '30') {
     dove.push("o.creato_il >= (NOW() AT TIME ZONE 'UTC') - (?::int * INTERVAL '1 day')");
     parametri.push(Number(filtri.periodo));
+  }
+  if (filtri.cliente) {
+    dove.push('o.cliente_id = ?');
+    parametri.push(filtri.cliente);
   }
   if (filtri.q) {
     const come = '%' + escapeLike(filtri.q) + '%';
@@ -154,7 +185,8 @@ async function storicoOrdini(distributorId, filtri) {
         // Le colonne degli importi servono a pricing.importi (il "Da incassare" di ogni riga): vedi COLONNE_IMPORTI.
         `SELECT o.id, o.creato_il, o.stato, o.consegnato_il,
                 ${COLONNE_IMPORTI},
-                u.ragione_sociale AS cliente_nome, u.citta AS cliente_citta
+                u.ragione_sociale AS cliente_nome, u.citta AS cliente_citta,
+                (SELECT r.ordinato_da FROM requests r WHERE r.order_id = o.id AND r.ordinato_da IS NOT NULL LIMIT 1) AS ordinato_da
            FROM orders o
            JOIN users u ON u.id = o.cliente_id
           WHERE ${doveLista.join(' AND ')}
@@ -204,7 +236,13 @@ async function storicoOrdini(distributorId, filtri) {
     vuotoAssoluto = !(await db.prepare('SELECT id FROM orders WHERE distributor_id = ? LIMIT 1').get(distributorId));
   }
 
+  // I clienti fra cui scegliere: tutti quelli che hanno un ordine di questo banco.
+  const clienti = await db
+    .prepare('SELECT DISTINCT u.id, u.ragione_sociale FROM orders o JOIN users u ON u.id = o.cliente_id WHERE o.distributor_id = ? ORDER BY u.ragione_sociale')
+    .all(distributorId);
+
   return {
+    clienti: clienti || [],
     gruppi: raggruppaPerGiorno(ordini),
     conteggi,
     totale,
@@ -225,6 +263,7 @@ module.exports = {
   COLONNE_IMPORTI,
   statoStorico,
   leggiFiltri,
+  conDate,
   urlStorico,
   condizioni,
   materialeDegliOrdini,

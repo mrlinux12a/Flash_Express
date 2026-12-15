@@ -6,19 +6,52 @@ const geo = require('../../logica/ordini/geo');
 const { prodottoJson } = require('../../logica/catalogo/prodotto_json');
 const { getCarrello } = require('../../logica/ordini/carrello_sessione');
 const limiti = require('../../middleware/limiti');
+const richieste = require('../../logica/ordini/richieste');
+const flusso = require('../../logica/ordini/flusso_cliente');
+const orari = require('../../logica/ordini/orari');
 
 const router = creaRouter();
 
 // ---------- Home, ricerca, categorie ----------
 
-// Mostra la home dell'installatore: la ricerca e la griglia delle categorie.
-router.get('/home', requireRole('cliente'), async (req, res) => {
-  const [{ inEvidenza, altre }, prodottiConFotoConta] = await Promise.all([
+// Mostra la home dell'installatore (ragionamento in docs/aspetto-grafico.md, «Home dell'installatore»): in cima la striscia del servizio (ordini aperti con la
+// promessa «in massimo 1 ora», oppure chiusi e quando riapre), le schede di quello che è in corso, la ricerca, «Il tuo ultimo ordine» (solo a chi ha già
+// avuto un ordine consegnato) e la griglia delle categorie.
+// Con `dentroOrdine` è il catalogo «dentro l'ordine» (/catalogo, 11/12/2026, richiesta esplicita): lo apre «+ Aggiungi pezzi» del carrello. Stessa ricerca,
+// stesse categorie e «I pezzi che ordini di più», ma senza la striscia del servizio, le schede degli ordini in corso e l'invito a installare; in basso la
+// barra dell'ordine (scheda «Carrello» col numero dei pezzi) e in alto la freccia che torna al carrello.
+async function paginaHome(req, res, { dentroOrdine = false } = {}) {
+  const [{ inEvidenza, altre }, prodottiConFotoConta, banco, piuOrdinati] = await Promise.all([
     catalogo.categorieHome(),
     catalogo.contaProdottiConFoto(),
+    richieste.bancoPerInstallatore(),
+    // «I pezzi che ordini di più» (dall'11/12/2026 al posto di «Il tuo ultimo ordine», che resta nel carrello vuoto).
+    flusso.piuOrdinati(req.session.user.id),
   ]);
-  res.render('cliente/home', { titolo: 'Flash Delivery', inEvidenza, altre, prodottiConFotoConta, carrello: getCarrello(req) });
-});
+  const statoBanco = banco.stato;
+  res.render('cliente/home', {
+    titolo: dentroOrdine ? 'Catalogo' : 'Flash Delivery',
+    inEvidenza,
+    altre,
+    prodottiConFotoConta,
+    carrello: getCarrello(req),
+    // La striscia del servizio: stessi testi e stessi conti del carrello (src/logica/ordini/orari.js), così home e carrello non si contraddicono mai.
+    servizio: {
+      aperto: !!statoBanco.aperto,
+      promessa: orari.PROMESSA_CONSEGNA,
+      testiChiuso: orari.testiChiuso(statoBanco, banco.nome),
+      avvisoChiusura: orari.avvisoChiusura(statoBanco),
+      cambiaSec: orari.secondiAlCambio(statoBanco),
+    },
+    piuOrdinati,
+    dentroOrdine,
+  });
+}
+
+router.get('/home', requireRole('cliente'), (req, res) => paginaHome(req, res));
+
+// Il catalogo dentro l'ordine: vedi paginaHome.
+router.get('/catalogo', requireRole('cliente'), (req, res) => paginaHome(req, res, { dentroOrdine: true }));
 
 // Una ricerca dentro una categoria o un marchio, nella forma dell'elenco delle pagine ({ righe, ricerca, troncato }).
 async function cercaComeElenco(q, ambito) {
@@ -110,6 +143,9 @@ router.get('/categoria/:slug', requireRole('cliente'), async (req, res) => {
   const sottocategorie = await catalogo.sottocategorieDi(macro.slug);
   const sottoSlug = req.query.sotto || (sottocategorie.length === 1 ? sottocategorie[0].slug : null);
   const sotto = sottoSlug ? await catalogo.sottocategoria(macro.slug, sottoSlug) : null;
+  // Una categoria con più tipi mostra prima i tipi; ?tutti=1 (la scheda "Tutti") salta all'elenco.
+  const tipi = sotto && !req.query.tutti && !req.query.q && !req.query.p ? await catalogo.sottocategorieDi(macro.slug, sotto.slug) : [];
+  const schedeTipi = tipi.length > 1;
   // Senza sottocategorie censite si sfoglia direttamente tutta la macro categoria, invece di mostrare un elenco di sottocategorie vuoto.
   const sfogliaDiretto = sottocategorie.length === 0;
   const misura = req.query.misura || null;
@@ -119,14 +155,15 @@ router.get('/categoria/:slug', requireRole('cliente'), async (req, res) => {
   // Con una ricerca attiva l'elenco è quello dei risultati, senza paginazione.
   const elenco = q
     ? await cercaComeElenco(q, { macroSlug: macro.slug, sotto: sottoSlug })
-    : sottoSlug || sfogliaDiretto
+    : (sottoSlug && !schedeTipi) || sfogliaDiretto
     ? await catalogo.prodottiDellaCategoria(macro.slug, { sotto: sottoSlug, misura, marchio, pagina: req.query.p })
     : null;
 
   res.render('cliente/categoria', {
-    titolo: macro.nome,
+    titolo: schedeTipi ? sotto.nome : macro.nome,
     macro,
-    sottocategorie,
+    sottocategorie: schedeTipi ? tipi : sottocategorie,
+    schedeTipi,
     sotto,
     sottoSlug,
     marchi: sottoSlug || sfogliaDiretto ? await catalogo.marchiNellaCategoria({ macroSlug: macro.slug, sotto: sottoSlug }) : [],

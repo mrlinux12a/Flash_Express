@@ -87,7 +87,20 @@ provvisorie). Variabili CSS in cima a `assets/css`.
   "Consegna abituale" (l'indirizzo di consegna sta nel carrello). Un dato vuoto nasconde la sua voce, e una
   scheda senza voci sparisce. Il referente si chiama "referente" (è il campo della registrazione: non è detto
   che sia il titolare). Fondo pagina 96px da `.app-anagrafica`, non dai ~150px di `.app`.
-- **Pulsante e menu del profilo** (`views/partials/comune/appbar.ejs`, richiesta esplicita del 05/10/2026; classi
+- **Scheda «Account» al posto del menu del profilo (11/12/2026, richiesta esplicita)**: il cerchio con le iniziali in alto a destra e il suo pannello
+  **non ci sono più** per il cliente (lontani dal pollice, poco visibili); la barra in basso ha quattro schede, **Catalogo · Carrello · Stato ordini · Account**,
+  e `/account` (`views/cliente/account.ejs`, route in `src/routes/cliente/profilo.js`) raccoglie: saluto «Ciao, <nome del referente>!» con ditta e
+  «cliente di …» e le iniziali da 56px; «Il tuo account» (La mia anagrafica, Storico ordini, Password → `/profilo#accesso`); «Impostazioni» (Avvisi sul
+  telefono → `/profilo#telefono`); «Informazioni» (Orari del banco, Privacy); Esci; Elimina account (in rosso, a parte). Righe da 52px, classi `ac-*`
+  (riusano `.pp-icona`/`.pp-freccia`). **Resta valido: niente «Notifiche»** per il cliente. Il testo qui sotto descrive il menu com'era: lo script
+  «Menu del profilo» di `app.js` resta (non trova il pulsante e non fa niente). **L'app nativa ha ancora il menu** (`mobile/src/componenti/PulsanteAccount.tsx`):
+  va allineata quando si lavora sull'app.
+  **Confronto con un'app di consegne di riferimento (11/12/2026, schermate dell'utente)**: aggiunto la scheda Account e «Vedi tutto» (allo Storico) accanto a
+  «Il tuo ultimo ordine» in home. C'erano già: «Riordina» su ogni ordine dello Storico e nella pagina dell'ordine consegnato, le ricevute PDF, l'elimina
+  account. **Da decidere** (non aggiunti): «Serve aiuto?» (manca un contatto del servizio), indirizzi di consegna salvati e «Consegna a: …» in cima alla home
+  (serve una tabella nuova), «Diventa corriere» dall'account (`/registrati-corriere` rimanda alla home chi è già collegato), una scheda «Ordini» che metta
+  insieme quelli in corso e lo storico. **Volutamente fuori**: premi, offerte, sconti, lingua/paese (non sono del servizio).
+- **(Storico) Pulsante e menu del profilo** (`views/partials/comune/appbar.ejs`, richiesta esplicita del 05/10/2026; classi
   `profilo-*`, `pp-*`, `avatar-*`): solo per il **cliente**; l'agente ha ancora campanella e tendina
   `.menu-account`, il banco la sua intestazione (`partials/banco/banco_testa.ejs`, vedi "Home del banco"). Pulsante da 44px col cerchio da 36px con le iniziali (partial unico `partials/comune/iniziali.ejs`,
   usato anche in cima al menu, 48px, e in anagrafica, 56px). Velo e pannello stanno **fuori dall'`<header>`**: l'appbar
@@ -234,6 +247,25 @@ provvisorie). Variabili CSS in cima a `assets/css`.
   restavano ~85px di testo e "Condizionamento" non ci stava. Il nome può andare su **tre righe**, così
   nessuno finisce in ellissi; `Condizionamento…` ha il corpo ridotto (14px; 13px sotto i 360px di schermo,
   12px sotto i 330px: la parola misura 139px a 15px e il testo ne ha 143 a 375px, 117 a 320px).
+- **Home dell'installatore: il ragionamento (11/12/2026, richiesta esplicita)**. Si ragiona **sempre dal telefono** (una mano, in cantiere, di fretta) e sul core
+  business: «mi manca un pezzo, lo ordino in pochi tocchi, arriva in cantiere». Catalogo e ricerca (barra «Cosa ti serve?», griglia delle categorie) si stanno
+  rifacendo a parte e qui **non si toccano**. La home è la casa del servizio, non del catalogo. Dall'alto:
+  1. **Striscia del servizio** (`partials/cliente/servizio_home.ejs`): prima di scegliere i pezzi l'installatore deve sapere se può ordinare adesso. Aperto:
+     «Ordini aperti» e la promessa **«Il materiale sarà in cantiere entro 59 minuti»** (dall'11/12/2026, sera; prima «In massimo 1 ora la merce arriva in cantiere»; nel carattere Sora, `.servizio-promessa`) (testo dell'utente, costante `orari.PROMESSA_CONSEGNA`: una frase nuova che
+     la ripete la prende da lì); nell'ultima mezz'ora (`orari.IN_CHIUSURA_MIN`) la riga sotto diventa «Ancora N min per ordinare · chiude alle HH:MM». Chiuso:
+     gli stessi testi del carrello (`orari.testiChiuso`: «Ordini chiusi per oggi · BOREA riapre domani alle 07:30») e la striscia intera porta a `/orari`.
+     È la zona `data-orari-sync="servizio"`: si aggiorna da sola come il carrello (blocco «Orari del banco in tempo reale» di `assets/js`). **Cambia la regola del
+     22/10/2026** («l'avviso c'è SOLO nel carrello, mai nel catalogo»): ora lo stato del servizio sta anche in cima alla home; nelle pagine di catalogo resta fuori.
+  2. **Schede di stato** di quello che è in corso (`partials/cliente/stato_home.ejs`): com'erano.
+  3. Ricerca (fuori perimetro).
+  4. **«Il tuo ultimo ordine»** con «Rimetti nel carrello» (`partials/cliente/ultimo_ordine.ejs`, lo stesso del carrello vuoto): compare **solo dopo il primo
+     ordine consegnato**, mai dal primo accesso (`flusso.ultimoOrdineConsegnato` è null finché non ce n'è uno). Sta dentro `#risultati`: durante una ricerca
+     sparisce con le categorie e torna quando si svuota il campo.
+  5. Categorie (fuori perimetro).
+  In cima c'è il **nome del servizio, «Flash Delivery»**, non più «Catalogo». La nota in fondo su IVA, pagamento e rimborso è stata **tolta**: dopo 15 tessere
+  nessuno la leggeva, e le stesse cose le dicono il carrello («IVA esclusa», «Se nessun banco accetta, ti rimborsiamo») e il pagamento. Proposto e **non**
+  scelto per ora: «Consegna a: [cantiere]» in cima alla home. Provato a 390 px sulla copia `prova_reale` (chiuso, con l'ultimo ordine; aperto e in chiusura
+  disegnati con dati finti).
 - **Pagine vuote dell'installatore** (richiesta esplicita del 14/10/2026; `views/cliente/ordini_cliente.ejs` = "Stato ordini" senza
   attività, il ramo `!righe.length` di `views/cliente/carrello.ejs`; blocco "Pagine vuote" in fondo a `style.css`, classi
   `vuoto-*`, `cf-*`, `riga-storico`, `uo-*`, `btn-vuoto-*`): figura da 112px (cerchio `--blu-chiaro`, icona 46px a tratto
@@ -254,4 +286,60 @@ provvisorie). Variabili CSS in cima a `assets/css`.
   (`.app`, `.app-carrello`, `.app-categoria`) partono da lì: non scrivere più un `60px` a mano.
   **iOS (21/10/2026)**: su iPhone/web app installata la barra restava a metà schermo (screenshot dell'utente, catalogo dopo l'uso della ricerca): è il viewport del layout (a cui si agganciano i `fixed`) che non coincide con quello visibile dopo la tastiera o la barra di Safari. Fix in fondo a `app.js`
   ("iPhone / web app installata"): solo su iOS misura `visualViewport.offsetTop + height − documentElement.clientHeight` e, se lo scarto è ≥ 2px (senza pinch), lo scrive in `--vv-sposta` (px), che `.navbar`, `.barra-vai` e `.barra-paga` applicano come `translateY`. Provato solo il meccanismo (variabile → spostamento esatto) nel browser incorporato; **non su un iPhone vero**.
-  **"Catalogo" torna dov'eri (21/10/2026, richiesta esplicita)**: l'ultima pagina di catalogo vista (`/categoria/*`, `/marchi/*`, `/con-foto`, `/cerca`, con la query) sta in `sessionStorage` `minuteria.catalogo.<id utente>`; dalle altre pagine (carrello, Stato ordini, Storico, profilo) il tasto "Catalogo" della barra e "+ Aggiungi pezzi" del carrello (`data-torna-catalogo`) puntano lì. Aprendo `/home` la memoria si azzera, e sulle pagine di catalogo il tasto va alla home (così se ne esce). Provato nel browser (categoria → carrello → Catalogo → categoria; da lì Catalogo → home → carrello → Catalogo → home).
+  **Corretto il 12/12/2026** (scorrendo in fretta la barra si muoveva e spariva): lo scarto ora si misura solo dopo la tastiera (e si azzera al primo tocco o scorrimento) sulla posizione vera di un elemento fisso in fondo, non più su `clientHeight` a ogni scroll. Da provare su un iPhone vero.
+  **Provato e tolto il 12/12/2026**: far scorrere solo il contenuto (`body > .app`) invece del documento per tenere ferma la barra. Sul telefono bloccava la pagina e nascondeva «Vai al carrello» sotto la barra: non rimetterlo senza provarlo su un telefono vero.
+  **[Superato il 12/12/2026: vedi «Barra in basso: Home, Catalogo e percorsi delle schede» in fondo a questo file]** **"Catalogo" torna dov'eri (21/10/2026, richiesta esplicita)**: l'ultima pagina di catalogo vista (`/categoria/*`, `/marchi/*`, `/con-foto`, `/cerca`, con la query) sta in `sessionStorage` `minuteria.catalogo.<id utente>`; dalle altre pagine (carrello, Stato ordini, Storico, profilo) il tasto "Catalogo" della barra e "+ Aggiungi pezzi" del carrello (`data-torna-catalogo`) puntano lì. Aprendo `/home` la memoria si azzera, e sulle pagine di catalogo il tasto va alla home (così se ne esce). Provato nel browser (categoria → carrello → Catalogo → categoria; da lì Catalogo → home → carrello → Catalogo → home).
+
+## Account, Storico e Notifiche: le correzioni dell'11/12/2026 (richieste esplicite)
+
+- **Account**: sotto il nome solo la ragione sociale (via «cliente di BOREA»); via la voce «Password» (il cambio password sta dentro «La mia anagrafica»); «Installa l'app» sta qui (`partials/comune/installa`, variante `account`).
+- **Profilo**: tolte «Distributore di riferimento» e «Sul telefono».
+- **Notifiche** (`GET /account/notifiche`, `views/cliente/account_notifiche.ejs`): «Avvisi sul telefono» (interruttore, stesso script di prima) e «Localizzazione» (stato del permesso della posizione, si chiede con un tocco). Permesso negato: passi per iPhone, Android o browser, perché una pagina non può riattivarlo. Paese, lingua e cookie del riferimento non ci sono (solo Italia, italiano, nessun cookie di tracciamento).
+- **Home**: la prima volta compare il foglio «Attiva le notifiche» (`data-avvisi-popup`): «Consenti» chiede il permesso e, se concesso, gli avvisi restano accesi; «Non ora» lo rinvia di 7 giorni.
+- **Storico**: «Tutto» è sempre il primo chip (fermo a sinistra); solo la vista «per ordine» (`?vista` ignorato); ogni ordine ha il **logo del distributore** (`src/comune/logo_ditta.js`: file `public/img/ditte/<nome commerciale in minuscolo>.png`, es. `borea.png`; senza file, icona del negozio).
+- **Pagamenti**: «Lo paghi a BOREA seguendo le tue condizioni di pagamento». Il nome viene dal DB («BOREA», senza «SRL» via `nomeCommerciale`).
+- **Totali (punti 5 e 9)**: non ancora modificati, in attesa di decisione: 68,15 (materiale, a BOREA) e 11,82 (consegna, in app) sono due pagamenti distinti.
+- **Posizione sempre (11/12/2026, richiesta esplicita, sostituisce «la posizione si legge solo al clic» di [posizione-e-consegna.md](posizione-e-consegna.md))**: al primo accesso la home chiede il consenso con il foglio «Attiva la posizione» (`data-posizione-popup`, dopo quello delle notifiche; «Non ora» = 7 giorni). Nel carrello, con i campi vuoti e il permesso non negato, la posizione si legge da sola all'apertura (`cercaPosizione()`): via, CAP e città si compilano, civico e interno restano a mano.
+- **Rimborso**: tolte «Se nessun banco accetta, ti rimborsiamo» (barra del carrello) e «, o ti rimborsiamo» (Stato ordini vuoto); la scheda della home in attesa dice «Il banco risponde entro N min.». L'app nativa (`mobile/`) ha ancora le frasi vecchie.
+- **Invito «Hai un ordine in corso»**: non compare in «Stato ordini» (richiesta in attesa, ordine in consegna).
+- **«I pezzi che ordini di più» (home, 11/12/2026, richiesta esplicita, al posto di «Il tuo ultimo ordine»)**: fila di schede che scorre di lato, dal pezzo più ordinato in giù, coi pezzi sommati su tutti gli ordini del cliente (`flusso.piuOrdinati`: solo articoli con più di 3 pezzi in tutto e ancora nel catalogo, massimo 5; schede basse: foto alta 56px, nome su 2 righe). Vista `partials/cliente/piu_ordinati.ejs`, stili `.po-*` in `07_stato_ordini_e_home.css`; «Aggiungi» mette 1 pezzo con `/api/carrello/aggiungi` senza lasciare la pagina (senza script, POST `/carrello`). «Il tuo ultimo ordine» resta solo nel carrello vuoto. Fuori dall'ordine la scheda «Carrello» della barra resta nascosta anche quando lo script aggiorna i pezzi (c'è l'invito).
+- **11/12/2026, sera (richieste esplicite)**: la scheda della barra torna «Catalogo» (era «Materiale»); nella fila «I pezzi che ordini di più» ogni scheda mostra la foto del prodotto quando c'è (`products.foto_url`, `.po-foto`); nell'Account, sotto Impostazioni, «Localizzazione» è una voce a sé (`/account/localizzazione`, la scheda è stata tolta da Notifiche) e c'è «Lingua» (`/account/lingua`): per ora solo italiano, senza scelta salvata né traduzioni.
+- **Barra in basso blu (11/12/2026, richiesta esplicita)**: in tutte le pagine dell'installatore la pillola della barra è blu vetrato (blu al 38% e sfocata, con icone e scritte nere; azzurro pieno dove il telefono non ha l'effetto; `navbar-blu` in `partials/cliente/nav.ejs`, stili in fondo a `07_stato_ordini_e_home.css`): icone e scritte bianche, scheda attiva su fondo più chiaro, i colori di «Stato ordini» nelle versioni chiare. Il banco ha la sua barra e non cambia. In Account › Localizzazione, sotto il riquadro della posizione bloccata, c'è «Ho sbloccato, riprova»: una pagina non può aprire le impostazioni del telefono, il tasto richiede la posizione e rilegge il permesso.
+
+## Striscia «entro 59 minuti» e conferme dentro la pagina (11/12/2026, sera)
+
+- La striscia in cima alla home («Il materiale sarà in cantiere entro 59 minuti») **non c'è quando un ordine è partito** (richiesta in attesa o in consegna), anche col carrello pieno. Senza ordini in corso resta **solo nei primi 5 minuti dall'apertura dell'app**: l'istante sta in `sessionStorage` (`minuteria.apertura.app`, si azzera chiudendo l'app), lo script è in `partials/cliente/servizio_home.ejs`, la classe `promessa-scaduta` su `<html>` la nasconde. «Ordini chiusi» e «Ancora N min per ordinare» restano sempre.
+- Le conferme «Svuotare il carrello?», «Abbandonare l'ordine?» ed «Eliminare definitivamente questa richiesta?» non usano più `confirm()` del browser (su alcuni browser e nel pannello dell'app di sviluppo veniva annullata da sola): i form hanno `data-conferma` e `data-conferma-si`, il foglio in basso è in `assets/js/18_conferma.js` e `assets/css/24_conferma.css`.
+- Nella fila «I pezzi che ordini di più» un pezzo già nel carrello mostra il contatore **«− quantità +»** (non più «Nel carrello: N»); i tasti usano `/api/carrello/imposta`, a 0 torna «Aggiungi». Vista `partials/cliente/piu_ordinati.ejs`, script in `assets/js/02_catalogo_e_carrello.js`, CSS `.po-qta`.
+- Carrello (11/12/2026, sera): «+ Aggiungi pezzi» sta sotto i pezzi scelti; la nota per il banco è una riga sola («Nota per il banco · facoltativa»); **«Cosa paghi e a chi» non è più nel carrello ma nella pagina di pagamento**, sotto il pulsante «Paga» (`partials/cliente/cosa_paghi.ejs`, conti dal carrello di sessione in `routes/cliente/pagamenti.js`; nel reinvio di una richiesta non c'è). Con `PAGAMENTO_SIMULATO=1` la pagina di pagamento non c'è, quindi il riquadro non si vede.
+- Popup «Ispeziona» del banco: mostra la **«Nota del cliente»** sotto i dati del cliente (`scheda.nota` in `src/logica/banco/ispeziona.js`, entra nella firma).
+- «Cosa paghi e a chi» resta **anche nel carrello**, in forma compatta sul modello della foto dell'utente (11/12/2026): Subtotale materiale (IVA incl.), Commissione di servizio (22% IVA incl.), Costo di consegna, Totale, «Da pagare ora in app» in una pillola; la ⓘ è un `<details>` con la spiegazione. Classi `.cs-*` in `08_carrello_e_categoria.css`. Il riquadro completo resta nella pagina di pagamento.
+- «+ Aggiungi pezzi» del carrello apre **il catalogo dentro l'ordine** (`/catalogo`, 11/12/2026), non la home: stessa vista della home (`dentroOrdine`) con ricerca, «I pezzi che ordini di più» e categorie, ma senza striscia del servizio, schede degli ordini in corso e invito a installare; titolo «Catalogo», freccia che torna al carrello, barra in basso con la scheda «Carrello» e il riepilogo «N pezzi · Vai al carrello».
+
+## Ritocchi di carrello e «Riepilogo ordine» (11/12/2026 sera, richieste esplicite)
+
+- Carrello: titolo **«Ordine»**; **niente più «Nota per il banco»** (si scrive solo in «Note ordine» della pagina di pagamento; col pagamento simulato, che non ha quella pagina, la richiesta parte senza nota); «Commissione di servizio (IVA incl.)» senza la percentuale; «Da pagare ora in app» in risalto (riga su fondo azzurro, importo bianco su blu).
+- Pagamento: titolo **«Riepilogo ordine»**; tolte le righe «Orario consegna» e «Note di consegna» (il campo `note_consegna` resta nel codice e nel database locale, ma la pagina non lo manda più); commissione senza percentuale.
+- Indirizzo già confermato: dopo un salvataggio riuscito `public/pagamento.js` ricorda nel telefono l'indirizzo completo con le coordinate (`minuteria.indirizzo.confermato.<utente>`); la volta dopo, se la posizione letta all'apertura è entro 150 m, la scheda «Consegna in cantiere» parte **chiusa e leggibile** (via, civico, interno, CAP e città) con «Cambia» per aprirla. Altrimenti via, CAP e città dalla posizione e i campi aperti per civico e interno.
+
+## Barra in basso: Home, Catalogo e percorsi delle schede
+
+12/12/2026, richieste esplicite.
+- **Schede**: Home (`/home`, com'era, con ricerca e categorie: «mantieni comunque la visuale che c'era prima», anche se ripetuta) · Catalogo (`/catalogo`: ricerca, «I pezzi che ordini di più», categorie) · Carrello (solo con pezzi, dentro l'ordine) · Stato ordini · Account. I pulsanti «Vai al catalogo» / «Sfoglia il catalogo» portano a `/catalogo`.
+- **Ogni scheda ha il suo percorso e lo ricorda** (`assets/js/23_schede.js`, sessionStorage `fd.scheda.*`): una pagina aperta da una scheda resta di quella scheda (lo Storico aperto da Account è di Account, una categoria aperta dalla Home è della Home), la barra accende quella scheda e la freccia «indietro» che portava a `/home` porta all'inizio della scheda. Toccando un'altra scheda si torna dove la si era lasciata (pagina, altezza, `<details>` aperti); toccando di nuovo la scheda in cui sei si torna al suo inizio. Stato ordini per richieste e ordini va sempre a quello del momento.
+- Tolto il vecchio ritorno di «Catalogo» del 21/10/2026 (`14_barra_in_basso.js`): riscriveva il link `/home` della barra all'ultima categoria vista («home non ti deve portare a catalogo»).
+- **Account › Localizzazione, «Dove ti trovi»** (`assets/js/24_dove_sono.js`): sotto la scheda del permesso, l'ultima posizione rilevata (indirizzo, precisione, ora, piccola mappa Leaflet) e «Aggiorna la posizione».
+- **Foto degli articoli** in carrello, riepilogo del pagamento, righe di richieste e ordini, storico e ultimo ordine (`assets/css/27_foto_articoli.css`), solo se `products.foto_url` c'è.
+- **Home, articoli attorno al titolo (12/12/2026, richiesta esplicita)**: al posto dell'appbar, solo in `/home`, `public/img/home/hero_articoli.webp` (1440×1300, trasparente, decorativa) con «Flash Delivery» come testo vero sotto. Poi ridotta a una fascia di 92px con l'immagine piccola ripetuta in larghezza (richiesta esplicita: «non deve occupare, ma riempire»). Ricerca, ordini e catalogo invariati.
+
+- **Popup in home se nessuno conferma (12/12/2026, richiesta esplicita)**: «Nessuno ha confermato la richiesta», con «Vedi e rinvia» e «Chiudi». Compare anche senza ricaricare, una volta per richiesta, finché la richiesta scaduta è in «Stato ordini» (10 minuti).
+
+## All'accesso solo il riquadro della posizione (13/12/2026)
+
+«Dammi solo il pop up della posizione»: in home niente «Attiva le notifiche» né «Installa l'app» (restano in Account). Il riquadro della posizione compare finché il telefono non ha deciso e non si è già acconsentito; «Consenti» legge subito la posizione (`assets/js/19_posizione.js`), «Non ora» la rinvia di 7 giorni.
+
+«I pezzi che ordini di più» (13/12/2026, «Sì, mostrali»): compaiono anche gli articoli non più nel catalogo (`disponibile: false`), con «Non più nel catalogo» al posto di «+ Aggiungi».
+
+## Niente scheda «Catalogo» (13/12/2026)
+
+«Leva la sezione catalogo integrandola e lasciando solo quella in home»: nella barra in basso restano Home, Carrello (dentro l'ordine), Stato ordini e Account. Categorie, ricerca e marchi accendono «Home»; i pulsanti «Vai al catalogo» e la freccia del carrello portano a `/home`. `/catalogo` resta solo come contenuto del foglio «+ Aggiungi pezzi» del carrello.

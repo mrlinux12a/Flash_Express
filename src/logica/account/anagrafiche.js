@@ -76,6 +76,11 @@ async function validaIscrizione(dati) {
     errore('Scegli se sei un’impresa o una ditta individuale.', 'tipo_soggetto');
   }
 
+  // Sede legale divisa in via + civico + interno (11/12/2026): il civico è obbligatorio quando il modulo lo manda (il sito); l'app manda ancora l'indirizzo
+  // intero, senza il campo, e resta com'era.
+  if (dati.civico !== undefined && !pulisci(dati.civico)) errore('Manca il numero civico.', 'civico');
+  if (pulisci(dati.civico).length > 12 || pulisci(dati.interno).length > 12) errore('Civico e interno: al massimo 12 caratteri.', 'civico');
+
   const piva = pulisci(dati.partita_iva).replace(/\s/g, '');
   if (piva && !/^(IT)?\d{11}$/i.test(piva)) errore('La partita IVA deve avere 11 cifre.', 'partita_iva');
 
@@ -145,6 +150,21 @@ function approvazioneAutomatica() {
   return pulisci(process.env.APPROVAZIONE_AUTOMATICA) !== '0';
 }
 
+// La sede legale in una riga: la via e, se ci sono (modulo del sito dall'11/12/2026), civico e interno («Via Roma 5 int. 3»).
+function sedeInUnaRiga(dati) {
+  const via = pulisci(dati.indirizzo);
+  const civico = pulisci(dati.civico);
+  const interno = pulisci(dati.interno);
+  return [via, civico].filter(Boolean).join(' ') + (interno ? ' int. ' + interno : '');
+}
+
+// Il codice fiscale: quello scritto o, se vuoto, la partita IVA (11/12/2026, richiesta esplicita: per le società di solito coincidono).
+function codiceFiscaleOPartitaIva(dati) {
+  const cf = pulisci(dati.codice_fiscale).replace(/\s/g, '').toUpperCase();
+  if (cf) return cf;
+  return pulisci(dati.partita_iva).replace(/\s/g, '').toUpperCase().replace(/^IT/, '');
+}
+
 // Registra un nuovo installatore: crea l'account con la password cifrata e lo collega ai banchi indicati (già approvato, se l'approvazione è
 // automatica).
 async function iscriviCliente(dati, distributoriScelti) {
@@ -176,8 +196,8 @@ async function iscriviCliente(dati, distributoriScelti) {
         pulisci(dati.telefono),
         pulisci(dati.citta) || 'Genova',
         pulisci(dati.partita_iva).replace(/\s/g, '').toUpperCase(),
-        pulisci(dati.codice_fiscale).replace(/\s/g, '').toUpperCase(),
-        pulisci(dati.indirizzo),
+        codiceFiscaleOPartitaIva(dati),
+        sedeInUnaRiga(dati),
         pulisci(dati.cap),
         pulisci(dati.citta),
         pulisci(dati.provincia).toUpperCase().slice(0, 2),

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <%- include('../partials/comune/app_head', { titolo }) %>
+</head>
+<body data-loggato="1">
+  <%#
+    Scheda «Account» dell'installatore (GET /account, 11/12/2026). Pensata per il telefono: il saluto in alto, poi gruppi di righe alte 52px (tocco comodo col
+    pollice), ognuna porta a una pagina che c'era già (le Notifiche e la Localizzazione sono la pagina nuova /account/notifiche). Ordine dei gruppi: chi sei e cosa hai ordinato, impostazioni, informazioni, uscita. «Elimina account» sta solo in «La mia anagrafica» (12/12/2026). %>
+  <%
+    const pc = (typeof profiloCliente !== 'undefined' && profiloCliente) ? profiloCliente : null;
+    const nomeSaluto = (currentUser.membro ? (currentUser.membro.mioNome || currentUser.membro.nome).split(' ')[0] : '') || (pc && pc.referente ? pc.referente.split(/\s+/)[0] : '') || currentUser.ragione_sociale;
+    const sotto = currentUser.ragione_sociale;
+    const voce = function (href, icona, testo, dettaglio) {
+      return '<a class="ac-voce" href="' + href + '"><span class="pp-icona" aria-hidden="true">' + icona + '</span>' +
+        '<span class="ac-testi"><span class="ac-testo">' + testo + '</span>' + (dettaglio ? '<span class="ac-dettaglio">' + dettaglio + '</span>' : '') + '</span>' +
+        '<span class="pp-freccia" aria-hidden="true">›</span></a>';
+    };
+  %>
+  <div class="app">
+    <%- include('../partials/comune/appbar', { titolo, intestazione: 'Account', indietro: null }) %>
+
+    <div class="contenuto account-cliente">
+      <section class="ac-saluto">
+        <div class="ac-saluto-testi">
+          <h1 class="ac-ciao">Ciao, <%= nomeSaluto %>!</h1>
+          <% if (sotto) { %><p class="ac-sotto"><%= sotto %></p><% } %>
+        </div>
+        <%- include('../partials/comune/iniziali', { nome: currentUser.ragione_sociale, persona: pc && pc.referente, misura: 56 }) %>
+      </section>
+
+      <section class="ac-gruppo" aria-labelledby="ac-tuo">
+        <h2 class="ac-titolo" id="ac-tuo">Il tuo account</h2>
+        <% if (currentUser.membro) { %>
+          <%- voce('/account/squadra', iconaPersona, 'Dati dell’impresa', 'Ragione sociale, fatturazione e contatti') %>
+        <% } else { %>
+          <% const aperte = locals.richiesteDipendenti || []; const rosso = '<span class="punto-rosso"></span>'; %>
+          <%- voce('/profilo', iconaPersona, 'La mia anagrafica' + (aperte.some((r) => r.cosa === 'impresa') ? rosso : ''), 'Dati dell’impresa, fatturazione e contatti') %>
+          <%- voce('/account/squadra', iconaPersona, 'La mia squadra' + (aperte.some((r) => r.cosa !== 'impresa') ? rosso : ''), 'Un accesso per ogni dipendente') %>
+        <% } %>
+      </section>
+
+      <section class="ac-gruppo" aria-labelledby="ac-ordini">
+        <h2 class="ac-titolo" id="ac-ordini">I miei ordini</h2>
+        <%- voce('/storico', iconaOrario, 'Storico ordini', 'Materiale, ricevute e riordina') %>
+      </section>
+
+      <section class="ac-gruppo" aria-labelledby="ac-impostazioni">
+        <h2 class="ac-titolo" id="ac-impostazioni">Impostazioni</h2>
+        <%- voce('/account/notifiche', iconaNotifiche, 'Notifiche', 'Avvisi sul telefono') %>
+        <%- voce('/account/localizzazione', iconaPosizione, 'Localizzazione', 'Indirizzo di consegna dalla posizione') %>
+        <%- voce('/account/lingua', iconaLingua, 'Lingua', 'Italiano') %>
+      </section>
+
+      <%# «Installa l'app»: compare solo se il telefono lo permette (assets/js, «Installa l'app»); già installata o non installabile, non c'è niente. %>
+      <%- include('../partials/comune/installa', { variante: 'account' }) %>
+
+      <section class="ac-gruppo" aria-labelledby="ac-info">
+        <h2 class="ac-titolo" id="ac-info">Informazioni</h2>
+        <%- voce('/orari', iconaOrario, 'Orari del banco') %>
+        <%- voce('/privacy', iconaScudo, 'Privacy e dati personali') %>
+      </section>
+
+      <section class="ac-gruppo">
+        <form method="POST" action="/logout" class="ac-form">
+          <button type="submit" class="ac-voce ac-esci">
+            <span class="pp-icona" aria-hidden="true"><%- iconaEsci %></span>
+            <span class="ac-testi"><span class="ac-testo">Esci</span></span>
+          </button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <%- include('../partials/cliente/nav', { attivo: 'account' }) %>
+  <script src="<%= asset('/app.js') %>" defer></script>
+</body>
+</html>

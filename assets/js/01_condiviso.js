@@ -5,6 +5,7 @@
 const Minuteria = (function () {
   'use strict';
 
+
   // Stesso tetto del server (src/comune/input.js): una quantità oltre non ha senso per un articolo di minuteria.
   const QUANTITA_MASSIMA = 9999;
 

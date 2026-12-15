@@ -309,3 +309,101 @@
 .att-ordine-id { flex: none; color: var(--grigio); font-size: 13px; line-height: 1.2; white-space: nowrap; }
 .att-ordine .att-righe { margin-top: 6px; }
 
+
+/* Pagina di pagamento (11/12/2026, richieste esplicite): l'indirizzo di consegna sta qui (non più nel carrello) e il pulsante «Paga» resta sempre in fondo allo
+   schermo, anche scorrendo. Lo spazio in fondo alla pagina evita che la barra copra «Cosa paghi e a chi». */
+.pag-indirizzo { margin: 0 0 14px; }
+.pag-barra {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.96); border-top: 1px solid var(--bordo); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.06);
+}
+.pag-barra .pag-paga { display: block; width: 100%; max-width: 560px; margin: 0 auto; }
+.pag-barra .barra-paga-nota { max-width: 560px; margin: 6px auto 0; }
+.app-pagamento .contenuto.pag { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+
+/* «Riepilogo dell'ordine» (11/12/2026, richiesta esplicita, sul modello delle app di consegna): sezioni con titolo grande, righe con icona, testi e
+   freccia, separate da una linea sottile; tra una sezione e l'altra una fascia grigia. In fondo la barra fissa: totale a sinistra, «Paga» a destra. */
+.ro { padding-left: 0; padding-right: 0; }
+.ro > .errore, .ro > .avviso { margin: 12px 16px 0; }
+.ro-sezione { padding: 18px 16px 8px; background: #fff; border-bottom: 10px solid #f1efe9; }
+.ro-titolo { margin: 0 0 6px; font-family: 'Sora', system-ui, sans-serif; font-size: 21px; font-weight: 800; letter-spacing: -0.01em; }
+.ro-riga { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 0; border-bottom: 1px solid #ece9e1; color: inherit; text-decoration: none; }
+.ro-riga:last-child { border-bottom: 0; }
+.ro-ico { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 30px; color: var(--blu); font-size: 22px; }
+.ro-ico svg { width: 24px; height: 24px; }
+.ro-testi { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.ro-princ { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.ro-sec { color: var(--grigio); font-size: 14px; line-height: 1.35; }
+.ro-freccia { flex: none; color: #555; }
+.ro-freccia svg { width: 20px; height: 20px; }
+.ro-piu { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 2px solid #333; border-radius: 50%; font-size: 18px; font-weight: 700; line-height: 1; }
+.ro-nota { display: block; }
+.ro-nota summary { display: flex; align-items: center; gap: 14px; min-height: 44px; list-style: none; cursor: pointer; }
+.ro-nota summary::-webkit-details-marker { display: none; }
+.ro-nota[open] .ro-piu { transform: rotate(45deg); }
+.ro-nota textarea { width: 100%; margin: 10px 0 2px; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: 12px; font: inherit; font-size: 15px; resize: vertical; }
+
+/* L'indirizzo dentro i dettagli: come una riga, senza la cornice della scheda. */
+.ro .pag-indirizzo { margin: 0; }
+.ro .consegna-card { margin: 0; padding: 10px 0; border: 0; border-bottom: 1px solid #ece9e1; border-radius: 0; box-shadow: none; background: transparent; }
+.ro-mappa { position: relative; height: 150px; margin: 4px 0 12px; overflow: hidden; border: 1px solid #ece9e1; border-radius: 18px; }
+.ro-mappa[hidden] { display: none; }
+.ro-mappa-tela { position: absolute; inset: 0; }
+.ro-mappa-modifica { position: absolute; right: 12px; bottom: 12px; z-index: 500; display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); color: #222; cursor: pointer; }
+.ro-mappa-modifica svg { width: 22px; height: 22px; }
+.ro-segno span { display: block; width: 26px; height: 26px; border: 3px solid #fff; border-radius: 50% 50% 50% 0; background: var(--blu); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); transform: rotate(-45deg); }
+
+/* Riepilogo ordine: i conti in colonna, il totale separato da una linea. */
+.ro-ico-ditta { width: 46px; height: 46px; border: 1px solid #ece9e1; border-radius: 12px; }
+.ro-conti { margin: 6px 0 0; padding: 10px 0 0; border-top: 1px solid #ece9e1; }
+.ro-conti > div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 15.5px; }
+.ro-conti dt { margin: 0; }
+.ro-conti dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ro-piccolo { color: var(--grigio); font-size: 13px; }
+.ro-conti .ro-totale { margin-top: 6px; padding-top: 12px; border-top: 1px solid #ece9e1; font-weight: 800; }
+.ro-chi, .ro-consenso, .ro-garanzia { margin: 10px 0 0; color: var(--grigio); font-size: 14px; line-height: 1.45; }
+.ro-consenso strong { color: #222; }
+.ro-consenso a { color: inherit; text-decoration: underline; }
+.ro-garanzia { display: flex; gap: 8px; align-items: flex-start; padding-bottom: 10px; }
+.ro-garanzia .scudo { flex: none; color: var(--verde, #1f6b30); }
+.ro-garanzia .scudo svg { width: 18px; height: 18px; }
+
+/* Barra fissa: totale a sinistra, «Paga» a destra. */
+.ro-barra { display: flex; align-items: center; gap: 14px; }
+.ro-barra-tot { display: flex; flex: none; flex-direction: column; }
+.ro-barra-importo { font-family: 'Sora', system-ui, sans-serif; font-size: 22px; font-weight: 800; line-height: 1.1; }
+.ro-barra-eti { color: var(--grigio); font-size: 12.5px; }
+.ro-barra .ro-paga { flex: 1; width: auto; min-height: 54px; margin: 0; border-radius: 999px; background: #111; color: #fff; font-size: 18px; font-weight: 800; }
+.ro-barra .ro-paga:disabled { background: #9a9a9a; }
+.app-pagamento .contenuto.ro { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+
+/* La mappa (Leaflet: livelli interni con z-index 400-1000) resta nel suo livello e non passa sopra la barra «Paga» scorrendo. */
+.ro-mappa { isolation: isolate; z-index: 0; }
+.pag-barra.ro-barra { z-index: 1100; }
+
+/* Riga nera netta tra la posizione (indirizzo e mappa) e «Note ordine» (11/12/2026, richiesta esplicita). */
+.ro .consegna-card { border-bottom: 0; }
+.ro .ro-nota { margin-top: 6px; padding-top: 12px; border-top: 2px solid #111; }
+
+/* La tendina dei pezzi sotto il banco (11/12/2026, richiesta esplicita). */
+.ro-pezzi > summary { list-style: none; cursor: pointer; }
+.ro-pezzi > summary::-webkit-details-marker { display: none; }
+.ro-freccia-giu svg { transform: rotate(90deg); transition: transform 0.2s ease; }
+.ro-pezzi[open] .ro-freccia-giu svg { transform: rotate(-90deg); }
+.ro-pezzi-elenco { margin: 0 0 8px; padding: 4px 0 8px 44px; list-style: none; border-bottom: 1px solid #ece9e1; }
+.ro-pezzi-elenco li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; font-size: 14.5px; }
+.ro-pezzo-qta { flex: none; min-width: 30px; color: var(--grigio); font-weight: 700; }
+.ro-pezzo-nome { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ro-pezzo-prezzo { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ro-pezzi-elenco .ro-pezzi-nota { color: var(--grigio); font-size: 12.5px; }
+
+/* «Storico ordini» risalta di più (12/12/2026, richiesta esplicita): bordo blu, ombra, icona su fondo blu chiaro, freccia blu. */
+.riga-storico { border: 1.5px solid var(--blu); box-shadow: 0 4px 14px rgba(36, 90, 143, 0.14); }
+.riga-storico:active { background: var(--blu-chiaro, #eef3f9); }
+.riga-storico-ico { background: var(--blu-chiaro, #eef3f9); color: var(--blu); }
+.riga-storico-testi strong { font-size: 16px; color: var(--blu-scuro, #1d4e89); }
+.riga-storico-freccia { color: var(--blu); font-weight: 700; }
+.riga-storico.riga-storico-alto { margin: 4px 0 18px; }
+/* Importo della barra «Paga» in giallo come nella barra del carrello (12/12/2026, richiesta esplicita: «giallo come step precedente»). */
+.ro-barra-importo { display: inline-block; align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: #f5c33b; color: #1a1a1a; }
+.ro-barra-eti { margin-top: 2px; }

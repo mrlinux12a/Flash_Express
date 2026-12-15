@@ -117,3 +117,4 @@ fondo a `style.css`); logica di approvazione e rifiuto **invariata** (`POST .../
 - Prova: `test/sito/banco_home_e_clienti.test.js` ("banco: elenco clienti..." e "banco: pagina del cliente..."). Nel browser, per provare
   approvazione e rifiuto non usare i clienti veri (un "da approvare" è una persona reale): creare due clienti di prova,
   provare, **cancellarli per id** (users, client_distributors, notifications, client_discount_rules).
+- **Storico, 12/12/2026 (richieste esplicite)**: «Tutti» è il primo dei periodi (il predefinito resta 7 giorni); la ricerca si aggiorna mentre si scrive; sotto il cliente c'è «Ordinato da …» quando l'ordine è di un dipendente della sua squadra.

@@ -1,4 +1,5 @@
 const db = require('../../../db');
+const ambito = require('../account/ambito');
 const eventi = require('./eventi');
 const icone = require('../../comune/icone');
 
@@ -93,13 +94,30 @@ async function elenco(userId, { categoria = null, sottostato = null, limite = 10
     where.push('sottostato = ?');
     params.push(sottostato);
   }
-  return db
+  const righe = await db
     .prepare(`SELECT * FROM notifications WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT ?`)
     .all(...params, limite);
+  const m = await ambito.miei();
+  return m ? righe.filter((n) => ambito.notificaMia(n, m)) : righe;
+}
+
+// Per un dipendente della squadra: le sue notifiche (fra le ultime 500 dell'impresa). Null per tutti gli altri, che usano i conti diretti.
+async function delDipendente(userId) {
+  return ambito.membroId() ? elenco(userId, { limite: 500 }) : null;
 }
 
 // Quante notifiche per categoria: serve ai filtri in cima al centro notifiche.
 async function conteggiPerCategoria(userId) {
+  const mie = await delDipendente(userId);
+  if (mie) {
+    const conti = {};
+    mie.forEach((n) => {
+      const c = (conti[n.categoria] = conti[n.categoria] || { n: 0, non_lette: 0 });
+      c.n++;
+      if (!Number(n.letta)) c.non_lette++;
+    });
+    return conti;
+  }
   const righe = await db
     .prepare(
       `SELECT categoria, COUNT(*) AS n, SUM(CASE WHEN letta = 0 THEN 1 ELSE 0 END) AS non_lette
@@ -126,6 +144,8 @@ async function conteggiPerSottostato(userId, categoria) {
 
 // Quante notifiche non lette ha un utente, in tutto.
 async function nonLette(userId) {
+  const mie = await delDipendente(userId);
+  if (mie) return mie.filter((n) => !Number(n.letta)).length;
   const row = await db
     .prepare(`SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND letta = 0`)
     .get(userId);
@@ -142,6 +162,9 @@ async function daMostrare(userId, { massimoEtaSec = null } = {}) {
         WHERE user_id = ? AND notificata = 0 ORDER BY id`
     )
     .all(userId);
+  // Il dipendente riceve (e segna) solo le sue: quelle degli altri restano da mostrare al titolare.
+  const m = await ambito.miei();
+  if (m) righe.splice(0, righe.length, ...righe.filter((n) => ambito.notificaMia(n, m)));
   if (righe.length) {
     // Solo quelle appena lette: una notifica nata fra la SELECT e questa UPDATE resta da mostrare al giro dopo.
     await db.prepare(
@@ -156,18 +179,28 @@ async function segnaTutteNotificate(userId) {
   await db.prepare(`UPDATE notifications SET notificata = 1 WHERE user_id = ? AND notificata = 0`).run(userId);
 }
 
+// Segna come lette solo le notifiche passate (quelle del dipendente).
+async function segnaLetteMie(userId, mie) {
+  const ids = mie.filter((n) => !Number(n.letta)).map((n) => Number(n.id));
+  if (ids.length) await db.prepare('UPDATE notifications SET letta = 1 WHERE user_id = ? AND id = ANY(?::int[])').run(userId, ids);
+}
+
 // Segna come lette tutte le notifiche di un utente.
 async function segnaLette(userId) {
+  if (ambito.membroId()) return segnaLetteMie(userId, await elenco(userId, { limite: 500 }));
   await db.prepare(`UPDATE notifications SET letta = 1 WHERE user_id = ?`).run(userId);
 }
 
 // Segna come lette le notifiche di una sola categoria (per esempio solo quelle degli ordini).
 async function segnaLetteCategoria(userId, categoria) {
+  if (ambito.membroId()) return segnaLetteMie(userId, await elenco(userId, { categoria, limite: 500 }));
   await db.prepare(`UPDATE notifications SET letta = 1 WHERE user_id = ? AND categoria = ?`).run(userId, categoria);
 }
 
 // Quante notifiche non lette ha un utente in una categoria.
 async function nonLetteCategoria(userId, categoria) {
+  const mie = await delDipendente(userId);
+  if (mie) return mie.filter((n) => !Number(n.letta) && n.categoria === categoria).length;
   const row = await db
     .prepare(`SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND categoria = ? AND letta = 0`)
     .get(userId, categoria);

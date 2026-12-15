@@ -6,13 +6,14 @@ const { requireRole } = require('../../middleware/auth');
 const { BACHECA } = require('../../config/bacheca');
 const { bachecaBanco } = require('../../logica/banco/bacheca');
 const { schedaIspeziona } = require('../../logica/banco/ispeziona');
+const { riepilogoOggi } = require('../../logica/banco/riepilogo_oggi');
 
 const router = creaRouter();
 
 // Mostra la home del banco: bacheca a tre colonne, nell'ordine in cui passa una richiesta.
 router.get('/distributore', requireRole('distributore'), async (req, res) => {
-  const colonne = await bachecaBanco(req.session.user.distributor_id);
-  res.render('banco/richieste', { titolo: 'Richieste al banco', bacheca: BACHECA, ...colonne });
+  const [colonne, oggi] = await Promise.all([bachecaBanco(req.session.user.distributor_id), riepilogoOggi(req.session.user.distributor_id)]);
+  res.render('banco/richieste', { titolo: 'Richieste al banco', bacheca: BACHECA, oggi, ...colonne });
 });
 
 // Il contenuto del popup "Ispeziona" di un lavoro (chiave "r177" o "o1281", vedi src/logica/banco/ispeziona.js): un pezzo di pagina già disegnato (cliente, tempo,

@@ -184,10 +184,8 @@ test('home cliente: pagina completa', async () => {
   const t = await r.text();
   assert.match(t, /Cosa ti serve/);
   assert.match(t, /Idraulica/);
-  // invito a installare l'app: c'è ma è nascosto (lo mostra lo script solo se il browser dice che si può), con la × "Non ora"
-  assert.match(t, /<section class="installa" data-installa hidden aria-label="Installa l'app">/);
-  assert.match(t, /data-installa-btn>Installa<\/button>/);
-  assert.match(t, /data-installa-chiudi aria-label="Non ora"/);
+  // dal 13/12/2026 niente invito a installare in home: resta in Account
+  assert.doesNotMatch(t, /data-installa|data-avvisi-popup/);
   assert.match(t, /apple-mobile-web-app-status-bar-style" content="default"/);
 });
 

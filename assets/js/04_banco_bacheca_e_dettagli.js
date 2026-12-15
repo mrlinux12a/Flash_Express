@@ -109,7 +109,7 @@
       if (arrivato !== a.arrivato) {
         a.arrivato = arrivato;
         el.classList.toggle('arrivato', arrivato);
-        scrivi(a.testo, arrivato ? 'Corriere arrivato al banco' : 'Corriere in arrivo tra');
+        scrivi(a.testo, arrivato ? (el.getAttribute('data-testo-arrivato') || 'Corriere arrivato al banco') : (el.getAttribute('data-testo-attesa') || 'Corriere in arrivo tra'));
       }
     });
   }
@@ -199,11 +199,14 @@
       if (!doc) return false;
       return attendiPuntatore().then(function () {
         const nuovo = doc.querySelector('[data-bacheca]');
-        ['conferma', 'corriere', 'preparare'].forEach(function (nome) {
+        ['conferma', 'corriere', 'preparare', 'consegna'].forEach(function (nome) {
           const vecchia = bacheca.querySelector('.colonna-' + nome);
           const nuova = nuovo.querySelector('.colonna-' + nome);
           if (vecchia && nuova) riallineaColonna(vecchia, nuova);
         });
+        const oggiV = bacheca.querySelector('[data-oggi]');
+        const oggiN = nuovo.querySelector('[data-oggi]');
+        if (oggiV && oggiN) oggiV.innerHTML = oggiN.innerHTML;
         // I numeri con cui la pagina è stata disegnata: la prossima verifica (blocco "Pagine del banco") non deve vedere una differenza e rifare tutto.
         const versione = doc.body ? doc.body.getAttribute('data-versione') : null;
         if (versione) document.body.setAttribute('data-versione', versione);
@@ -225,6 +228,8 @@
     return rinfrescoInCorso;
   }
   Minuteria.homeBanco = { rinfresca: rinfresca };
+  // Il riepilogo di oggi cambia anche quando le colonne non cambiano (un ordine consegnato): si rilegge ogni 20 secondi.
+  setInterval(function () { if (!document.hidden && bacheca.querySelector('[data-oggi]')) rinfresca(); }, 20000);
 
   tick();
   setInterval(tick, 1000);

@@ -95,7 +95,7 @@ test('home: una scheda per ogni richiesta in attesa e ordine in consegna, nello 
     assert.match(slot, /<a class="stato-corpo" href="\/ordini\/50">/);
     // formato di sempre: la richiesta con anello, conto alla rovescia e frase del rimborso; la consegna con furgone, barra e tappe
     assert.match(slot, /<span class="stato-tempo" data-countdown>0[45]:\d\d<\/span>/);
-    assert.match(slot, /<span class="stato-occhiello">Richiesta inviata<\/span>\s*<span class="stato-titolo">Aspettiamo che un banco accetti<\/span>\s*<span class="stato-sub">Se nessuno accetta entro 10 min, ti rimborsiamo\.<\/span>/); // 10 = la configurazione, anche se l'anello di questa richiesta dura 6 min (data-durata="360"): il testo non segue il timer accorciato per le prove
+    assert.match(slot, /<span class="stato-occhiello">Richiesta inviata<\/span>\s*<span class="stato-titolo">Aspettiamo che un banco accetti<\/span>\s*<span class="stato-sub">Il banco risponde entro 10 min\.<\/span>/); // 10 = la configurazione, anche se l'anello di questa richiesta dura 6 min (data-durata="360"): il testo non segue il timer accorciato per le prove
     assert.match(slot, /<span class="stato-occhiello">Accettato · In consegna<\/span>\s*<span class="stato-titolo">In consegna<\/span>/);
     assert.match(slot, /<div class="stato-barra" aria-hidden="true"><span style="width: 50%"><\/span><\/div>/);
     assert.match(slot, /<div class="stato-tappe" aria-hidden="true">\s*<span>Accettato<\/span>\s*<span>In viaggio<\/span>\s*<span>Consegnato<\/span>/);
@@ -241,13 +241,13 @@ test('ordine in consegna: righe a prezzo del banco, "Merce · IVA esclusa", sche
     // Pagamenti: la consegna pagata in app (con la data) e il materiale da pagare a BOREA, in fattura
     assert.match(t, /<h2 class="pg-titolo">Pagamenti<\/h2>/);
     assert.match(t, /<div class="pg-nome">Consegna in cantiere<\/div>\s*<div class="pg-sub"><span class="pg-spunta">[\s\S]*?<\/span>Pagata il 15\/10<\/div>\s*<\/div>\s*<div class="pg-importo" data-importo-app>€ 20,07<\/div>/);
-    assert.match(t, /<div class="pg-nome">Materiale<\/div>\s*<div class="pg-sub">Lo paghi a BOREA con la sua fattura<\/div>\s*<\/div>\s*<div class="pg-importo" data-importo-banco>€ 78,69<\/div>/);
+    assert.match(t, /<div class="pg-nome">Materiale<\/div>\s*<div class="pg-sub">Lo paghi a BOREA seguendo le tue condizioni di pagamento<\/div>\s*<\/div>\s*<div class="pg-importo" data-importo-banco>€ 78,69<\/div>/);
     assert.doesNotMatch(t, /98,76/, 'mai la somma dei due in un totale unico');
     // il dettaglio degli importi: <details> chiuso, due riquadri piccoli
     assert.match(t, /<details class="pg-dettaglio">\s*<summary><span class="pg-apri">Vedi il dettaglio degli importi<\/span><span class="pg-chiudi">Nascondi il dettaglio<\/span>/);
     const dettaglio = t.slice(t.indexOf('pg-riquadri'));
-    assert.match(dettaglio, /Consegna · pagata<\/h3>[\s\S]*?Corriere<\/span> <span class="pg-sp">· costo fisso<\/span><\/dt><dd>€ 10,00<\/dd>[\s\S]*?Servizio<\/span> <span class="pg-sp">· 10% della merce<\/span><\/dt><dd>€ 6,45<\/dd>[\s\S]*?IVA 22%<\/span> <span class="pg-sp">· su € 16,45<\/span><\/dt><dd>€ 3,62<\/dd>/);
-    assert.match(dettaglio, /Materiale · a BOREA<\/h3>[\s\S]*?Merce<\/span> <span class="pg-sp">· prezzo del banco<\/span><\/dt><dd>€ 64,50<\/dd>[\s\S]*?IVA 22%<\/span> <span class="pg-sp">· su € 64,50<\/span><\/dt><dd>€ 14,19<\/dd>/);
+    assert.match(dettaglio, /Pagato<\/h3>[\s\S]*?Consegna<\/span><\/dt><dd>€ 10,00<\/dd>[\s\S]*?Commissione di servizio<\/span><\/dt><dd>€ 6,45<\/dd>[\s\S]*?IVA 22%<\/span> <span class="pg-sp">· su € 16,45<\/span><\/dt><dd>€ 3,62<\/dd>/);
+    assert.match(dettaglio, /Da pagare<\/h3>[\s\S]*?Merce<\/span> <span class="pg-sp">· prezzo del distributore<\/span><\/dt><dd>€ 64,50<\/dd>[\s\S]*?IVA 22%<\/span> <span class="pg-sp">· su € 64,50<\/span><\/dt><dd>€ 14,19<\/dd>/);
     assert.doesNotMatch(dettaglio, /Contributo RAEE/, 'senza RAEE la riga non c\'è');
     // nessun pulsante di conferma: la consegna la segna il corriere da WhatsApp
     assert.doesNotMatch(t, /Ho ricevuto il materiale|consegnato-prova/);
@@ -380,7 +380,7 @@ test('ordine VECCHIO (senza le colonne nuove): gli importi si ricalcolano dai va
     assert.match(t, /data-importo-banco>€ 137,29<\/div>/);
     assert.doesNotMatch(t, /149,49/);
     const dettaglio = t.slice(t.indexOf('pg-riquadri'));
-    assert.match(dettaglio, /Corriere<\/span> <span class="pg-sp">· costo fisso<\/span><\/dt><dd>€ 10,00<\/dd>/);
+    assert.match(dettaglio, /Consegna<\/span><\/dt><dd>€ 10,00<\/dd>/);
     assert.match(dettaglio, /IVA 22%<\/span> <span class="pg-sp">· su € 10,00<\/span><\/dt><dd>€ 2,20<\/dd>/);
     assert.match(dettaglio, /IVA 22%<\/span> <span class="pg-sp">· su € 112,53<\/span><\/dt><dd>€ 24,76<\/dd>/);
     assert.doesNotMatch(t, /att-documenti|DDT|\/ddt\//i);
@@ -427,11 +427,14 @@ test('ordine pagato con Stripe: "Pagata il 15/10 · Visa •••• 4242", lin
     assert.match(t, /<div class="pg-riga pg-consegna">[\s\S]*?<span class="pg-spunta">[\s\S]*?<\/span>Pagata il 15\/10 · <span class="pg-nowrap">Visa •••• 4242<\/span><\/div>/);
     // a destra, in colonna: l'importo e il link sottolineato "Ricevuta", che apre il PDF in una nuova scheda
     assert.match(t, /<div class="pg-destra">\s*<div class="pg-importo" data-importo-app>€ 20,07<\/div>\s*<a class="pg-ricevuta" href="\/ordini\/74\/ricevuta\.pdf" target="_blank" rel="noopener">[\s\S]*?<\/svg>Ricevuta<\/a>/);
-    assert.match(t, /Lo paghi a BOREA con la sua fattura/);
+    assert.match(t, /Lo paghi a BOREA seguendo le tue condizioni di pagamento/);
     assert.doesNotMatch(t, /Ricevuta rimborso|Bloccati sulla carta|pg-bloccata/);
 
     // la ricevuta in PDF: stesso numero a ogni apertura (una per ordine e tipo), nome del file col numero
     const r = await chiedi('/ordini/74/ricevuta.pdf');
+    const dentro = await (await chiedi('/ordini/74/ricevuta.pdf?vista=pagina')).text();
+    assert.match(dentro, /class="rc-ricevuta"/);
+    assert.match(dentro, /href="\/ordini\/74\/ricevuta\.pdf" download>Scarica PDF/);
     assert.equal(r.status, 200);
     assert.equal(r.headers.get('content-type'), 'application/pdf');
     const nome = (r.headers.get('content-disposition').match(/^inline; filename="(ricevuta-R-2026-\d{6}\.pdf)"$/) || [])[1];
@@ -480,7 +483,7 @@ test('ordine appena nato (corriere accettato) con la capture ancora da fare: la 
     assert.match(t, /<div class="pg-riga pg-consegna">[\s\S]*?<span class="pg-spunta">[\s\S]*?<\/span>Pagata il 15\/10<\/div>/);
     assert.doesNotMatch(t, /Bloccati sulla carta|pg-bloccata|pg-sospeso|solo se BOREA conferma/);
     assert.match(t, /<div class="pg-destra">\s*<div class="pg-importo" data-importo-app>€ 20,07<\/div>\s*<a class="pg-ricevuta" href="\/ordini\/74\/ricevuta\.pdf" target="_blank" rel="noopener">[\s\S]*?<\/svg>Ricevuta<\/a>/);
-    assert.match(t, /Lo paghi a BOREA con la sua fattura/);
+    assert.match(t, /Lo paghi a BOREA seguendo le tue condizioni di pagamento/);
     // e la ricevuta in PDF si apre (senza la carta: arriva con la capture)
     const r = await chiedi('/ordini/74/ricevuta.pdf');
     assert.equal(r.status, 200);

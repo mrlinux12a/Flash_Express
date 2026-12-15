@@ -157,6 +157,11 @@ const iconaPosizione = svg(
   '<path d="M12 21s-6.5-6.1-6.5-11A6.5 6.5 0 0 1 18.5 10c0 4.9-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.2"/>'
 );
 
+// Lingua (voce «Lingua» dell'Account): un globo con meridiano e paralleli.
+const iconaLingua = svg(
+  '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5S9.6 5.9 12 3.5Z"/>'
+);
+
 // Mirino ("usa la mia posizione"): cerchio con quattro tacche e punto al centro, come nelle mappe.
 const iconaMirino = svg(
   '<circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3"/>'
@@ -309,6 +314,7 @@ module.exports = {
   iconaClienti,
   iconaNotifiche,
   iconaPosizione,
+  iconaLingua,
   iconaMirino,
   iconaAzienda,
   iconaFiscale,

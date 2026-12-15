@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('path');
 
 // pricing.js carica il DB in testa: qui un DB finto (nessun accesso al database vero), come in test/pagamenti/pricing.test.js.
-const config = { servizio_pct: '10', iva_pct: '22', spedizione_fissa: '10', ordine_minimo: '33' };
+const config = { servizio_pct: '10', iva_pct: '22', spedizione_fissa: '10', ordine_minimo: '33', servizio_fisso_soglia: '0' };
 const dbFinto = {
   prepare: (sql) => {
     const esegui = async (...p) => (/FROM config WHERE chiave/.test(sql) ? (config[p[0]] !== undefined ? [{ valore: config[p[0]] }] : []) : []);

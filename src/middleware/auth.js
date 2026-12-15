@@ -19,6 +19,18 @@ function requireRole(ruolo) {
   return (req, res, next) => {
     if (!req.session.user) return nonCollegato(req, res);
     if (req.session.user.ruolo !== ruolo) return rispondiErrore(req, res, 403, { link: '/', linkTesto: 'Torna all’inizio' });
+    // Un dipendente della squadra (12/12/2026) lavora come l'impresa ma non tocca l'account: niente profilo, password, eliminazione né gestione squadra.
+    if (req.session.user.membro) {
+      if (req.method === 'GET' && /^\/profilo(\/|$)/.test(req.path)) return res.redirect('/account/squadra');
+      if (req.method !== 'GET' && /^\/(profilo|account\/squadra)(\/|$)/.test(req.path)) {
+        return rispondiErrore(req, res, 403, { link: '/account', linkTesto: 'Torna all’account' });
+      }
+    }
+    // L'installatore con la password iniziale (11/12/2026): finché non la cambia, ogni pagina porta al «Profilo», scheda «Accesso». Le chiamate
+    // degli script (POST, /api) passano: la pagina del profilo deve poter funzionare.
+    if (ruolo === 'cliente' && req.session.user.deve_cambiare_password && req.method === 'GET' && !req.path.startsWith('/api') && !/^\/profilo(\/|$)/.test(req.path)) {
+      return res.redirect('/profilo?primo=1#accesso');
+    }
     next();
   };
 }

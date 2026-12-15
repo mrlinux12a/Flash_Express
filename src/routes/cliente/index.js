@@ -2,6 +2,7 @@
 // Express prova le rotte in fila.
 const express = require('express');
 const profilo = require('./profilo');
+const squadra = require('./squadra');
 const catalogo = require('./catalogo');
 const carrello = require('./carrello');
 const richieste = require('./richieste');
@@ -9,6 +10,6 @@ const pagamenti = require('./pagamenti');
 const ordini = require('./ordini');
 
 const router = express.Router();
-router.use(profilo, catalogo, carrello, richieste, pagamenti, ordini);
+router.use(profilo, squadra, catalogo, carrello, richieste, pagamenti, ordini);
 
 module.exports = router;

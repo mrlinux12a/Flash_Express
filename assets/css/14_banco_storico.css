@@ -252,4 +252,4 @@
   .sto-d-testa, .sto-d-tempi, .sto-d-piede { padding-left: 14px; padding-right: 14px; }
   .sto-d-piede { justify-content: flex-start; }
 }
-
+.sto-cliente-chi { overflow: hidden; color: var(--blu); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }

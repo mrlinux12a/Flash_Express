@@ -1,12 +1,8 @@
 <%
-  // Il cliente (installatore) ha il cerchio con le iniziali e il menu del profilo; l'agente la campanella e il menu a
+  // Il cliente (installatore) ha solo il titolo (l'account è nella barra in basso, scheda «Account»); l'agente la campanella e il menu a
   // tendina di sempre. Il banco (distributore) ha la SUA intestazione, la stessa su ogni pagina: partials/banco/banco_testa.ejs.
   const eBanco = !!currentUser && currentUser.ruolo === 'distributore';
   const eCliente = !!currentUser && currentUser.ruolo === 'cliente';
-  const profilo = typeof profiloCliente !== 'undefined' && profiloCliente ? profiloCliente : null;
-  const sottoNome = profilo
-    ? [profilo.referente, profilo.distributore ? 'cliente di ' + profilo.distributore : ''].filter(Boolean).join(' · ')
-    : '';
 %>
 <% if (eBanco) { %>
   <%- include('../banco/banco_testa', {
@@ -23,13 +19,7 @@
 
   <div class="azioni-appbar">
     <% if (eCliente) { %>
-      <%# `senzaProfilo` (pagina "Orari di BOREA"): solo freccia e titolo, come nel mockup. %>
-      <% if (typeof senzaProfilo === 'undefined' || !senzaProfilo) { %>
-      <button class="profilo-btn" type="button" data-menu-apri aria-label="Menu profilo"
-              aria-haspopup="menu" aria-expanded="false" aria-controls="menu-profilo">
-        <%- include('./iniziali', { nome: currentUser.ragione_sociale, persona: profilo && profilo.referente, misura: 36 }) %>
-      </button>
-      <% } %>
+      <%# Niente più cerchio con le iniziali e menu del profilo (11/12/2026): l'account è la scheda «Account» della barra in basso (partials/cliente/nav.ejs). %>
     <% } else { %>
       <a class="icona-btn" href="/notifiche" aria-label="Notifiche">
         <%- iconaNotifiche %>
@@ -60,38 +50,4 @@
   </div>
 </header>
 
-<% if (eCliente) { %>
-  <%# Velo e pannello stanno fuori dall'<header>: l'appbar ha il suo z-index (20) e dentro non si potrebbe stare
-      sopra la navbar (25), che il velo deve coprire. Il velo parte sotto l'intestazione, che resta in luce. %>
-  <div class="profilo-velo" data-menu-velo hidden></div>
-  <div class="profilo-pannello" id="menu-profilo" role="menu" aria-label="Profilo" data-menu-tendina hidden>
-    <div class="pp-testata" role="presentation">
-      <%- include('./iniziali', { nome: currentUser.ragione_sociale, persona: profilo && profilo.referente, misura: 48 }) %>
-      <div class="pp-testi">
-        <div class="pp-ragione"><%= currentUser.ragione_sociale %></div>
-        <% if (sottoNome) { %><div class="pp-sotto"><%= sottoNome %></div><% } %>
-      </div>
-    </div>
-    <div class="pp-linea" role="separator"></div>
-
-    <a class="pp-voce" role="menuitem" href="/profilo">
-      <span class="pp-icona" aria-hidden="true"><%- iconaPersona %></span>
-      <span class="pp-testo">La mia anagrafica</span>
-      <span class="pp-freccia" aria-hidden="true">›</span>
-    </a>
-    <a class="pp-voce" role="menuitem" href="/storico">
-      <span class="pp-icona" aria-hidden="true"><%- iconaOrario %></span>
-      <span class="pp-testo">Storico ordini</span>
-      <span class="pp-freccia" aria-hidden="true">›</span>
-    </a>
-
-    <div class="pp-linea" role="separator"></div>
-    <form class="pp-form" method="POST" action="/logout" role="none">
-      <button type="submit" class="pp-voce pp-esci" role="menuitem">
-        <span class="pp-icona" aria-hidden="true"><%- iconaEsci %></span>
-        <span class="pp-testo">Esci</span>
-      </button>
-    </form>
-  </div>
-<% } %>
 <% } %>

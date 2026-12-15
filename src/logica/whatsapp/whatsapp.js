@@ -19,6 +19,24 @@ function azione(nome) {
   return azioni[nome];
 }
 
+// MODALITÀ DI PROVA (11/12/2026, richiesta esplicita, SOLO PER PROVARE): con WHATSAPP_PROVA_NUMERO=39340... (e WHATSAPP_ATTIVO=1) i messaggi «nuova consegna» non vanno al gruppo ma
+// alla chat col numero indicato (di norma il proprio: «Messaggio a te stesso»), e quello che si scrive lì ("preso 20", il voto dei sondaggi) vale come risposta del corriere.
+// Senza la variabile non cambia niente: il gruppo resta spento (docs/piano-corrieri-web.md, «Fase 0»). Per tornare com'era: togliere le righe WHATSAPP_* dal .env e riavviare.
+function numeroProva() {
+  return String(process.env.WHATSAPP_PROVA_NUMERO || '').replace(/\D/g, '');
+}
+// Vero se la modalità di prova è accesa (numero scritto e WhatsApp acceso).
+function provaAttiva() {
+  return !!numeroProva() && attivo();
+}
+// La chat di prova è quella di questo stesso numero? Vale sia il suo indirizzo di telefono sia il suo LID (i telefoni nuovi usano il LID per «Messaggio a te stesso»).
+function eChatDiProva(jid) {
+  const pulito = String(jid || '').replace(/:\d+(?=@)/, '');
+  if (pulito === numeroProva() + '@s.whatsapp.net') return true;
+  const io = sock && sock.user ? sock.user : null;
+  return !!(io && io.lid && pulito === String(io.lid).replace(/:\d+(?=@)/, ''));
+}
+
 // Gruppo WhatsApp dei corrieri.
 //
 // L'installatore paga quando manda la richiesta. Quando un banco la accetta, nel gruppo parte un
@@ -75,6 +93,12 @@ const TENTATIVI_MAX = 5;
 // Dice se il collegamento con il gruppo WhatsApp dei corrieri è acceso (WHATSAPP_ATTIVO=1 nel .env).
 function attivo() {
   return String(process.env.WHATSAPP_ATTIVO || '').trim() === '1';
+}
+
+// TELEFONO DEDICATO AI CODICI (12/12/2026): con WHATSAPP_CODICI=1 il server si collega a WhatsApp SOLO per mandare il codice «Password dimenticata?»
+// (inviaDiretto). Non legge i messaggi, non manda la coda e non tocca il gruppo dei corrieri, che resta spento. La modalità di prova passa davanti.
+function soloCodici() {
+  return String(process.env.WHATSAPP_CODICI || '').trim() === '1' && !provaAttiva();
 }
 
 // ---------- Istanza proprietaria dei messaggi ----------
@@ -461,7 +485,7 @@ let daRifare = false;
 // c'è altro da inviare (l'invio in corso ripassa la coda) e aspetta che finisca, così un messaggio
 // accodato proprio durante un invio non resta fermo fino al giro successivo.
 function svuotaCoda() {
-  if (!pronto()) return Promise.resolve();
+  if (!pronto() || soloCodici()) return Promise.resolve();
   if (inCorso) {
     daRifare = true;
     return inCorso;
@@ -725,6 +749,26 @@ function pronto() {
   return !!(sock && connesso);
 }
 
+// Un messaggio a un numero, fuori dal gruppo (il codice per la password). In modalità di prova va SEMPRE al numero di prova, mai a quello scritto.
+// Falso se WhatsApp non è collegato.
+async function inviaDiretto(telefono, testo) {
+  if (!(attivo() || soloCodici()) || !pronto()) return false;
+  let numero = numeroProva();
+  if (!numero) {
+    numero = String(telefono || '').replace(/\D/g, '').replace(/^00/, '');
+    if (numero.length === 10) numero = '39' + numero;
+  }
+  if (!numero) return false;
+  // Un numero senza WhatsApp non riceverebbe niente: si dice di no, così il codice parte per email.
+  if (typeof sock.onWhatsApp === 'function') {
+    const [trovato] = (await sock.onWhatsApp(numero)) || [];
+    if (!trovato || !trovato.exists) return false;
+  }
+  const inviato = await sock.sendMessage(numero + '@s.whatsapp.net', { text: testo });
+  if (inviato && inviato.key) inviatiDalBot.add(inviato.key.id);
+  return true;
+}
+
 // Toglie gli involucri di un messaggio WhatsApp (temporaneo, visualizzazione singola...) per arrivare al contenuto vero.
 function normalizzaContenuto(messaggio) {
   return baileys && baileys.normalizeMessageContent ? baileys.normalizeMessageContent(messaggio) || messaggio : messaggio;
@@ -733,6 +777,7 @@ function normalizzaContenuto(messaggio) {
 // Id del gruppo: WHATSAPP_GRUPPO è già un id (xxx@g.us) oppure il nome, da cercare fra i gruppi
 // di cui il numero fa parte.
 async function gruppoId() {
+  if (provaAttiva()) return numeroProva() + '@s.whatsapp.net'; // modalità di prova: la chat col proprio numero
   if (gruppo) return gruppo;
   const voluto = (process.env.WHATSAPP_GRUPPO || '').trim();
   if (!voluto) return null;
@@ -816,8 +861,9 @@ async function collega() {
       connesso = true;
       ritardoRiconnessione = 2000;
       console.log('WhatsApp collegato.');
+      if (soloCodici()) return;
       try {
-        if (!(process.env.WHATSAPP_GRUPPO || '').trim()) await elencaGruppi();
+        if (!provaAttiva() && !(process.env.WHATSAPP_GRUPPO || '').trim()) await elencaGruppi();
         else await svuotaCoda();
       } catch (err) {
         console.error('WhatsApp, avvio:', err.message);
@@ -843,10 +889,11 @@ async function collega() {
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
+    if (soloCodici()) return;
     const id = await gruppoId().catch(() => null);
     for (const msg of messages) {
-      if (!id || msg.key.remoteJid !== id) continue;
+      if (!id || (msg.key.remoteJid !== id && !(provaAttiva() && eChatDiProva(msg.key.remoteJid)))) continue;
+      if (type !== 'notify' && !eVotoRecente(msg)) continue;
       try {
         await gestisciMessaggio(msg);
       } catch (err) {
@@ -856,9 +903,16 @@ async function collega() {
   });
 }
 
+// I voti dati dal telefono stesso del numero collegato arrivano come messaggi "aggiunti" (type 'append') e non come nuovi (13/12/2026, «se schiaccio sul sondaggio
+// non si aggiorna in app»). Di quelli si leggono solo i voti, mai i testi (tornerebbero indietro anche i nostri, che contengono la parola chiave), e solo recenti.
+function eVotoRecente(msg) {
+  const voto = msg.message && normalizzaContenuto(msg.message);
+  return !!(voto && voto.pollUpdateMessage) && Date.now() / 1000 - Number(msg.messageTimestamp || 0) < 10 * 60;
+}
+
 // Lo chiama server.js all'avvio. Non fa nulla se il modulo è spento.
 function avvia() {
-  if (!attivo()) return;
+  if (!attivo() && !soloCodici()) return;
   console.log(`WhatsApp acceso (istanza "${nomeIstanza()}", sessione in ${path.resolve(process.env.WHATSAPP_AUTH_DIR || 'whatsapp_auth')}).`);
   // La finestra di conferma accorciata nel .env di un computer (prove dei timer) vale anche per il corriere: la richiesta scade e il messaggio sparisce dal gruppo.
   const accorciata = parseFloat(process.env.FINESTRA_CONFERMA_SEC);
@@ -875,9 +929,11 @@ function avvia() {
 
 module.exports = {
   avvia,
+  provaAttiva,
   impostaAzioni,
   attivo,
   pronto,
+  inviaDiretto,
   gruppoId,
   elencaGruppi,
   accodaRitiroConsegna,
@@ -885,6 +941,7 @@ module.exports = {
   avvisaAnnulloOrdine,
   testoRitiroConsegna,
   gestisciMessaggio,
+  eVotoRecente,
   svuotaCoda,
   // Solo per le prove: mette un socket finto al posto di quello vero.
   _prova: {

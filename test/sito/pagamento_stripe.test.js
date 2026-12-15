@@ -79,7 +79,11 @@ test('Stripe: webhook con firma sul corpo grezzo, "Paga e invia" verso la pagina
     assert.match(t, /<strong>Modalità prova:<\/strong> nessun addebito reale\. Usa la carta di prova 4242 4242 4242 4242/);
     assert.match(t, /data-pagamento\s+data-chiave="pk_test_finta" data-segreto="pi_test_abc_secret_xyz" data-ritorno="http:\/\/127\.0\.0\.1:\d+\/pagamento\/esito"/);
     assert.match(t, /<div id="elemento-pagamento"/);
-    assert.match(t, /<button class="btn-paga pag-paga" type="button" data-pag-paga disabled>Paga € /);
+    // «Riepilogo dell'ordine» (11/12/2026): totale a sinistra nella barra fissa, a destra solo «Paga»; dettagli, come pagare, riepilogo
+    assert.match(t, /<span class="ro-barra-importo">€ \d+,\d\d<\/span>/);
+    assert.match(t, /<button class="btn-paga pag-paga ro-paga" type="button" data-pag-paga disabled>Paga<\/button>/);
+    assert.match(t, /Dettagli dell’ordine[\s\S]*Come vuoi pagare\?[\s\S]*Riepilogo ordine/);
+    assert.match(t, /<textarea name="note"/);
     assert.match(t, /<script src="https:\/\/js\.stripe\.com\/v3\/"><\/script>/);
     assert.match(t, /src="\/pagamento\.js\?v=\d+"/);
     assert.doesNotMatch(t, /sk_test|whsec_/);

@@ -57,7 +57,7 @@ test('home del banco: bacheca a tre colonne, senza interruttore né riquadri con
     assert.doesNotMatch(t, /data-soglia-arrivo/, 'la scheda "Da preparare" non ha più una soglia rossa');
     // il restyling del 10/11/2026: tre colonne affiancate dentro un contenitore e un pallino di fase per colonna
     assert.match(t, /<div class="bacheca-colonne">/);
-    assert.equal(t.match(/<span class="colonna-punto" aria-hidden="true"><\/span>/g).length, 3);
+    assert.equal(t.match(/<span class="colonna-punto" aria-hidden="true"><\/span>/g).length, 4); // la quarta è «In consegna» (12/12/2026)
     // nessuna informazione di magazzino nella pagina
     assert.doesNotMatch(t, /giacenza|magazzino/i);
 
@@ -323,8 +323,8 @@ test('banco: pagina del cliente a due colonne (da verificare, approvato, rifiuta
     assert.doesNotMatch(t, /<div class="cli-intesta"|cli-intesta-app|cli-intesta-testi|<div class="cli-colonna">|cli-scheda/, 'né la vecchia testata né la colonna di sinistra');
     assert.doesNotMatch(t, /<a class="cli-indietro"/, 'la riga "← Clienti" c\'è solo per gli altri stati');
     // "Dati cliente ▾": un <details> CHIUSO all'arrivo (senza `open`), il pulsante è il suo <summary>; dentro tutto ciò che stava a sinistra
-    assert.match(t, /<details class="cli-dati-det">\s*<summary class="cli-dati-btn">Dati cliente <span class="cli-dati-chev" aria-hidden="true"><svg/);
-    assert.doesNotMatch(t, /<details class="cli-dati-det" open/);
+    assert.match(t, /<div class="cli-dati-det">\s*<div class="cli-pannello">/, 'i dati sono sempre in vista');
+    assert.doesNotMatch(t, /cli-dati-btn/);
     assert.match(t, /Codice cliente<\/dt>\s*<dd class="cli-dato-val cli-cifre">DEMO-ROSSI</);
     assert.match(t, /Note interne<\/dt>\s*<dd class="cli-dato-val cli-dato-note">Paga a 30 giorni</);
     // la data d'iscrizione e quella d'approvazione si leggono nel pannello (sotto il nome non c'è più "iscritto il …")
@@ -404,9 +404,9 @@ test('banco: cliente approvato con tutti i dati: barra con telefono (non cliccab
     assert.match(pannello, /Iscritto il<\/dt>\s*<dd class="cli-dato-val">08\/09\/2026 alle 19:09</);
     assert.match(pannello, /Approvato il<\/dt>\s*<dd class="cli-dato-val">09\/09\/2026 alle 10:30</);
     assert.match(pannello, /Note interne<\/dt>\s*<dd class="cli-dato-val cli-dato-note">Paga a 30 giorni</);
-    assert.match(pannello, /<p class="cli-nota">Può inviarti richieste di disponibilità\.<\/p>/);
+    assert.match(pannello, /<p class="cli-nota">Può inviarti richieste d'ordine\.<\/p>/);
     // il pannello è dentro il <details> chiuso: senza JS si apre e si chiude da sé
-    assert.ok(t.indexOf('<details class="cli-dati-det">') < t.indexOf('<div class="cli-pannello">'));
+    assert.ok(t.indexOf('<div class="cli-dati-det">') < t.indexOf('<div class="cli-pannello">'));
 
     // ----- il CSS: scorre la pagina, non la scheda; la testata del materiale è sticky solo da 900px; la barra e il pannello hanno le loro regole -----
     const css = leggiComposto('/style.css').testo;

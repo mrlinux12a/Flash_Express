@@ -367,3 +367,7 @@
 @media (min-width: 768px) {
   .cor-toast { bottom: 24px; }
 }
+
+/* «Note di consegna» dell'installatore (11/12/2026): in evidenza, su fondo giallo chiaro, testo su più righe. */
+.cor-nota-consegna { align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: #fff7d6; }
+.cor-nota-consegna > span:last-child { font-size: 14px; line-height: 1.35; }

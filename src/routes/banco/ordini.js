@@ -1,4 +1,5 @@
 // La pagina dell'ordine del banco (`GET /distributore/ordini/:id`), "Preparato" e "Elimina dal banco"; i vecchi link alla lista degli ordini rimandano allo Storico.
+const { conFoto } = require('../../logica/banco/foto');
 const { creaRouter } = require('../base');
 const { requireRole } = require('../../middleware/auth');
 const { ritornoBanco, conRitorno, vuoleJson } = require('../../comune/http');
@@ -65,6 +66,7 @@ router.get('/distributore/ordini/:id', requireRole('distributore'), async (req, 
   // Gli importi del banco, gli stessi del Materiale ordinato del cliente e dello Storico: merce, IVA (quella salvata nell'ordine) e totale.
   const importi = pricing.importi({ ordine, pagamento: null, ivaPct: pricing.ivaPctOrdine(ordine, ivaConfig) });
   const materiale = ordineBanco.righeMateriale(righe, mancanti);
+  await conFoto(materiale.righe);
   const conCorriere = !!(ordine.corriere_risposto_il || ordine.corriere_nome);
   const destinazione = ordine.destinazione || cliente.indirizzo_consegna || format.indirizzoCompleto(cliente) || '';
   const corriereNome = ordine.corriere_nome || (risposta && risposta.corriere_nome) || '';

@@ -3,6 +3,7 @@
 // Prima stava dentro le route di server.js; spostato qui perché lo usano sia le pagine del
 // sito sia l'API dell'app (src/routes/api_v1/), che devono seguire esattamente le stesse regole.
 // Qui solo la logica: come rispondere (pagina, redirect o JSON) lo decide chi chiama.
+const ambito = require('../account/ambito');
 const db = require('../../../db');
 const pricing = require('../pagamenti/pricing');
 const richieste = require('./richieste');
@@ -66,6 +67,7 @@ function vistaRiepilogo(totali, { nArticoli, minimo }) {
     app_iva: e(app.iva),
     app_totale: e(app.totale),
     servizio_pct: String(totali.servizioPct),
+    servizio_fisso: !!totali.servizioFisso, // commissione fissa a 5 € (materiale oltre 50 €, 11/12/2026): le viste cambiano la spiegazione
     iva_pct: String(totali.ivaPct),
     // Materiale: lo paghi DOPO a BOREA
     banco_merce: e(banco.merce),
@@ -610,12 +612,13 @@ async function dettaglioOrdine(ordine) {
   // Le letture non dipendono una dall'altra (tutto parte da `ordine`, già letto): partono insieme, un solo giro di rete
   // invece di cinque in fila. Questa pagina si apre a ogni passaggio fra gli ordini di "Stato ordini".
   const [righe, cliente, distributore, richiestaOrdine, ivaConfig, servizioPct, rigaPagamento] = await Promise.all([
-    db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(ordine.id),
+    // Con la foto del prodotto, se c'è (12/12/2026, richiesta esplicita: la foto dell'articolo, quando c'è, in ogni elenco di articoli).
+    db.prepare('SELECT *, (SELECT p.foto_url FROM products p WHERE p.id = order_items.product_id) AS foto_url FROM order_items WHERE order_id = ? ORDER BY id').all(ordine.id),
     db.prepare('SELECT * FROM users WHERE id = ?').get(ordine.cliente_id),
     ordine.distributor_id ? db.prepare('SELECT * FROM distributors WHERE id = ?').get(ordine.distributor_id) : null,
     ordine.request_id
       ? db
-          .prepare('SELECT creato_il, pagamento_stato, pagamento_metodo, pagamento_importo, pagato_il, rimborsato_il FROM requests WHERE id = ?')
+          .prepare('SELECT creato_il, pagamento_stato, pagamento_metodo, pagamento_importo, pagato_il, rimborsato_il, ordinato_da FROM requests WHERE id = ?')
           .get(ordine.request_id)
       : null,
     pricing.getIvaPct(),
@@ -639,6 +642,7 @@ async function dettaglioOrdine(ordine) {
     cliente,
     distributore,
     pagamento,
+    ordinatoDa: (richiestaOrdine && richiestaOrdine.ordinato_da) || '',
     // Consegna pagata in app e materiale da pagare a BOREA, divisi come nel carrello (la stessa funzione dello Storico e del banco).
     importi: pricing.importiOrdine(ordine, pagamento, ivaPct, servizioPct),
     annullabile: ordineAnnullabileDalCliente(ordine), // sempre false: il cliente non annulla un ordine
@@ -702,9 +706,9 @@ async function eliminaOrdine(orderId) {
 // aggiornaScadenza si chiama solo sulle richieste ancora aperte, non su tutte e 50: su
 // quelle già chiuse (la maggioranza, in uno storico) costerebbe una query a vuoto.
 async function richiesteClienteConStato(clienteId) {
-  const tutte = await db
+  const tutte = await ambito.soloMiei(await db
     .prepare(`SELECT * FROM requests WHERE cliente_id = ? ORDER BY id DESC LIMIT 50`)
-    .all(clienteId);
+    .all(clienteId), 'richieste');
   if (!tutte.length) return [];
 
   // La scadenza si aggiorna solo per le richieste ancora aperte (di solito zero o una).
@@ -778,23 +782,46 @@ async function articoliDaRiordinare(clienteId, ordineId) {
 async function ultimoOrdineConsegnato(clienteId, massimo = 3) {
   const righe = await db
     .prepare(
-      `SELECT o.id AS ordine_id, o.creato_il, oi.quantita, oi.nome_snapshot
+      `SELECT o.id AS ordine_id, o.creato_il, oi.quantita, oi.nome_snapshot, p.foto_url
          FROM orders o
          JOIN order_items oi ON oi.order_id = o.id
+         LEFT JOIN products p ON p.id = oi.product_id
         WHERE o.id = (SELECT id FROM orders
                        WHERE cliente_id = ? AND consegnato_il IS NOT NULL
+                         AND (?::int IS NULL OR request_id IN (SELECT id FROM requests WHERE ordinato_da_id = ?))
                        ORDER BY creato_il DESC, id DESC
                        LIMIT 1)
         ORDER BY oi.id`
     )
-    .all(clienteId);
+    .all(clienteId, ambito.membroId(), ambito.membroId());
   if (!righe.length) return null;
   return {
     id: righe[0].ordine_id,
     data: format.dataCortaRoma(righe[0].creato_il),
-    righe: righe.slice(0, massimo).map((r) => ({ quantita: r.quantita, nome: r.nome_snapshot })),
+    righe: righe.slice(0, massimo).map((r) => ({ quantita: r.quantita, nome: r.nome_snapshot, foto: r.foto_url || null })),
     altri: Math.max(0, righe.length - massimo),
   };
+}
+
+// «I pezzi che ordini di più» nella home (11/12/2026, richiesta esplicita, al posto di «Il tuo ultimo ordine»): gli articoli di tutti gli ordini del cliente,
+// con i pezzi sommati, dal più ordinato in giù. Solo quelli ordinati più di 3 pezzi in tutto (`minimo` = 4), anche se non più nel catalogo (13/12/2026, «mostrali»): `disponibile` dice se si possono rimettere nel
+// carrello; al massimo `massimo` articoli (5, richiesta esplicita dell'11/12/2026). `foto` è la foto del prodotto, quando c'è (null altrimenti). Il nome è l'ultimo con cui è stato ordinato. Lista vuota per chi non ha mai ordinato.
+async function piuOrdinati(clienteId, { minimo = 4, massimo = 5 } = {}) {
+  const righe = await db
+    .prepare(
+      `SELECT oi.product_id AS id, SUM(oi.quantita)::int AS pezzi, (ARRAY_AGG(oi.nome_snapshot ORDER BY oi.id DESC))[1] AS nome, MAX(p.foto_url) AS foto_url, MAX(p.attivo) AS attivo
+         FROM order_items oi
+         JOIN orders o ON o.id = oi.order_id
+         JOIN products p ON p.id = oi.product_id
+        WHERE o.cliente_id = ?
+          AND (?::int IS NULL OR o.request_id IN (SELECT id FROM requests WHERE ordinato_da_id = ?))
+        GROUP BY oi.product_id
+       HAVING SUM(oi.quantita) >= ?
+        ORDER BY pezzi DESC, nome
+        LIMIT ?`
+    )
+    .all(clienteId, ambito.membroId(), ambito.membroId(), minimo, massimo);
+  return righe.map((r) => ({ id: Number(r.id), pezzi: Number(r.pezzi), nome: r.nome, foto: r.foto_url || null, disponibile: Number(r.attivo) === 1 }));
 }
 
 // "Stato ordini": le attività in corso del cliente. Possono essere più d'una insieme (non c'è più il limite di una
@@ -840,7 +867,7 @@ function leggiRichiesteRecenti(clienteId) {
               EXTRACT(EPOCH FROM (scade_il - NOW()))::int AS secondi_rimasti
          FROM requests WHERE cliente_id = ? ORDER BY id DESC LIMIT ${RICHIESTE_RECENTI}`
     )
-    .all(clienteId);
+    .all(clienteId).then((righe) => ambito.soloMiei(righe, 'richieste'));
 }
 
 // Legge le richieste recenti del cliente con ordine, risposte dei banchi e secondi rimasti, aggiornando la scadenza solo di quelle che ne hanno
@@ -1141,6 +1168,7 @@ module.exports = {
   richiesteClienteConStato,
   articoliDaRiordinare,
   ultimoOrdineConsegnato,
+  piuOrdinati,
   attivitaCorrente,
   attivitaCliente,
   vociStriscia,

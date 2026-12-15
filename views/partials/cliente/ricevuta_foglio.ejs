@@ -1,0 +1,23 @@
+<%# La ricevuta dentro la pagina (13/12/2026): `ricevute` sono i modelli di src/logica/pagamenti/ricevute.js (modelloRicevuta), le stesse parole del PDF. %>
+<% ricevute.forEach(function (m) { %>
+  <article class="rc-ricevuta">
+    <header class="rc-testa">
+      <strong class="rc-azienda"><%= m.nomeAzienda %></strong>
+      <h2 class="rc-titolo"><%= m.titolo %></h2>
+      <span class="rc-grigio"><%= m.numeroData %></span>
+    </header>
+    <h3 class="rc-etichetta">Emessa da</h3>
+    <p><% m.emessaDa.forEach(function (r) { %><span><%= r %></span><% }) %></p>
+    <h3 class="rc-etichetta">Intestata a</h3>
+    <p><% m.intestataA.forEach(function (r) { %><span><%= r %></span><% }) %></p>
+    <p class="rc-ordine"><span><strong><%= m.ordine %></strong></span><% if (m.consegna) { %><span><%= m.consegna %></span><% } %></p>
+    <dl class="rc-voci">
+      <% m.voci.forEach(function (v) { %><div><dt><%= v.testo %></dt><dd><%= v.importo %></dd></div><% }) %>
+      <div class="rc-totale"><dt><%= m.totale.etichetta %></dt><dd><%= m.totale.importo %></dd></div>
+    </dl>
+    <h3 class="rc-etichetta"><%= m.pagamento.etichetta %></h3>
+    <p><% m.pagamento.righe.forEach(function (r) { %><span><%= r %></span><% }) %></p>
+    <footer class="rc-piede"><% m.piede.forEach(function (r) { %><span><%= r %></span><% }) %></footer>
+  </article>
+<% }) %>
+<a class="rc-scarica" href="<%= pdf %>" download>Scarica PDF</a>

@@ -10,6 +10,7 @@
   <% righe.forEach(function (r) { %>
     <li class="att-riga">
       <span class="att-qta"><%= r.quantita %>×</span>
+      <% if (r.foto_url) { %><img class="art-foto" src="<%= r.foto_url %>" alt="" width="44" height="44" loading="lazy" decoding="async"><% } %>
       <div class="att-desc">
         <div class="att-nome"><%= r.nome_snapshot %></div>
         <div class="att-cod">Cod. <%= r.codice_snapshot %> · € <%= euro(Number(r.prezzo_netto_unitario) + Number(r.raee_unitario || 0)) %> cad.</div>

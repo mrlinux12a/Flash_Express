@@ -306,8 +306,9 @@
 .acc-profili a.attiva { background: #fff; color: var(--testo); box-shadow: 0 1px 3px rgba(35, 32, 25, 0.16); }
 .acc-profili a:focus-visible { outline: 2px solid var(--blu); outline-offset: 1px; }
 .acc-profili-icona { display: flex; font-size: 20px; }
-.acc-profili a.attiva:first-child .acc-profili-icona { color: #245a8f; }
-.acc-profili a.attiva:last-child .acc-profili-icona { color: #c99a00; }
+.acc-profili a.attiva[data-profilo-scelta="installatore"] .acc-profili-icona { color: #245a8f; }
+.acc-profili a.attiva[data-profilo-scelta="corriere"] .acc-profili-icona { color: #c99a00; }
+.acc-profili a.attiva[data-profilo-scelta="distributore"] .acc-profili-icona { color: #2f6b3a; }
 
 .acc[data-profilo="corriere"] {
   --blu: #ffcc00;
@@ -326,3 +327,16 @@
 .acc-btn.acc-btn-secondario { border: 1.5px solid #d6d1c6; background: #fff; color: var(--testo); }
 .acc-btn.acc-btn-secondario:hover { background: #f7f5f0; }
 .acc-fondo-legale { margin-top: 0; padding-top: 16px; }
+
+/* Il terzo profilo, «Distributore» (11/12/2026, richiesta esplicita): verde scuro, come un'insegna di banco. */
+.acc[data-profilo="distributore"] {
+  --blu: #2f6b3a;
+  --blu-scuro: #24552d;
+  --blu-chiaro: #e3efe5;
+  --su-blu: #ffffff;
+}
+.acc[data-profilo="distributore"] .acc-icona { box-shadow: 0 6px 16px rgba(47, 107, 58, 0.3); }
+@media (max-width: 420px) { .acc-profili a { gap: 5px; padding-left: 4px; padding-right: 4px; font-size: 13.5px; } .acc-profili-icona { font-size: 17px; } }
+
+/* Civico e interno sotto la via della sede legale (11/12/2026, richiesta esplicita). */
+.reg-riga-civico { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }

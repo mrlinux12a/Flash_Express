@@ -37,6 +37,10 @@
         </div>
         <% if (c.scheda) { %><a class="btn-banco btn-banco-secondario isp-apri" href="<%= c.scheda %>">Apri scheda cliente<%- iconaEsterno %></a><% } %>
       </div>
+      <%# La nota dell'installatore («Nota per il banco» del carrello), se l'ha scritta (11/12/2026). %>
+      <% if (scheda.nota) { %>
+        <p class="isp-nota"><span class="isp-nota-eti">Nota del cliente</span><span class="isp-nota-testo"><%= scheda.nota %></span></p>
+      <% } %>
     </section>
 
     <%# ---- Blocco del tempo: uno per fase. Lo script lo muove (data-secondi, data-trascorsi, data-totale: secondi del server, trasformati in istanti nel browser). ---- %>
@@ -87,7 +91,7 @@
             <tr>
               <th class="isp-c-qta" scope="col">Q.tà</th>
               <th scope="col">Articolo</th>
-              <th scope="col">Codice prodotto</th>
+              <th class="isp-c-cod" scope="col">Codice prodotto</th>
               <th class="isp-num" scope="col">Listino</th>
               <th class="isp-num" scope="col">Prezzo cliente</th>
               <th class="isp-num" scope="col">Totale</th>
@@ -98,6 +102,7 @@
               <tr>
                 <td class="isp-c-qta"><span class="isp-qta"><%= r.quantita %>×</span></td>
                 <td class="isp-c-art">
+                  <% if (r.foto) { %><img class="art-foto" src="<%= r.foto %>" alt="" width="44" height="44" loading="lazy"><% } %>
                   <strong><%= r.nome %></strong>
                   <% if (r.mancano > 0) { %><small>richiesti <%= r.richiesta %>, mancano <%= r.mancano %></small><% } %>
                 </td>
@@ -125,8 +130,8 @@
   <div class="isp-azioni">
     <button class="btn-banco btn-banco-secondario" type="button" data-isp-chiudi>Chiudi</button>
     <% if (fase === 'da_confermare') { %>
-      <button class="btn-banco btn-banco-rifiuta" type="button" data-isp-azione="rifiuta" data-isp-url="/distributore/richieste/<%= scheda.richiestaId %>/rispondi" data-isp-corpo="azione=rifiuta">Non disponibile</button>
-      <button class="btn-banco btn-banco-accetta" type="button" data-isp-azione="accetta" data-isp-url="/distributore/richieste/<%= scheda.richiestaId %>/rispondi" data-isp-corpo="azione=prezzo_richiesto"><%- iconaSpunta %>Accetta ordine</button>
+      <button class="btn-banco btn-banco-rifiuta" type="button" data-isp-azione="rifiuta" data-conferma="Segnare l’ordine come non disponibile?" data-conferma-si="Sì, non disponibile" data-isp-url="/distributore/richieste/<%= scheda.richiestaId %>/rispondi" data-isp-corpo="azione=rifiuta">Non disponibile</button>
+      <button class="btn-banco btn-banco-accetta" type="button" data-isp-azione="accetta" data-conferma="Accettare l’ordine? Il materiale va preparato." data-conferma-si="Sì, accetta" data-isp-url="/distributore/richieste/<%= scheda.richiestaId %>/rispondi" data-isp-corpo="azione=prezzo_richiesto"><%- iconaSpunta %>Accetta ordine</button>
     <% } else if (fase === 'da_preparare') { %>
       <button class="btn-banco btn-banco-ritirato" type="button" data-isp-azione="ritirato" data-isp-url="/distributore/ordini/<%= scheda.ordineId %>/preparazione" data-isp-corpo=""><%- iconaSpunta %>Ritirato dal corriere</button>
     <% } %>

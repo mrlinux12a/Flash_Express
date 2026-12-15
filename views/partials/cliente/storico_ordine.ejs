@@ -2,11 +2,18 @@
   // Una scheda ordine dello Storico (<details>: chiusa mostra riga ordine/totale e stato/primo articolo; aperta il materiale riga per riga).
   // `o` viene da materialeOrdini. Sempre chiusa all'arrivo (richiesta esplicita del 18/10/2026: non riaprire il primo). "Riordina" è un
   // form a parte (solo sui consegnati): dentro un <summary> o un <a> non sarebbe valido. Il servizio pagato in app è fuori dal totale.
+  // A sinistra il LOGO del distributore da cui si è comprato (`o.logo`, src/comune/logo_ditta.js; senza file l'icona del negozio), richiesta esplicita dell'11/12/2026.
 %>
 <details class="sm-ordine">
-  <summary>
+  <summary class="sm-con-logo">
+    <% if (o.logo) { %>
+      <img class="sm-logo" src="<%= o.logo %>" alt="<%= o.ditta %>" width="44" height="44" loading="lazy" decoding="async">
+    <% } else { %>
+      <span class="sm-logo sm-logo-icona" aria-hidden="true"><%- iconaNegozio %></span>
+    <% } %>
+    <span class="sm-corpo">
     <span class="sm-riga1">
-      <span class="sm-nome"><strong>Ordine #<%= o.id %></strong> <span class="sm-data"><%= o.data %></span></span>
+      <span class="sm-nome"><strong>Ordine #<%= o.id %></strong> <span class="sm-data"><%= o.data %><%= o.ordinatoDa ? ' · ' + o.ordinatoDa : '' %></span></span>
       <span class="sm-tot">€ <%= euro(o.totale) %></span>
     </span>
     <span class="sm-riga2">
@@ -15,11 +22,13 @@
       <% if (o.altri) { %><span class="sm-altri">+<%= o.altri %></span><% } %>
       <span class="sm-freccia" aria-hidden="true">▸</span>
     </span>
+    </span>
   </summary>
   <div class="sm-dettaglio">
     <% o.righe.forEach(function (r) { %>
       <div class="sm-riga">
         <span class="sm-qta"><%= r.quantita %>×</span>
+        <% if (r.foto) { %><img class="art-foto" src="<%= r.foto %>" alt="" width="44" height="44" loading="lazy" decoding="async"><% } %>
         <div class="sm-riga-corpo">
           <div class="sm-riga-nome"><%= r.nome %></div>
           <div class="sm-riga-sotto">€ <%= euro(r.cad) %> cad.</div>

@@ -75,6 +75,7 @@
           <div>
             <div class="cor-tratta-titolo"><%= c.installatore || 'Cantiere' %></div>
             <div class="cor-tappa-indirizzo"><%= c.indirizzo %></div>
+            <% if (c.note_consegna) { %><div class="cor-tappa-nota cor-nota-consegna"><span aria-hidden="true"><%- iconaPosizione %></span><span><strong>Note di consegna:</strong> <%= c.note_consegna %></span></div><% } %>
             <% if (c.note) { %><div class="cor-tappa-nota"><span aria-hidden="true"><%- iconaNota %></span><%= c.note %></div><% } %>
           </div>
         </div>

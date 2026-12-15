@@ -114,7 +114,7 @@
 .cp-badge-dopo { background: #E2DED3; color: #3F3E38; }
 
 /* C) spesa complessiva, piccola e grigia */
-.cp-spesa { display: flex; justify-content: space-between; gap: 12px; margin: 10px 4px 0; font-size: 13px; color: var(--grigio); font-variant-numeric: tabular-nums; }
+.cp-spesa { display: flex; justify-content: space-between; gap: 12px; margin: 10px 4px 0; font-size: 17px; font-weight: 800; color: var(--testo); font-variant-numeric: tabular-nums; }
 
 /* Barra in fondo: "Paghi ora · consegna" e l'importo */
 .bp-label { color: #1A4468; font-size: 12px; font-weight: 700; }
@@ -195,4 +195,6 @@
 .pg-nessuno .pg-sub { display: block; }
 .pg-nessuno .pg-link-riga { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .pg-nota { margin: 12px 2px 2px; font-size: 13px; line-height: 1.4; color: #6B6A5F; }
-
+.cp-dett { margin: 0 0 8px; }
+.cp-dett > summary { padding: 6px 0; font-size: 13px; font-weight: 600; color: var(--blu); cursor: pointer; list-style: none; }
+.cp-dett > summary::-webkit-details-marker { display: none; }

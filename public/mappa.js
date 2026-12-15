@@ -240,4 +240,47 @@
     }
   }
 
+
+  // ---------- Mappa dell'indirizzo di consegna (pagina «Riepilogo dell'ordine», 11/12/2026) ----------
+  // Mostra il punto di consegna sotto l'indirizzo, appena il modulo ha le coordinate (dest_lat/dest_lng, scritte dalla posizione dell'app o dal mirino);
+  // se l'indirizzo cambia a mano le coordinate si svuotano e la mappa si nasconde. La matita apre i campi dell'indirizzo.
+  const nodoConsegna = document.querySelector('[data-mappa-consegna]');
+  if (nodoConsegna) {
+    const modulo = nodoConsegna.closest('form') || document;
+    const tela = nodoConsegna.querySelector('[data-mappa-consegna-tela]');
+    const matita = nodoConsegna.querySelector('[data-mappa-consegna-modifica]');
+    let mappa = null;
+    let segno = null;
+    let ultimo = '';
+    const disegna = function () {
+      const lat = Number((modulo.querySelector('[name="dest_lat"]') || {}).value);
+      const lng = Number((modulo.querySelector('[name="dest_lng"]') || {}).value);
+      const ok = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0) && (modulo.querySelector('[name="dest_lat"]') || {}).value;
+      const chiave = ok ? lat + ',' + lng : '';
+      if (chiave === ultimo) return;
+      ultimo = chiave;
+      nodoConsegna.hidden = !ok;
+      if (!ok) return;
+      caricaLeaflet().then(function (L) {
+        if (!mappa) {
+          mappa = L.map(tela, { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false, tap: false });
+          L.tileLayer(TILE_URL, { maxZoom: 19, attribution: ATTRIBUZIONE }).addTo(mappa);
+        }
+        mappa.setView([lat, lng], 17);
+        if (segno) segno.setLatLng([lat, lng]);
+        else segno = L.marker([lat, lng], { icon: L.divIcon({ className: 'ro-segno', html: '<span></span>', iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(mappa);
+        setTimeout(function () { mappa.invalidateSize(); }, 60);
+      }, function () { nodoConsegna.hidden = true; });
+    };
+    disegna();
+    setInterval(disegna, 800);
+    if (matita) matita.addEventListener('click', function () {
+      const cambia = document.querySelector('[data-consegna-cambia]');
+      const campi = document.querySelector('[data-consegna-campo]');
+      if (cambia && campi && campi.hidden) cambia.click();
+      const primo = document.querySelector('[data-ind-campo="civico"]');
+      if (primo) primo.focus();
+    });
+  }
+
 })();

@@ -1,56 +1,36 @@
-/* iPhone / web app installata: la barra in basso (e le barre "Vai al carrello" / "Paga" sopra di lei) sono position: fixed. Dopo la tastiera, o con la barra di
-   Safari che si muove, iOS può lasciare il "viewport del layout" (quello a cui i fixed si agganciano) diverso da quello che si vede: la barra resta a metà
-   schermo. Qui si misura lo scarto fra i due (visualViewport contro la misura del layout) e si scrive in --vv-sposta, che il CSS applica come translateY a
-   .navbar, .barra-vai e .barra-paga: la barra torna sul bordo basso VISIBILE. Con uno scarto di meno di 2px (il caso normale) non si tocca niente. Con la
-   pagina ingrandita a mano (pinch) non si corregge. Solo iOS: altrove i fixed si comportano. */
+/* iPhone / web app installata: la barra in basso (e le barre "Vai al carrello" / "Paga" sopra di lei) sono position: fixed e devono stare ferme sul bordo basso.
+   Capita solo dopo la tastiera che iOS le lasci a metà schermo: in quel caso si scrive in --vv-sposta lo scarto, che il CSS applica come translateY.
+   Mentre si scorre non si tocca niente (12/12/2026, richiesta esplicita: scorrendo in fretta la barra si muoveva e spariva): prima lo scarto si calcolava a
+   ogni scroll contro l'altezza del layout, e quando Safari ritirava la sua barra la nostra veniva spinta fuori dallo schermo. Ora si misura solo dopo
+   la tastiera e dove si trova DAVVERO un elemento fisso appoggiato in fondo: se è già al suo posto lo scarto è zero. Con la pagina ingrandita (pinch) niente. */
 (function () {
   const ua = navigator.userAgent || '';
   const suIos = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const vv = window.visualViewport;
   if (!suIos || !vv) return;
   const radice = document.documentElement;
-  let atteso = false;
+  const sonda = document.createElement('div');
+  sonda.setAttribute('aria-hidden', 'true');
+  sonda.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;visibility:hidden;pointer-events:none';
+  document.body.appendChild(sonda);
   const aggiorna = function () {
-    atteso = false;
     let sposta = 0;
     if (Math.abs(vv.scale - 1) < 0.01) {
-      const scarto = vv.offsetTop + vv.height - radice.clientHeight;
+      const scarto = vv.offsetTop + vv.height - sonda.getBoundingClientRect().bottom;
       if (Math.abs(scarto) >= 2) sposta = Math.round(scarto);
     }
     radice.style.setProperty('--vv-sposta', sposta + 'px');
   };
-  const pianifica = function () {
-    if (atteso) return;
-    atteso = true;
-    requestAnimationFrame(aggiorna);
-  };
-  vv.addEventListener('resize', pianifica);
-  vv.addEventListener('scroll', pianifica);
-  window.addEventListener('scroll', pianifica, { passive: true });
-  window.addEventListener('orientationchange', function () { setTimeout(pianifica, 300); });
-  window.addEventListener('pageshow', pianifica);
-  document.addEventListener('focusout', function () { setTimeout(pianifica, 150); setTimeout(pianifica, 600); });
-  pianifica();
+  // La correzione vive solo subito dopo la tastiera: al primo tocco o scorrimento si azzera, così mentre si scorre la barra è un normale elemento fisso.
+  const azzera = function () { radice.style.setProperty('--vv-sposta', '0px'); };
+  document.addEventListener('focusout', function (e) {
+    if (e.target && e.target.matches && e.target.matches('input, textarea, select')) setTimeout(aggiorna, 500);
+  });
+  window.addEventListener('touchstart', azzera, { passive: true });
+  window.addEventListener('scroll', azzera, { passive: true });
+  window.addEventListener('pageshow', azzera);
+  window.addEventListener('orientationchange', azzera);
 })();
 
-/* "Catalogo" nella barra in basso torna alla pagina di catalogo in cui si era (categoria, marchio, "con foto", ricerca), non sempre alla home: andando nel
-   carrello e tornando si resta dove si stava (richiesta esplicita del 21/10/2026). Si ricorda l'ultima pagina di catalogo vista in sessionStorage (per utente);
-   aprendo la home (l'elenco delle categorie) la memoria si azzera, così dalla categoria si può sempre uscire toccando "Catalogo". Sulle pagine di catalogo il
-   pulsante resta com'è (va alla home). Senza JavaScript, o senza memoria, vale il link di sempre (/home). */
-(function () {
-  const utente = (document.querySelector('meta[name="utente"]') || {}).content || '';
-  const chiave = 'minuteria.catalogo.' + utente;
-  const percorso = window.location.pathname;
-  const inCatalogo = /^\/(categoria|marchi|con-foto|cerca)(\/|$)/.test(percorso);
-  let ultima = '';
-  try {
-    if (inCatalogo) sessionStorage.setItem(chiave, percorso + window.location.search);
-    else if (percorso === '/home') sessionStorage.removeItem(chiave);
-    else ultima = sessionStorage.getItem(chiave) || '';
-  } catch (e) { /* senza archivio la pagina funziona lo stesso: si va alla home */ }
-  // Solo un percorso di questo sito (mai un indirizzo esterno scritto nell'archivio).
-  if (!ultima || ultima.charAt(0) !== '/' || ultima.charAt(1) === '/' || ultima.charAt(1) === '\\') return;
-  document.querySelectorAll('.navbar a[href="/home"], a[data-torna-catalogo]').forEach(function (a) {
-    a.setAttribute('href', ultima);
-  });
-})();
+/* Il vecchio ritorno di "Catalogo" all'ultima pagina di catalogo (21/10/2026) è stato tolto il 12/12/2026: faceva puntare «Home» all'ultima categoria
+   vista («home non ti deve portare a catalogo»). Ora ogni scheda della barra ha il suo percorso e lo ricorda: assets/js/23_schede.js. */

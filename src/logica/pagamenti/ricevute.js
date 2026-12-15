@@ -123,18 +123,18 @@ function modelloRicevuta(d) {
     intestataA: [c.ragione_sociale, indirizzoDi(c), fiscaliCliente].filter(Boolean),
     ordine: `Ordine #${d.ordineId}${d.richiestaId ? ` (richiesta #${d.richiestaId})` : ''}${d.ditta ? ` · materiale da ${d.ditta}` : ''}`,
     consegna: d.destinazione ? `Consegna in cantiere: ${d.destinazione}` : '',
+    // Voci uguali al dettaglio degli importi dell'ordine (12/12/2026, richiesta esplicita): «Consegna» e «Commissione di servizio».
     // Dal 23/10/2026 il servizio ha l'IVA dentro: le voci sommano al totale e imponibile e IVA sono "di cui". Le ricevute degli importi nati prima
     // (app.ivaInclusa false) restano com'erano, con l'IVA sopra.
     voci: app.ivaInclusa
       ? [
-          { testo: 'Corriere · consegna in cantiere (costo fisso)', importo: euro(app.corriere), grassetto: false },
-          { testo: `Servizio · ${d.importi.servizioPct}% sulla merce di ${euro(d.importi.banco.merce)} + IVA`, importo: euro(app.servizioIva), grassetto: false },
-          { testo: 'Di cui imponibile', importo: euro(app.imponibile), grassetto: false },
+          { testo: 'Consegna', importo: euro(app.corriere), grassetto: false },
+          { testo: 'Commissione di servizio', importo: euro(app.servizioIva), grassetto: false },
           { testo: `Di cui IVA ${d.importi.ivaPct}%`, importo: euro(app.iva), grassetto: false },
         ]
       : [
-          { testo: 'Corriere · consegna in cantiere (costo fisso)', importo: euro(app.corriere), grassetto: false },
-          { testo: `Servizio · ${d.importi.servizioPct}% sulla merce di ${euro(d.importi.banco.merce)}`, importo: euro(app.servizio), grassetto: false },
+          { testo: 'Consegna', importo: euro(app.corriere), grassetto: false },
+          { testo: 'Commissione di servizio', importo: euro(app.servizio), grassetto: false },
           { testo: 'Imponibile', importo: euro(app.imponibile), grassetto: true },
           { testo: `IVA ${d.importi.ivaPct}%`, importo: euro(app.iva), grassetto: false },
         ],
@@ -143,14 +143,8 @@ function modelloRicevuta(d) {
       etichetta: rimborso ? 'RIMBORSO' : 'PAGAMENTO',
       righe: [rigaCarta, d.transazione ? `Transazione ${d.transazione}` : '', d.prova ? 'Pagamento di prova (sandbox): nessun addebito reale.' : ''].filter(Boolean),
     },
-    // Il materiale lo fattura il banco: non è mai dentro questa ricevuta.
-    notaMateriale: rimborso
-      ? null
-      : {
-          prima: `Il materiale (${euro(d.importi.banco.imponibile)} + IVA = ${euro(d.importi.banco.totale)}) `,
-          evidenza: 'non è compreso',
-          dopo: ` in questa ricevuta: te lo fattura direttamente ${d.ditta || 'il banco'}.`,
-        },
+    // Niente riquadro «Il materiale… non è compreso» (12/12/2026, richiesta esplicita: «leva il punto 7»). Il disegno lo salta se è null.
+    notaMateriale: null,
     piede: [[az.nome, az.indirizzo, az.partitaIva ? 'P. IVA ' + az.partitaIva : '', az.email].filter(Boolean).join(' · '), az.notaFiscale].filter(Boolean),
   };
 }

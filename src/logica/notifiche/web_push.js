@@ -18,6 +18,7 @@
 //  · ogni server usa SOLO le iscrizioni nate con la sua chiave pubblica (colonna `chiave`): il PC di sviluppo parla col DB di produzione ma ha un'altra
 //    coppia di chiavi, quindi non può mandare niente ai telefoni dei clienti veri (e il servizio push lo rifiuterebbe comunque);
 //  · l'endpoint lo sceglie chi si iscrive e il server lo chiama: per questo si accettano solo i servizi push veri (https, porta 443, host in HOST_AMMESSI).
+const ambito = require('../account/ambito');
 const webpush = require('web-push');
 const db = require('../../../db');
 
@@ -123,9 +124,11 @@ async function registra(userId, sub, { userAgent = '' } = {}) {
       .prepare(
         `INSERT INTO iscrizioni_push (user_id, endpoint, p256dh, auth, chiave, user_agent) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth,
-           chiave = EXCLUDED.chiave, user_agent = EXCLUDED.user_agent, aggiornato_il = NOW()`
+           chiave = EXCLUDED.chiave, user_agent = EXCLUDED.user_agent, membro_id = NULL, aggiornato_il = NOW()`
       )
       .run(userId, s.endpoint, s.p256dh, s.auth, configurazione().pubblica, String(userAgent || '').slice(0, 300));
+    // Di quale dipendente è questo telefono (vuoto = titolare): a lui arrivano solo gli avvisi dei suoi ordini.
+    if (ambito.membroId()) await db.prepare('UPDATE iscrizioni_push SET membro_id = ? WHERE endpoint = ?').run(ambito.membroId(), s.endpoint);
     // Le iscrizioni più vecchie oltre il massimo (browser che non esistono più e che il servizio push non ha ancora segnalato) si tolgono.
     await db
       .prepare(
@@ -164,11 +167,21 @@ async function iscrizioniDi(userId) {
   const cfg = configurazione();
   if (!cfg) return [];
   try {
-    return (await db.prepare('SELECT id, endpoint, p256dh, auth FROM iscrizioni_push WHERE user_id = ? AND chiave = ?').all(userId, cfg.pubblica)) || [];
+    return (await db.prepare('SELECT id, endpoint, p256dh, auth, membro_id FROM iscrizioni_push WHERE user_id = ? AND chiave = ?').all(userId, cfg.pubblica)) || [];
   } catch (err) {
     if (tabellaAssente(err)) return [];
     throw err;
   }
+}
+
+// Toglie i telefoni dei dipendenti quando l'avviso riguarda la richiesta o l'ordine di un altro.
+async function perChiVede(iscrizioni, link) {
+  const esito = [];
+  for (const s of iscrizioni) {
+    const vede = !s.membro_id || (await ambito.per(Number(s.membro_id), async () => ambito.notificaMia({ link }, await ambito.miei())));
+    if (vede) esito.push(s);
+  }
+  return esito;
 }
 
 // Il testo di una notifica: corto (le anteprime tagliano), niente a capo.
@@ -198,7 +211,7 @@ async function inviaAUtente(userId, { titolo, testo, link = null, id = null, tip
   if (!userId || !attivo()) return 0;
   try {
     const cfg = configurazione();
-    const iscrizioni = await iscrizioniDi(userId);
+    const iscrizioni = await perChiVede(await iscrizioniDi(userId), link);
     if (!iscrizioni.length) return 0;
     const payload = JSON.stringify({
       titolo: accorcia(titolo, 80) || 'Flash Delivery',

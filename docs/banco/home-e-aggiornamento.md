@@ -79,3 +79,22 @@ secondo piano (aspettano di tornare visibili o che finisca la digitazione). Prim
 tempo che saltava le schede nascoste. Le risposte hanno `Cache-Control: private, no-cache`.
 **Eccezione: la HOME non si ricarica più** (21/10/2026): le sue tre colonne si aggiornano sul posto, vedi "Suono, tempo reale e notifiche del computer del banco". Le altre pagine
 (storico, clienti, dettaglio richiesta, ordine) si ricaricano ancora, ma dopo aver fatto sentire il suono in corso.
+
+## Modifiche al banco del 12/12/2026
+
+Richieste esplicite dopo l'analisi del distributore:
+- «Accetta ordine» e «Non disponibile» chiedono **conferma** (popup «Ispeziona» e pagina della richiesta).
+- «Stampa» resta **solo dopo la partenza** del materiale (richiesta esplicita, non rimetterla in preparazione).
+- **Password dimenticata** anche per il distributore (link nel suo lato dell'accesso).
+- **Foto degli articoli** in popup, richiesta, ordine, storico e materiale del cliente (`src/logica/banco/foto.js`).
+- Riga **«Oggi»** sopra la bacheca, riletta ogni 20 s (`riepilogo_oggi.js`).
+- Il banco **non cambia il nome utente**: scrive a team@consegneincantiere.it (link in Anagrafica).
+- La scheda cliente dice cosa l'installatore ha cambiato negli ultimi 30 giorni (tabella `modifiche_anagrafica`, blocco di schema del 12/12/2026, **solo su `prova_reale`**), senza pop-up.
+- **Promemoria dopo 5 minuti** (`richieste.ricordaBanco`, nel controllo delle scadenze): se il banco non ha risposto riceve di nuovo l'avviso, una volta sola. Con una finestra di 5 minuti o meno non parte.
+- **Scheda cliente:** i dati del cliente sono sempre in vista (niente tendina); in «Materiale ordinato» **«Tutto» è il primo e il predefinito**, poi i mesi dal più recente.
+- **Barra Banco / Clienti / Storico** in risalto (scheda aperta piena); «Cliente approvato» in verde; nelle righe degli articoli **il codice prevale sul nome**; anche «Attesa corriere» è ordinata per scadenza più vicina.
+- **Colonna «In consegna»** (dopo il ritiro): quanto manca all'arrivo dal cliente; solo ordini delle ultime 12 ore non ancora consegnati.
+- **Storico:** filtri per cliente, mese, giorno e intervallo «Dal / Al», nell'URL. In «Ispeziona», Q.tà e Codice prodotto in risalto.
+- **«Consegnato» da solo:** quando il corriere segna la consegna, la scheda in «In consegna» mostra «Consegnato» per 30 minuti e poi resta solo nello Storico.
+- **Ordine nuovo fuori da «Banco»:** pop-up al centro con «Vai all'ordine», «Conferma» e «Più tardi» (torna nell'angolo).
+- **Esporta nello Storico:** tre CSV pronti (Ordini, Articoli, Clienti) con i filtri della pagina; prezzi del banco, senza servizio (`src/logica/banco/esporta_storico.js`).

@@ -18,6 +18,7 @@
       <div class="sto-d-riga">
         <span class="sto-d-qta"><%= r.quantita %>×</span>
         <span class="sto-d-articolo">
+          <% if (r.foto) { %><img class="art-foto" src="<%= r.foto %>" alt="" width="44" height="44" loading="lazy"><% } %>
           <strong class="sto-d-nome"><%= r.nome %></strong>
           <small class="sto-d-cod">Cod. <%= r.codice %><span class="sto-d-cad-sub"> · € <%= euro(r.cad) %> cad.</span></small>
           <% if (r.richiesti !== null) { %><small class="sto-d-mancano">richiesti <%= r.richiesti %>, confermati <%= r.confermati %></small><% } %>

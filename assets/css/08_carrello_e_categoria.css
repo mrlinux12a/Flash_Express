@@ -378,3 +378,57 @@
   .barra-vai-link { max-width: 560px; }
 }
 
+/* La barra di pagamento prende il posto della barra in basso (11/12/2026): attaccata al fondo, sicura per la barra di iPhone. */
+.barra-paga.barra-paga-sola { bottom: 0; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); transform: translate3d(0, var(--vv-sposta, 0px), 0); }
+.app-carrello { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--altezza-barra-paga) + 32px); }
+.app-carrello.app-carrello-chiusura { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--altezza-barra-paga) + 32px + 38px); }
+/* Senza indirizzo completo la barra resta al suo posto ma vuota e non cliccabile: niente importo, niente scritte, solo il pulsante spento */
+.barra-paga[data-senza-posizione] .bp-totale, .barra-paga[data-senza-posizione] .barra-paga-nota { visibility: hidden; }
+.barra-paga[data-senza-posizione] .btn-paga { color: transparent; background: #e3e6ea; pointer-events: none; }
+
+/* Carrello, 11/12/2026 (richieste esplicite): «+ Aggiungi pezzi» sotto i pezzi, «Svuota» resta da solo in alto a destra; la nota per il banco su una riga sola. */
+.carrello-testata { justify-content: flex-end; }
+.link-aggiungi-sotto { margin: -4px 0 6px; }
+.nota-dett { margin-bottom: 10px; border-width: 1px; border-radius: 10px; }
+.nota-dett summary { min-height: 40px; padding: 6px 12px; gap: 8px; }
+.nota-dett .nota-testi { flex-direction: row; align-items: baseline; gap: 6px; }
+.nota-dett .nota-titolo { font-size: 14px; font-weight: 600; }
+.nota-dett .nota-sotto { font-size: 12.5px; }
+.nota-dett textarea { width: calc(100% - 24px); margin: 0 12px 12px; }
+
+/* «Cosa paghi e a chi» compatto nel carrello (11/12/2026, sul modello della foto dell'utente): righe etichetta · importo, ⓘ che apre la spiegazione,
+   Totale grande, «Da pagare ora in app» in una pillola. Solo tema chiaro. */
+.cs { margin: 4px 0 12px; padding: 14px 16px 12px; border-radius: 14px; background: var(--surface, #fff); border: 1px solid var(--bordo); }
+.cs-titolo { margin: 0 0 6px; color: var(--grigio); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.cs-riga { border: 0; }
+.cs-riga summary, div.cs-riga { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding: 4px 0; }
+.cs-riga summary { list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cs-riga summary::-webkit-details-marker { display: none; }
+.cs-et { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; font-size: 15px; line-height: 1.3; }
+.cs-iva { color: var(--grigio); font-size: 13.5px; }
+.cs-info { display: inline-flex; color: var(--grigio); font-size: 17px; }
+.cs-riga[open] .cs-info { color: var(--blu); }
+.cs-val { flex: none; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cs-forte .cs-et, .cs-forte .cs-val { font-weight: 700; }
+.cs-spiega { margin: 0 0 6px; padding: 8px 10px; border-radius: 8px; background: var(--sfondo, #f4f2ec); color: var(--grigio); font-size: 13px; line-height: 1.35; }
+.cs-totale { margin-top: 4px; padding-top: 8px !important; border-top: 1px solid var(--bordo); }
+.cs-totale .cs-et, .cs-totale .cs-val { font-size: 19px; font-weight: 800; }
+.cs-ora .cs-et { color: var(--grigio); font-size: 14px; }
+.cs-pillola { flex: none; padding: 4px 12px; border-radius: 999px; background: #e3edf7; color: var(--blu); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* «IVA esclusa» piccolo e grigio sotto il totale della riga (11/12/2026). */
+.art-totale-box { display: inline-flex; flex-direction: column; align-items: flex-end; margin-left: auto; line-height: 1.15; }
+.art-totale-box .art-totale { margin-left: 0; }
+.art-totale-iva { color: var(--grigio); font-size: 11.5px; font-weight: 500; }
+
+/* «Da pagare ora in app» in risalto (11/12/2026, richiesta esplicita: «valorizzalo»): scritta scura e più grande, importo bianco su blu. */
+.cs-ora { margin-top: 4px; padding: 10px 12px; border-radius: 12px; background: #eef3f9; }
+.cs-ora .cs-et { color: var(--testo); font-size: 15.5px; font-weight: 800; }
+.cs-ora .cs-pillola { padding: 6px 14px; background: var(--blu); color: #fff; font-size: 17px; }
+/* Importo «Da pagare ora in app» giallo (11/12/2026, richiesta esplicita), testo scuro per leggerlo bene. */
+.cs-ora .cs-pillola { background: #f5c33b; color: #1a1a1a; }
+
+/* Barra «Paga e invia richiesta» del carrello (11/12/2026, richiesta esplicita): pulsante nero, importo giallo (pillola, cifre scure per leggerle sul bianco), scritta nera. */
+.barra-paga .btn-paga { background: #111; color: #fff; }
+.barra-paga .btn-paga:disabled { background: #9a9a9a; }
+.barra-paga .bp-label { color: #111; }
+.barra-paga .bp-importo { display: inline-block; margin-top: 2px; padding: 2px 10px; border-radius: 999px; background: #f5c33b; color: #1a1a1a; }

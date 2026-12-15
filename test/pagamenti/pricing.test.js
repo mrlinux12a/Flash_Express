@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 
-const config = { servizio_pct: '10', iva_pct: '22', spedizione_fissa: '5', ordine_minimo: '33' };
+const config = { servizio_pct: '10', iva_pct: '22', spedizione_fissa: '5', ordine_minimo: '33', servizio_fisso_soglia: '0' };
 const dbFinto = {
   prepare: (sql) => {
     const esegui = async (...p) => (/FROM config WHERE chiave/.test(sql) ? (config[p[0]] !== undefined ? [{ valore: config[p[0]] }] : []) : []);
@@ -29,7 +29,7 @@ const prodotto = (id, listino, { sconto = 0, raee = 0 } = {}) => ({ id, codice: 
 const riga = (p, quantita) => ({ prodotto: p, quantita });
 
 test('dividiTotale: l\'esempio della specifica — merce 64,50: servizio 6,45 (7,87 con IVA), in app 5,00 + 7,87 = 12,87, materiale 78,69, spesa 91,56', () => {
-  const d = pricing.dividiTotale({ netto: 64.5, raee: 0, consegna: 5, servizioPct: 10, ivaPct: 22 });
+  const d = pricing.dividiTotale({ netto: 64.5, raee: 0, consegna: 5, servizioPct: 10, ivaPct: 22, sogliaFisso: 0 });
   assert.deepEqual(d.app, { corriere: 5, servizio: 6.45, servizioIva: 7.87, imponibile: 10.55, iva: 2.32, totale: 12.87, ivaInclusa: true });
   assert.deepEqual(d.banco, { merce: 64.5, raee: 0, imponibile: 64.5, iva: 14.19, totale: 78.69 });
   assert.equal(d.servizio, 6.45, 'il servizio salvato resta il 10% IVA esclusa');
@@ -329,4 +329,27 @@ test('PAGAMENTO_APP_PROVA con Stripe REALE o produzione: serve PAGAMENTO_APP_PRO
     for (const n of ['PAGAMENTO_APP_PROVA', 'PAGAMENTO_APP_PROVA_LIVE', 'STRIPE_SECRET_KEY', 'NODE_ENV']) delete process.env[n];
   }
   assert.equal((await da()).da_pagare_app, 12.87, 'tolte le righe: la formula');
+});
+
+test('commissione fissa (11/12/2026): oltre 50 € di materiale IVA inclusa il servizio è 5,00 IVA inclusa; fino a 50 € resta il 10% + IVA', () => {
+  // merce 64,50 → materiale 78,69 (> 50): servizio 5,00 con IVA (4,10 + IVA), in app 5,00 + 5,00 = 10,00
+  const sopra = pricing.dividiTotale({ netto: 64.5, raee: 0, consegna: 5, servizioPct: 10, ivaPct: 22 });
+  assert.equal(sopra.servizioFisso, true);
+  assert.equal(sopra.app.servizio, 4.1);
+  assert.equal(sopra.app.servizioIva, 5);
+  assert.equal(sopra.app.totale, 10);
+  assert.equal(sopra.banco.totale, 78.69, 'il materiale non cambia');
+  // merce 35,91 → materiale 43,81 (≤ 50): 10% = 3,59 → con IVA 4,38; in app 9,38 (il carrello di Rossi)
+  const sotto = pricing.dividiTotale({ netto: 35.91, raee: 0, consegna: 5, servizioPct: 10, ivaPct: 22 });
+  assert.equal(sotto.servizioFisso, false);
+  assert.equal(sotto.app.servizioIva, 4.38);
+  assert.equal(sotto.app.totale, 9.38);
+  // esattamente 50,00 di materiale non è «superiore»: resta il 10%
+  const giusto = pricing.dividiTotale({ netto: 40.98, raee: 0, consegna: 5, servizioPct: 10, ivaPct: 22 });
+  assert.equal(giusto.banco.totale, 50);
+  assert.equal(giusto.servizioFisso, false);
+  // il RAEE fa parte del materiale: 40 di merce + 2 di RAEE → 51,24 > 50
+  assert.equal(pricing.dividiTotale({ netto: 40, raee: 2, consegna: 5, servizioPct: 10, ivaPct: 22 }).servizioFisso, true);
+  // soglia 0 = regola spenta
+  assert.equal(pricing.dividiTotale({ netto: 64.5, raee: 0, consegna: 5, servizioPct: 10, ivaPct: 22, sogliaFisso: 0 }).app.servizioIva, 7.87);
 });

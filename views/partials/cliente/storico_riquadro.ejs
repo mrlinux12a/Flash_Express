@@ -9,10 +9,11 @@
 <section class="sm-riquadro" aria-label="Da pagare a <%= g.nome %>">
   <% if (primo) { %>
     <nav class="sm-mesi" aria-label="Mese">
+      <%# «Tutto» è SEMPRE il primo chip, prima dei mesi (richiesta esplicita dell'11/12/2026), e resta fermo a sinistra quando i mesi scorrono. %>
+      <a class="sm-chip sm-chip-tutto<%= m.mese === 'tutto' ? ' attivo' : '' %>" href="<%= link({ mese: 'tutto' }) %>"<%- m.mese === 'tutto' ? ' aria-current="true"' : '' %>>Tutto</a>
       <% m.mesi.forEach(function (x) { %>
         <a class="sm-chip<%= m.mese === x.chiave ? ' attivo' : '' %>" href="<%= link({ mese: x.chiave }) %>"<%- m.mese === x.chiave ? ' aria-current="true"' : '' %>><%= x.titolo %></a>
       <% }); %>
-      <a class="sm-chip<%= m.mese === 'tutto' ? ' attivo' : '' %>" href="<%= link({ mese: 'tutto' }) %>"<%- m.mese === 'tutto' ? ' aria-current="true"' : '' %>>Tutto</a>
     </nav>
   <% } %>
   <div class="sm-occhiello">Da pagare a <%= g.nome %></div>

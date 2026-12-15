@@ -3,6 +3,7 @@ const { creaRouter } = require('../base');
 const { requireRole } = require('../../middleware/auth');
 const { ritornoBanco } = require('../../comune/http');
 const storicoBanco = require('../../logica/banco/storico');
+const esportaStorico = require('../../logica/banco/esporta_storico');
 const storicoDettaglio = require('../../logica/banco/storico_dettaglio');
 const { contatoriBanco, ordineDelBanco } = require('../../logica/banco/banco');
 
@@ -22,9 +23,22 @@ router.get('/distributore/storico', requireRole('distributore'), async (req, res
     titolo: 'Storico ordini',
     contatori,
     filtri,
+    dateScelte: storicoBanco.conDate(filtri),
+    tipiEsporta: esportaStorico.TIPI,
+    linkEsporta: (tipo) => storicoBanco.urlStorico(filtri, { pagina: 1 }).replace('/distributore/storico?', '/distributore/storico/esporta.csv?tipo=' + tipo + '&'),
     link: (modifiche) => storicoBanco.urlStorico(filtri, modifiche),
     ...storico,
   });
+});
+
+// Scarica uno dei file pronti (?tipo=ordini|articoli|clienti), con gli stessi filtri della pagina.
+router.get('/distributore/storico/esporta.csv', requireRole('distributore'), async (req, res) => {
+  const tipo = (esportaStorico.TIPI.find((t) => t.valore === req.query.tipo) || esportaStorico.TIPI[0]).valore;
+  const testo = await esportaStorico.esporta(req.session.user.distributor_id, storicoBanco.leggiFiltri(req.query), tipo);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="storico_${tipo}_${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(testo);
 });
 
 // Dà il dettaglio di una riga dello Storico: un frammento HTML (views/partials/banco/storico_dettaglio.ejs) che la pagina carica al primo clic sulla riga e mette

@@ -4,15 +4,35 @@
   <%- include('../partials/comune/app_head', { titolo }) %>
 </head>
 <body data-loggato="1">
-  <div class="app app-categoria">
-    <%- include('../partials/comune/appbar', { titolo, intestazione: 'Catalogo', indietro: null }) %>
+  <div class="app app-categoria<%= locals.dentroOrdine ? '' : ' app-hero' %>">
+    <%# In cima il nome del servizio, non «Catalogo»: la home è la casa di Flash Delivery (ordini aperti, cosa è in corso, cosa riordinare), il catalogo è una sua parte
+        (richiesta esplicita dell'11/12/2026, docs/aspetto-grafico.md «Home dell'installatore»). %>
+    <% const catalogoOrdine = !!locals.dentroOrdine; %>
+    <% if (!catalogoOrdine) { %>
+      <%# La home si apre con gli articoli attorno al titolo, al posto dell'appbar (12/12/2026, richiesta esplicita). L'immagine è solo decorazione. %>
+      <header class="hero-home">
+        <div class="hero-articoli" aria-hidden="true"></div>
+        <div class="hero-titolo">Flash Delivery</div>
+      </header>
+    <% } else { %>
+      <%- include('../partials/comune/appbar', { titolo, intestazione: catalogoOrdine ? 'Catalogo' : 'Flash Delivery', indietro: catalogoOrdine ? ((Number(locals.carrelloPezzi) || 0) > 0 ? '/carrello' : '/home') : null }) %>
+    <% } %>
 
     <div class="contenuto home-cliente">
+      <%# Ordini aperti («Il materiale sarà in cantiere entro 59 minuti») o chiusi e quando riapre: prima di tutto, perché decide se vale la pena scegliere i pezzi adesso. %>
+      <% if (!catalogoOrdine) { %><%- include('../partials/cliente/servizio_home') %><% } %>
+
+      <%# Un dipendente chiede una modifica: l'avviso porta al punto da cambiare. %>
+      <% if (!catalogoOrdine) { (locals.richiesteDipendenti || []).slice(0, 2).forEach(function (r) { %>
+        <a class="avviso-dipendente" href="<%= r.cosa === 'impresa' ? '/profilo#dati' : '/account/squadra' %>"><span class="punto-rosso"></span><span><strong><%= r.titolo %></strong><small><%= r.testo %></small></span><span aria-hidden="true">›</span></a>
+      <% }); } %>
+
       <%# Richiesta in attesa o ordine in consegna (vuota se non c'è niente): stessi dati dell'icona in basso. %>
-      <%- include('../partials/cliente/stato_home') %>
+      <% if (!catalogoOrdine) { %><%- include('../partials/cliente/stato_home') %><% } %>
+      <%# La posizione presa all'apertura dell'app (11/12/2026, richiesta esplicita). %>
+      <% if (!catalogoOrdine) { %><%- include('../partials/cliente/posizione_home') %><% } %>
 
       <%# Invito a installare l'app sul telefono: nascosto finché il browser non dice che si può (assets/js, "Installa l'app"). %>
-      <%- include('../partials/comune/installa', { variante: 'home' }) %>
 
       <%# Resta fisso sotto l'appbar quando si scorre. %>
       <div class="ricerca-fissa">
@@ -35,6 +55,10 @@
            data-carrello="<%= JSON.stringify(carrello || {}) %>"
            data-pezzi="<%= carrelloPezzi || 0 %>"
            data-icona-vuota="<%= iconaOrdini %>">
+        <%# «I pezzi che ordini di più» (dall'11/12/2026 al posto di «Il tuo ultimo ordine»): solo con articoli ordinati più di 3 pezzi in tutto. Sta dentro
+            #risultati, così durante una ricerca sparisce insieme alle categorie e torna quando si svuota il campo (app.js rimette l'elenco di partenza). %>
+        <%- include('../partials/cliente/piu_ordinati') %>
+
         <div class="griglia-categorie">
           <%# Una parola da 15+ lettere ("Condizionamento") non sta in 110px a 13.5px: scheda con corpo ridotto, invece di spezzarla. %>
           <% const parolaLunga = (nome) => nome.split(/\s+/).some((p) => p.length > 14); %>
@@ -54,11 +78,8 @@
             <span class="nome">Elementi con foto</span>
           </a>
         </div>
-
-        <p class="nota">
-          I prezzi in app sono IVA esclusa. Paghi quando mandi la richiesta; il banco conferma la disponibilità
-          e, se nessuno conferma, il pagamento ti viene rimborsato.
-        </p>
+        <%# La nota su IVA, pagamento e rimborso che stava qui è stata tolta (11/12/2026): in fondo a 15 categorie nessuno la leggeva; le stesse cose le dicono il
+            carrello («+ IVA» sui prezzi, il riepilogo) e la pagina di pagamento. %>
       </div>
     </div>
 
@@ -71,7 +92,20 @@
     </div>
   </div>
 
-  <%- include('../partials/cliente/nav', { attivo: 'home' }) %>
+  <%# All'accesso un solo riquadro, quello della posizione (13/12/2026, richiesta esplicita): niente «Attiva le notifiche» né «Installa l'app» in home; restano in Account. %>
+  <div class="avvisi-popup" data-posizione-popup hidden role="dialog" aria-modal="false" aria-labelledby="posizione-popup-titolo">
+    <span class="avvisi-popup-ico" aria-hidden="true"><%- iconaPosizione %></span>
+    <div class="avvisi-popup-testi">
+      <strong id="posizione-popup-titolo">Attiva la posizione</strong>
+      <span>Così l’indirizzo del cantiere si scrive da solo quando ordini.</span>
+    </div>
+    <div class="avvisi-popup-azioni">
+      <button type="button" class="avvisi-popup-si" data-posizione-popup-consenti>Consenti</button>
+      <button type="button" class="avvisi-popup-no" data-posizione-popup-dopo>Non ora</button>
+    </div>
+  </div>
+
+  <%- include('../partials/cliente/nav', { attivo: 'home', navOrdine: catalogoOrdine }) %>
   <script src="<%= asset('/app.js') %>" defer></script>
 </body>
 </html>

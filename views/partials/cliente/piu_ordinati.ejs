@@ -1,0 +1,43 @@
+<%#
+  «I pezzi che ordini di più» nella home dell'installatore (richiesta esplicita dell'11/12/2026, al posto di «Il tuo ultimo ordine»): una fila di schede che
+  scorre di lato, dal pezzo più ordinato in giù, con i pezzi sommati su tutto lo storico (flusso.piuOrdinati: solo oltre 3 pezzi). Un pezzo non più nel catalogo si vede lo stesso, senza «Aggiungi» (13/12/2026).
+  «Aggiungi» mette 1 pezzo nel carrello: lo script (assets/js, «I pezzi che ordini di più») lo fa senza lasciare la pagina; senza script vale il form
+  (POST /carrello, torna alla home). Un pezzo già nel carrello mostra il contatore «− quantità +» (11/12/2026, richiesta esplicita, al posto di «Nel carrello: N»):
+  i tasti impostano la quantità con /api/carrello/imposta, a 0 il pezzo esce dal carrello e torna «Aggiungi». Senza articoli la scheda non c'è.
+%>
+<% const po = (typeof piuOrdinati !== 'undefined' && Array.isArray(piuOrdinati)) ? piuOrdinati : []; %>
+<% const poCarrello = (typeof carrello !== 'undefined' && carrello) ? carrello : {}; %>
+<% if (po.length) { %>
+  <section class="po-scheda" aria-labelledby="po-occhiello">
+    <div class="po-testa">
+      <h2 class="po-occhiello" id="po-occhiello">I pezzi che ordini di più</h2>
+      <a class="po-tutti" href="/storico">Storico</a>
+    </div>
+    <ul class="po-fila" role="list">
+      <% po.forEach(function (a) { %>
+        <li class="po-voce<%= a.foto ? ' po-con-foto' : '' %>">
+          <%# La foto del prodotto appena c'è (products.foto_url); senza, la scheda resta solo testo. %>
+          <% if (a.foto) { %><img class="po-foto" src="<%= a.foto %>" alt="" loading="lazy" decoding="async"><% } %>
+          <span class="po-nome"><%= a.nome %></span>
+          <span class="po-pezzi">Ordinati <strong><%= a.pezzi %></strong> pz</span>
+          <% if (a.disponibile === false) { %>
+          <span class="po-fuori">Non più nel catalogo</span>
+          <% } else { %>
+          <% const poQta = Number(poCarrello[a.id]) || 0; %>
+          <form class="po-form" method="POST" action="/carrello" data-po-aggiungi="<%= a.id %>"<%= poQta > 0 ? ' hidden' : '' %>>
+            <input type="hidden" name="modo" value="aggiungi">
+            <input type="hidden" name="quantita_<%= a.id %>" value="1">
+            <input type="hidden" name="ritorno" value="/home">
+            <button type="submit" class="po-btn" aria-label="Aggiungi al carrello: <%= a.nome %>"><span aria-hidden="true">+</span> Aggiungi</button>
+          </form>
+          <div class="po-qta" data-po-qta="<%= a.id %>"<%= poQta > 0 ? '' : ' hidden' %>>
+            <button type="button" class="po-qta-btn" data-po-meno aria-label="Un pezzo in meno: <%= a.nome %>">−</button>
+            <span class="po-qta-num" data-po-numero aria-live="polite"><%= poQta %></span>
+            <button type="button" class="po-qta-btn" data-po-piu aria-label="Un pezzo in più: <%= a.nome %>">+</button>
+          </div>
+          <% } %>
+        </li>
+      <% }); %>
+    </ul>
+  </section>
+<% } %>

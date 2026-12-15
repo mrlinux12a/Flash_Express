@@ -30,10 +30,10 @@
       <h2 class="mc-titolo" id="mc-titolo">Materiale ordinato</h2>
       <div class="mc-filtri-mesi">
         <nav class="mc-seg" aria-label="Periodo">
+          <a class="mc-seg-voce<%= m.mese === 'tutto' ? ' attiva' : '' %>" href="<%= link({ mese: 'tutto' }) %>"<%- voceCorrente(m.mese === 'tutto') %>>Tutto</a>
           <% m.mesiRecenti.forEach(function (x) { %>
             <a class="mc-seg-voce<%= m.mese === x.chiave ? ' attiva' : '' %>" href="<%= link({ mese: x.chiave }) %>"<%- voceCorrente(m.mese === x.chiave) %>><%= x.titolo %></a>
           <% }); %>
-          <a class="mc-seg-voce<%= m.mese === 'tutto' ? ' attiva' : '' %>" href="<%= link({ mese: 'tutto' }) %>"<%- voceCorrente(m.mese === 'tutto') %>>Tutto</a>
         </nav>
         <% if (m.mesiAltri.length) { %>
           <form class="mc-altri" method="get" action="<%= base %>#materiale">
@@ -92,9 +92,10 @@
               <td class="mc-c-qta"><span class="mc-qta"><%= a.quantita %>×</span></td>
               <td>
                 <div class="mc-art-riga">
+                  <% if (a.foto) { %><img class="art-foto" src="<%= a.foto %>" alt="" width="44" height="44" loading="lazy"><% } %>
                   <div class="mc-art"><%= a.nome %></div>
                   <div class="mc-cod">
-                    <% if (a.codice) { %>Cod. <%= a.codice %> · <% } %><%= a.prezziDiversi ? 'prezzi diversi' : '€ ' + euro(a.cad) + ' cad.' %><span class="mc-negli-sub"> · <%= negli %></span>
+                    <% if (a.codice) { %><b>Cod. <%= a.codice %></b> · <% } %><%= a.prezziDiversi ? 'prezzi diversi' : '€ ' + euro(a.cad) + ' cad.' %><span class="mc-negli-sub"> · <%= negli %></span>
                   </div>
                 </div>
               </td>
@@ -134,6 +135,7 @@
                     <td class="mc-c-qta"><span class="mc-qta"><%= r.quantita %>×</span></td>
                     <td>
                       <div class="mc-art-riga">
+                        <% if (r.foto) { %><img class="art-foto" src="<%= r.foto %>" alt="" width="44" height="44" loading="lazy"><% } %>
                         <div class="mc-art"><%= r.nome %></div>
                         <div class="mc-cod"><% if (r.codice) { %>Cod. <%= r.codice %><% } %><span class="mc-cad-sub"><%= r.codice ? ' · ' : '' %>€ <%= euro(r.cad) %> cad.</span></div>
                       </div>

@@ -34,7 +34,7 @@
         <div class="card card-fitta">
           <% punti.filter(function (p) { return p.distributore === insegna; }).forEach(function (p) { %>
             <div class="riga-lista">
-              <span class="icona"><%- iconaNegozio %></span>
+              <%- logoOIcona(p.distributore, 'icona') %>
               <span class="corpo">
                 <span class="etichetta"><%= p.nome %></span>
                 <span class="dettaglio"><%= p.indirizzo %> — <%= p.cap %> <%= p.citta %> (<%= p.provincia %>)</span>

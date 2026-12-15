@@ -1,0 +1,51 @@
+<%#
+  «Cosa paghi e a chi» nella pagina di pagamento (11/12/2026, richiesta esplicita: prima stava nel carrello, ora è il passo dopo «Paga e invia richiesta»).
+  Riceve `vista` (flusso.riepilogoCarrello(righe).vista) e le icone; senza `vista` non disegna niente (per esempio nel reinvio di una richiesta).
+%>
+<% if (typeof vista !== 'undefined' && vista) { %>
+<%# COSA PAGHI E A CHI: due riquadri. "Consegna in cantiere" si paga ORA in app (corriere fisso + servizio con l'IVA dentro); "Materiale" si paga
+    DOPO a BOREA (merce a prezzo del distributore + RAEE + IVA). Ogni importo è già calcolato (pricing.dividiTotale) e scritto come testo
+    in `vista`: i `[data-riep]` li riscrive assets/js quando cambia una quantità, con le stesse chiavi. %>
+<%
+  // Il nome del distributore di riferimento (già letto per il menu del profilo): "BOREA SRL" -> "BOREA". Senza nome: "al banco".
+  const nomeDitta = fmt.nomeCommerciale((typeof profiloCliente !== 'undefined' && profiloCliente && profiloCliente.distributore) || '');
+  const tiFattura = nomeDitta || 'il banco';
+%>
+<div class="card cp-card" data-cosa-paghi>
+  <h2 class="cp-titolo">Cosa paghi e a chi</h2>
+
+  <section class="cp-riquadro cp-ora" aria-labelledby="cp-ora-titolo">
+    <div class="cp-testa">
+      <span class="cp-ico" aria-hidden="true"><%- iconaFurgone %></span>
+      <strong class="cp-nome" id="cp-ora-titolo">Consegna in cantiere</strong>
+    </div>
+    <p class="cp-sotto">Il nostro servizio: è quello che paghi ora, con questo pagamento.</p>
+    <dl class="cp-righe">
+      <div class="cp-riga"><dt><span class="cp-et">Corriere</span> <span class="cp-sp">· costo fisso</span></dt><dd>€ <span data-riep="app_corriere"><%= vista.app_corriere %></span></dd></div>
+      <%# Il servizio si paga con l'IVA già dentro (23/10/2026, richiesta esplicita): niente riga IVA sotto. %>
+      <div class="cp-riga"><dt><span class="cp-et">Servizio</span> <span class="cp-sp">· <% if (vista.servizio_fisso) { %>fisso, materiale oltre 50 € (merce € <span data-riep="banco_merce"><%= vista.banco_merce %></span>)<% } else { %><span data-riep="servizio_pct"><%= vista.servizio_pct %></span>% della merce (€ <span data-riep="banco_merce"><%= vista.banco_merce %></span>) + IVA<% } %></span></dt><dd>€ <span data-riep="app_servizio"><%= vista.app_servizio %></span></dd></div>
+    </dl>
+    <div class="cp-totale"><span>Totale da pagare ora<span class="cp-sp cp-nota-iva">IVA inclusa</span></span><strong>€ <span data-riep="app_totale"><%= vista.app_totale %></span></strong></div>
+  </section>
+
+  <section class="cp-riquadro cp-dopo" aria-labelledby="cp-dopo-titolo">
+    <div class="cp-testa">
+      <% if (typeof logoOIcona === 'function') { %><%- logoOIcona(nomeDitta, 'cp-ico') %><% } else { %><span class="cp-ico" aria-hidden="true"><%- iconaNegozio %></span><% } %>
+      <strong class="cp-nome" id="cp-dopo-titolo">Materiale</strong>
+    </div>
+    <%# Del materiale si mostra solo il totale (11/12/2026, richiesta esplicita): in app si paga SOLO la consegna, il materiale lo paga al distributore con la fatturazione classica. %>
+    <p class="cp-sotto">Non lo paghi in app: lo paghi a <%= tiFattura %> con la fatturazione classica, secondo le tue condizioni di pagamento.</p>
+    <details class="cp-dett">
+      <summary>Vedi il dettaglio del materiale</summary>
+      <dl class="cp-righe">
+        <div class="cp-riga"><dt><span class="cp-et">Merce</span> <span class="cp-sp">· prezzo del distributore, <span data-riep="articoli"><%= vista.articoli %></span></span></dt><dd>€ <span data-riep="banco_merce"><%= vista.banco_merce %></span></dd></div>
+        <div class="cp-riga" data-riga-raee<%= vista.con_raee ? '' : ' hidden' %>><dt><span class="cp-et">Contributo RAEE</span></dt><dd>€ <span data-riep="banco_raee"><%= vista.banco_raee %></span></dd></div>
+        <div class="cp-riga"><dt><span class="cp-et">IVA <span data-riep="iva_pct"><%= vista.iva_pct %></span>%</span> <span class="cp-sp">· su € <span data-riep="banco_imponibile"><%= vista.banco_imponibile %></span></span></dt><dd>€ <span data-riep="banco_iva"><%= vista.banco_iva %></span></dd></div>
+      </dl>
+    </details>
+    <div class="cp-totale"><span>Totale materiale<span class="cp-sp cp-nota-iva">IVA inclusa</span></span><strong>€ <span data-riep="banco_totale"><%= vista.banco_totale %></span></strong></div>
+  </section>
+
+  <div class="cp-spesa"><span>Totale</span><span>€ <span data-riep="spesa"><%= vista.spesa %></span></span></div>
+</div>
+<% } %>

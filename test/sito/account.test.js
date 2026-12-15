@@ -18,7 +18,7 @@ const erroriCampo = (t) => [...t.matchAll(/<p class="acc-hint"[^>]*>([^<]*)<\/p>
 test('login: link "Password dimenticata?" e avvisi dopo il cambio password o l\'eliminazione (solo frasi nostre, mai testo dall\'indirizzo)', async () => {
   biscotti.cookie = '';
   let t = await (await chiedi('/login')).text();
-  assert.match(t, /<p class="acc-dimenticata"><a href="\/password-dimenticata">Password dimenticata\?<\/a><\/p>/);
+  assert.match(t, /<a href="\/password-dimenticata">Password dimenticata\?<\/a>/);
   assert.doesNotMatch(t, /acc-avviso/);
   t = await (await chiedi('/login?avviso=password')).text();
   assert.match(t, /<div class="acc-avviso" role="status">Password cambiata\. Accedi con quella nuova\.<\/div>/);
@@ -169,7 +169,7 @@ test('elimina account dal sito: spiega cosa si cancella e cosa resta, chiede la 
   try {
     // la scheda nel profilo porta alla pagina di conferma
     let t = await (await chiedi('/profilo')).text();
-    assert.match(t, /<a class="an-elimina" href="\/profilo\/elimina">Elimina account…<\/a>/);
+    assert.match(t, /<a class="an-elimina" href="\/profilo\/elimina">Sì, voglio eliminarlo<\/a>/);
 
     let r = await chiedi('/profilo/elimina');
     assert.equal(r.status, 200);

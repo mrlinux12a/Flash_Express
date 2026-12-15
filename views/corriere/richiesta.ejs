@@ -51,6 +51,7 @@
         <h2 class="cor-tappa-titolo"><%= c.zona || 'Cantiere' %></h2>
         <p class="cor-tappa-indirizzo"><%= c.indirizzo %></p>
         <% if (c.installatore) { %><p class="cor-tappa-sotto"><span aria-hidden="true"><%- iconaPersona %></span><%= c.installatore %></p><% } %>
+        <% if (c.note_consegna) { %><p class="cor-tappa-nota cor-nota-consegna"><span aria-hidden="true"><%- iconaPosizione %></span><span><strong>Note di consegna:</strong> <%= c.note_consegna %></span></p><% } %>
         <% if (c.note) { %><p class="cor-tappa-nota"><span aria-hidden="true"><%- iconaNota %></span><%= c.note %></p><% } %>
         <div class="cor-dati cor-dati-piccoli">
           <div class="cor-dato"><strong><%= durata(richiesta.al_cantiere.minuti) %></strong><span>dal banco al cantiere</span></div>

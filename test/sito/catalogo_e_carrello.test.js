@@ -10,6 +10,16 @@ const {
   banchiAttiviProva, biscotti, catalogo, chiedi, erroriServer, form, json, nominatim, posizioniProva, radice, registro, storico,
 } = aiuti;
 
+// La pagina del carrello più il riquadro «Cosa paghi e a chi», che dall'11/12/2026 sta nella pagina di pagamento (partials/cliente/cosa_paghi.ejs): si rende
+// con i conti che dà /api/carrello/imposta (`riepilogo`), così le prove sui numeri leggono le stesse voci di prima.
+async function carrelloERiquadro(riepilogo) {
+  const ejs = require('ejs');
+  const carrelloHtml = await (await chiedi('/carrello')).text();
+  const riquadro = await ejs.renderFile(path.join(radice, 'views', 'partials', 'cliente', 'cosa_paghi.ejs'),
+    { ...require(path.join(radice, 'src', 'comune', 'icone')), fmt: require(path.join(radice, 'src', 'comune', 'format')), vista: riepilogo, profiloCliente: { distributore: 'BOREA SRL' } });
+  return carrelloHtml + riquadro;
+}
+
 // Si comincia già entrati come installatore: le prime prove contano su una sessione aperta (nel file unico di prima la lasciavano le prove di accesso).
 test.before(async () => { await chiedi('/login', form({ username: 'prova', password: 'password-di-prova' })); });
 
@@ -42,7 +52,7 @@ test('posizione di consegna: l\'indirizzo del carrello parte VUOTO, due modi per
   // L'indirizzo è a campi (10/11/2026): indirizzo, numero civico, interno, CAP, città (tutti obbligatori); `destinazione` resta solo come campo nascosto
   assert.match(t, /<input type="hidden" id="destinazione" name="destinazione" value="" data-ind-riga>/);
   for (const [nome, segnaposto] of [['indirizzo', 'Indirizzo \\(via, piazza…\\)'], ['civico', 'Numero civico'], ['interno', 'Interno'], ['cap', 'CAP'], ['citta', 'Città']]) {
-    assert.match(t, new RegExp('<input type="text" name="' + nome + '" value=""[^>]*data-ind-campo="' + nome + '"\\s+placeholder="' + segnaposto + '"'), 'campo ' + nome + ' vuoto, col titolo sbiadito');
+    assert.match(t, new RegExp('<input type="text" name="' + nome + '" value=""[^>]*data-ind-campo="' + nome + '"(?: data-vie| data-comuni)?\\s+placeholder="' + segnaposto + '"'), 'campo ' + nome + ' vuoto, col titolo sbiadito');
   }
   for (const nome of ['indirizzo', 'civico', 'interno', 'cap', 'citta']) {
     assert.match(t, new RegExp('<input type="text" name="' + nome + '" value="" required'), nome + ' obbligatorio');
@@ -240,23 +250,35 @@ test('carrello: pagina con articoli e totali', async () => {
 test('carrello: "Cosa paghi e a chi" — Consegna in cantiere (ORA, in app) e Materiale (DOPO a BOREA), a prezzo del banco: i numeri della specifica', async () => {
   await chiedi('/carrello/svuota', { method: 'POST' });
   await chiedi('/api/carrello/imposta', json({ id: 3, qty: 1 }));
-  await chiedi('/api/carrello/imposta', json({ id: 4, qty: 1 }));
-  const t = await (await chiedi('/carrello')).text();
+  const d = await (await chiedi('/api/carrello/imposta', json({ id: 4, qty: 1 }))).json();
+  // Dall'11/12/2026 il riquadro sta nella pagina di pagamento (partials/cliente/cosa_paghi.ejs): si rende con i conti che dà l'API e si legge insieme al carrello.
+  const carrelloHtml = await (await chiedi('/carrello')).text();
+  assert.doesNotMatch(carrelloHtml, /cp-riquadro/, 'nel carrello il riquadro completo non c\'è più');
+  // nel carrello resta la versione compatta (11/12/2026): materiale, commissione, consegna, totale e quanto si paga ora
+  assert.match(carrelloHtml, /<h2 class="cs-titolo" id="cs-titolo">Quando paghi<\/h2>/);
+  assert.match(carrelloHtml, /Il costo dipende dalla zona in cui ti trovi\./);
+  assert.match(carrelloHtml, /data-totale-riga="3">€ 54,50<\/span><span class="art-totale-iva">IVA esclusa<\/span>/);
+  assert.match(carrelloHtml, /Commissione di servizio <span class="cs-iva">\(IVA incl\.\)/);
+  assert.match(carrelloHtml, /Costo di consegna/);
+  const ejs = require('ejs');
+  const riquadro = await ejs.renderFile(path.join(radice, 'views', 'partials', 'cliente', 'cosa_paghi.ejs'),
+    { ...require(path.join(radice, 'src', 'comune', 'icone')), fmt: require(path.join(radice, 'src', 'comune', 'format')), vista: d.riepilogo, profiloCliente: { distributore: 'BOREA SRL' } });
+  const t = carrelloHtml + riquadro;
   const riep = (chiave) => [...t.matchAll(new RegExp('data-riep="' + chiave + '">([^<]*)<', 'g'))].map((m) => m[1]);
 
   // le righe mostrano il PREZZO DEL BANCO (niente 10%), e il loro totale è netto × quantità
-  assert.match(t, /<div class="art-prezzo">€ 54,50 cad\. · IVA esclusa · prezzo del banco<\/div>/);
+  assert.match(t, /<div class="art-prezzo">€ 54,50 cad\. · IVA esclusa · prezzo del distributore<\/div>/);
   assert.match(t, /data-totale-riga="3">€ 54,50</);
   assert.match(t, /data-totale-riga="4">€ 10,00</);
   assert.doesNotMatch(t, /59,95|11,00/, 'il prezzo col 10% non si vede più');
 
   // A) la paghi ora: corriere 5,00 + servizio con l'IVA dentro 7,87 (10% di 64,50 = 6,45, più IVA) = 12,87; nessuna riga IVA a parte
   assert.match(t, /<section class="cp-riquadro cp-ora"/);
-  assert.match(t, /<span class="cp-badge cp-badge-ora">Paghi ora<\/span>/);
-  assert.match(t, /Il nostro servizio: lo addebitiamo quando premi "Paga e invia richiesta"./);
-  assert.deepEqual(riep('app_corriere'), ['5,00']);
-  assert.deepEqual(riep('app_servizio'), ['7,87']);
-  assert.deepEqual(riep('app_totale'), ['12,87', '12,87'], 'nel riquadro e nella barra');
+  assert.doesNotMatch(t, /cp-badge/, 'niente etichette «Paghi ora» / «Paghi dopo a …» (11/12/2026)');
+  assert.match(t, /Il nostro servizio: è quello che paghi ora, con questo pagamento\./);
+  assert.deepEqual(riep('app_corriere'), ['5,00', '5,00'], 'nel carrello compatto e nel riquadro');
+  assert.deepEqual(riep('app_servizio'), ['7,87', '7,87']);
+  assert.deepEqual(riep('app_totale'), ['12,87', '12,87', '12,87'], 'carrello compatto, barra e riquadro');
   assert.match(t, /Servizio<\/span> <span class="cp-sp">· <span data-riep="servizio_pct">10<\/span>% della merce \(€ <span data-riep="banco_merce">64,50<\/span>\) \+ IVA<\/span>/);
   assert.match(t, /Totale da pagare ora<span class="cp-sp cp-nota-iva">IVA inclusa<\/span>/);
   // richiesta esplicita del 23/10/2026: il servizio ha l'IVA dentro, nel riquadro "paghi ora" non c'è più la riga IVA (resta quella del materiale)
@@ -265,20 +287,19 @@ test('carrello: "Cosa paghi e a chi" — Consegna in cantiere (ORA, in app) e Ma
   assert.deepEqual(riep('iva_pct'), ['22'], 'una sola riga IVA in pagina: quella del materiale');
 
   // B) la paghi dopo a BOREA: merce 64,50 (= somma delle righe) + IVA 14,19 = 78,69; nessun RAEE
-  assert.match(t, /<span class="cp-badge cp-badge-dopo">Paghi dopo (a [^<]+|al banco)<\/span>/);
-  assert.match(t, /Non lo paghi ora: te lo fattura [^<]+\./);
+  assert.match(t, /Non lo paghi in app: lo paghi a [^<]+ con la fatturazione classica, secondo le tue condizioni di pagamento\./);
   assert.deepEqual(riep('banco_merce'), ['64,50', '64,50']);
   assert.deepEqual(riep('articoli'), ['2 articoli']);
   assert.deepEqual(riep('banco_imponibile'), ['64,50']);
   assert.deepEqual(riep('banco_iva'), ['14,19']);
-  assert.deepEqual(riep('banco_totale'), ['78,69']);
+  assert.deepEqual(riep('banco_totale'), ['78,69', '78,69']);
   assert.match(t, /<div class="cp-riga" data-riga-raee hidden>/, 'senza RAEE la riga c\'è ma è nascosta');
   // C) spesa complessiva = i due totali
-  assert.deepEqual(riep('spesa'), ['91,56']);
+  assert.deepEqual(riep('spesa'), ['91,56', '91,56']);
   assert.equal(Math.round((12.87 + 78.69) * 100) / 100, 91.56);
   // la barra: "Paghi ora · consegna" e l'importo addebitato
   assert.match(t, /<span class="bp-label">Paghi ora · consegna<\/span>\s*<span class="bp-importo">€ <span data-riep="app_totale">12,87<\/span>/);
-  assert.match(t, /<span>Se nessun banco accetta, ti rimborsiamo<\/span>/);
+  assert.doesNotMatch(t, /ti rimborsiamo/, 'frase del rimborso tolta (11/12/2026)');
   // ordine minimo: 64,50 di merce ≥ 33
   assert.match(t, /data-minimo-avviso hidden>/);
   assert.doesNotMatch(t, /data-btn-paga disabled/);
@@ -289,19 +310,19 @@ test('carrello: "Cosa paghi e a chi" — Consegna in cantiere (ORA, in app) e Ma
 
 test('carrello: l\'articolo con RAEE — il contributo sta solo nel Materiale (con la sua IVA), mai nella consegna', async () => {
   await chiedi('/carrello/svuota', { method: 'POST' });
-  await chiedi('/api/carrello/imposta', json({ id: 5, qty: 2 }));
-  const t = await (await chiedi('/carrello')).text();
+  const d = await (await chiedi('/api/carrello/imposta', json({ id: 5, qty: 2 }))).json();
+  const t = await carrelloERiquadro(d.riepilogo);
   const riep = (chiave) => [...t.matchAll(new RegExp('data-riep="' + chiave + '">([^<]*)<', 'g'))].map((m) => m[1]);
   // merce 200,00 (2 × 100) + RAEE 5,00 = 205,00 → IVA 45,10 → materiale 250,10
   assert.match(t, /<div class="cp-riga" data-riga-raee><dt><span class="cp-et">Contributo RAEE<\/span><\/dt><dd>€ <span data-riep="banco_raee">5,00<\/span>/);
   assert.deepEqual(riep('banco_merce'), ['200,00', '200,00']);
   assert.deepEqual(riep('banco_imponibile'), ['205,00']);
   assert.deepEqual(riep('banco_iva'), ['45,10']);
-  assert.deepEqual(riep('banco_totale'), ['250,10']);
+  assert.deepEqual(riep('banco_totale'), ['250,10', '250,10']);
   // in app: corriere 5 + servizio 20 (10% di 200, senza RAEE) con la sua IVA = 24,40 → 29,40
-  assert.deepEqual(riep('app_servizio'), ['24,40']);
-  assert.deepEqual(riep('app_totale'), ['29,40', '29,40']);
-  assert.deepEqual(riep('spesa'), ['279,50']); // 29,40 + 250,10
+  assert.deepEqual(riep('app_servizio'), ['24,40', '24,40']);
+  assert.deepEqual(riep('app_totale'), ['29,40', '29,40', '29,40']);
+  assert.deepEqual(riep('spesa'), ['279,50', '279,50']); // 29,40 + 250,10
   await chiedi('/carrello/svuota', { method: 'POST' });
 });
 
@@ -337,8 +358,8 @@ test('carrello dal vivo: /api/carrello/imposta restituisce tutte le voci già pr
   assert.equal(r.totali.materiale_banco, 145.18);
   assert.equal(r.totali.totale_ivato, 164.7);
   assert.equal(r.pezzi, 3);
-  // la pagina ricaricata dice le stesse cose: le voci sono le stesse, scritte dalla stessa funzione
-  const t = await (await chiedi('/carrello')).text();
+  // la pagina ricaricata (e il riquadro del pagamento) dicono le stesse cose: le voci sono le stesse, scritte dalla stessa funzione
+  const t = await carrelloERiquadro(r.riepilogo);
   for (const chiave of ['app_totale', 'app_servizio', 'banco_totale', 'spesa', 'banco_iva', 'banco_merce']) {
     assert.equal((t.match(new RegExp('data-riep="' + chiave + '">([^<]*)<')) || [])[1], r.riepilogo[chiave], chiave);
   }
@@ -350,25 +371,51 @@ test('carrello dal vivo: /api/carrello/imposta restituisce tutte le voci già pr
   await chiedi('/carrello/svuota', { method: 'POST' });
 });
 
-test('profilo: scheda "Sul telefono" con installazione (sempre disponibile, senza ×) e avvisi del browser', async () => {
-  const t = await (await chiedi('/profilo')).text();
-  assert.match(t, /<h2 class="an-titolo">Sul telefono<\/h2>/);
-  assert.match(t, /<section class="installa installa-profilo" data-installa data-installa-sempre hidden/);
-  assert.doesNotMatch(t.slice(t.indexOf('Sul telefono')), /data-installa-chiudi/, 'nel profilo non scompare mai');
-  assert.match(t, /data-notifiche-stato>Ricevi un avviso quando un banco risponde alla tua richiesta\.<\/div>/);
+// Dall'11/12/2026 il Profilo non ha più «Sul telefono» né «Distributore di riferimento»: avvisi e localizzazione sono in Account › Notifiche.
+test('profilo: niente «Sul telefono» né «Distributore di riferimento»; Account › Notifiche, Localizzazione e Lingua', async () => {
+  const p = await (await chiedi('/profilo')).text();
+  assert.doesNotMatch(p, /Sul telefono|data-abilita-notifiche|Distributore di riferimento/);
+  const t = await (await chiedi('/account/notifiche')).text();
+  assert.match(t, /<h2 class="an-titolo">Avvisi sul telefono<\/h2>/);
   // un interruttore on/off, niente "Prova" né notifica di prova
-  assert.match(t, /<button type="button" class="ab-switch" role="switch" aria-checked="false" aria-label="Avvisi sul telefono" data-abilita-notifiche>/);
+  assert.match(t, /<button type="button" class="ab-switch" role="switch" aria-checked="false" aria-label="Notifiche sul telefono" data-abilita-notifiche /);
   assert.doesNotMatch(t, /data-prova-notifica/);
   // permesso negato dal telefono: riquadro giallo con i passi (nascosto finché serve, lo riempie app.js)
   assert.match(t, /<div class="an-blocco-notifiche" data-notifiche-blocco hidden role="note">[\s\S]*data-notifiche-passi><\/span>/);
+  // la localizzazione ha la sua pagina (11/12/2026): nascosta finché lo script non conosce il permesso; e c'è «Lingua»
+  assert.doesNotMatch(t, /data-posizione-scheda/);
+  const loc = await (await chiedi('/account/localizzazione')).text();
+  assert.match(loc, /<h2 class="an-titolo">Localizzazione<\/h2>/);
+  assert.match(loc, /data-posizione-scheda hidden/);
+  const lingua = await (await chiedi('/account/lingua')).text();
+  assert.match(lingua, /<div class="an-valore">Italiano<\/div>/);
+  const acc = await (await chiedi('/account')).text();
+  assert.match(acc, /href="\/account\/localizzazione"/);
+  assert.match(acc, /href="\/account\/lingua"/);
   const js = await (await chiedi('/app.js')).text();
   assert.match(js, /addEventListener\('visibilitychange', controllaPermessoTornando\)/);
+  // in home un solo riquadro, quello della posizione (13/12/2026): quello delle notifiche non c'è più
+  const home = await (await chiedi('/home')).text();
+  assert.doesNotMatch(home, /data-avvisi-popup/);
+  assert.match(home, /<div class="avvisi-popup" data-posizione-popup hidden/);
 });
 
-test('menu del profilo (cliente): niente voce "Notifiche"', async () => {
-  const t = await (await chiedi('/home')).text();
-  assert.match(t, /La mia anagrafica/);
-  assert.match(t, /Storico ordini/);
+// Dall'11/12/2026 il menu del profilo (cerchio in alto) non c'è più: le sue voci stanno nella scheda «Account» della barra in basso.
+test('scheda «Account» (cliente): le voci del vecchio menu, niente voce "Notifiche"; la barra ha la scheda Account e l\'appbar niente cerchio', async () => {
+  const home = await (await chiedi('/home')).text();
+  assert.match(home, /<a href="\/account" data-scheda="account" class="">/);
+  assert.doesNotMatch(home, /data-menu-apri|id="menu-profilo"/);
+  const t = await (await chiedi('/account')).text();
+  assert.match(t, /Ciao, /);
+  assert.match(t, /href="\/profilo"[\s\S]*La mia anagrafica/);
+  assert.match(t, /href="\/storico"[\s\S]*Storico ordini/);
+  assert.match(t, /href="\/account\/notifiche"/);
+  assert.match(t, /data-installa-sempre hidden/, 'Installa l\'app sta in Account');
+  assert.doesNotMatch(t, /cliente di |profilo#accesso/, 'né «cliente di …» né la voce Password');
+  assert.match(t, /href="\/privacy"/);
+  assert.match(t, /<form method="POST" action="\/logout"/);
+  assert.doesNotMatch(t, /href="\/profilo\/elimina"/, '«Elimina account» sta solo in «La mia anagrafica»');
+  assert.match(t, /<a href="\/account" data-scheda="account" class="attivo">/);
   assert.doesNotMatch(t, /href="\/notifiche"/);
 });
 
@@ -470,7 +517,7 @@ test('carrello: con TUTTI i banchi chiusi (orari) il pulsante dice quando riapre
     t = await (await chiedi('/carrello')).text();
     assert.match(t, /<button class="btn-paga" type="submit" form="form-invia" data-btn-paga >Paga e invia richiesta<\/button>/);
     assert.doesNotMatch(t, /btn-paga-chiuso|data-banco-chiuso|cc-chiuso/);
-    assert.match(t, /Se nessun banco accetta, ti rimborsiamo/);
+    assert.doesNotMatch(t, /ti rimborsiamo/);
 
     // aperto ma sta per chiudere: striscia sopra la barra di pagamento ("Ancora 9 min per inviare: alle HH:MM chiudiamo"), il pulsante resta quello di sempre.
     // Gli orari si costruiscono sull'ora di Roma di adesso (chiude fra 9 minuti): vicino alla mezzanotte non si può, e quel pezzo si salta.
@@ -510,4 +557,21 @@ test('carrello: con TUTTI i banchi chiusi (orari) il pulsante dice quando riapre
 
 test('nessun errore inatteso nel log del server durante le prove', () => {
   assert.deepEqual(erroriServer, []);
+});
+
+test('«+ Aggiungi pezzi» del carrello apre il catalogo dentro l\'ordine (/catalogo), non la home (11/12/2026)', async () => {
+  await chiedi('/carrello/svuota', { method: 'POST' });
+  await chiedi('/api/carrello/imposta', json({ id: 3, qty: 1 }));
+  const carrello = await (await chiedi('/carrello')).text();
+  assert.match(carrello, /<a class="link-aggiungi link-aggiungi-sotto" href="\/catalogo" data-apri-catalogo>\+ Aggiungi pezzi<\/a>/);
+  // il catalogo si apre in un foglio sopra il carrello (11/12/2026): il riquadro c'è, vuoto finché non si apre
+  assert.match(carrello, /<div class="cat-foglio" data-catalogo-foglio hidden[\s\S]*<iframe title="Catalogo" loading="lazy"><\/iframe>/);
+  const r = await chiedi('/catalogo');
+  assert.equal(r.status, 200);
+  const t = await r.text();
+  assert.match(t, /Cosa ti serve\?/, 'stessa ricerca della home');
+  assert.doesNotMatch(t, /servizio-slot|stato-home-slot|data-carrello-invito/, 'niente striscia, niente ordini in corso, niente invito');
+  assert.match(t, /data-nav-carrello>/, 'la scheda «Carrello» si vede nella barra in basso');
+  assert.match(t, /href="\/carrello"[^>]*aria-label="Indietro"|aria-label="Indietro"[^>]*href="\/carrello"/, 'la freccia torna al carrello');
+  await chiedi('/carrello/svuota', { method: 'POST' });
 });

@@ -177,9 +177,10 @@ async function ordineDelCorriere(ordineId, corriereId) {
   const r = await db
     .prepare(
       `SELECT o.*, rr.consegna_minuti_stimati AS stimati_risposta, rr.consegna_km, rr.corriere_km,
-              u.ragione_sociale AS installatore
+              u.ragione_sociale AS installatore, rq.note_consegna
          FROM orders o
          JOIN users u ON u.id = o.cliente_id
+         LEFT JOIN requests rq ON rq.id = o.request_id
          LEFT JOIN request_responses rr ON rr.request_id = o.request_id AND rr.distributor_id = o.distributor_id AND rr.corriere_id = o.corriere_id
         WHERE o.id = ? AND o.corriere_id = ?`
     )
@@ -220,6 +221,8 @@ async function consegnaJson(r) {
       indirizzo: cantiere.indirizzo,
       telefono: cantiere.telefono || '',
       note: (r.note || '').trim(),
+      // «Note di consegna» dell'installatore, per il corriere (11/12/2026).
+      note_consegna: (r.note_consegna || '').trim(),
     },
     al_banco: { minuti: Number(r.corriere_minuti) || 0, km: kmBanco },
     al_cantiere: { minuti: minutiTragitto, km: kmTragitto },
@@ -260,7 +263,7 @@ const SELEZIONE_RICHIESTA = `
   SELECT rr.id, rr.request_id, rr.distributor_id, rr.esito, rr.corriere_stato, rr.corriere_id,
          rr.consegna_minuti_stimati, rr.consegna_km,
          EXTRACT(EPOCH FROM (NOW() - rr.risposto_il))::int AS secondi_fa,
-         rq.cliente_id, rq.destinazione, rq.note, rq.stato AS stato_richiesta, rq.scade_il > NOW() AS aperta,
+         rq.cliente_id, rq.destinazione, rq.note, rq.note_consegna, rq.stato AS stato_richiesta, rq.scade_il > NOW() AS aperta,
          u.ragione_sociale AS installatore
     FROM request_responses rr
     JOIN requests rq ON rq.id = rr.request_id
@@ -358,6 +361,7 @@ async function dettaglioRichiesta(corriereId, rispostaId, pos) {
       indirizzo: cantiere.indirizzo,
       zona: zonaDaIndirizzo(cantiere.indirizzo),
       note: (r.note || '').trim(),
+      note_consegna: (r.note_consegna || '').trim(), // «Note di consegna» dell'installatore (11/12/2026)
     },
     // Due tappe, ognuna col suo link: 1) da dove sei adesso al banco (senza partenza: la prende il telefono), 2) dal banco al cantiere (il corriere non ha ancora
     // ritirato, quindi la seconda parte dal banco). `percorso` (banco → cantiere) resta per chi lo usava.

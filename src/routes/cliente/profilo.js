@@ -6,10 +6,17 @@ const format = require('../../comune/format');
 const utenti = require('../../logica/account/utenti');
 const anagrafiche =require('../../logica/account/anagrafiche');
 const passwordAccount = require('../../logica/account/password_account');
+const modifica = require('../../logica/account/modifica_profilo');
+const codiceTelefono = require('../../logica/account/codice_telefono');
+const { erroriNuovaPassword } = require('../../logica/account/password');
+const { eLocale } = require('../../comune/url_sito');
+
 const account = require('../../logica/account/account');
 const tokenApp = require('../../logica/account/token_app');
 const { accessoBloccato, registraAccessoFallito, accessoRiuscito } = require('../../logica/account/limite_login');
 
+const stripePagamenti = require('../../logica/pagamenti/stripe_pagamenti');
+const { urlBase } = require('../../comune/url_sito');
 const router = creaRouter();
 
 // ---------- Profilo del cliente ----------
@@ -19,7 +26,16 @@ const router = creaRouter();
 async function paginaProfilo(req, res, extra = {}) {
   const cliente = await utenti.utentePerId(req.session.user.id);
   const legami = await anagrafiche.legamiDelCliente(cliente.id);
+  // Le carte aziendali: null se i pagamenti veri sono spenti (la scheda non compare), 'errore' se Stripe non risponde.
+  let carte = null;
+  if (stripePagamenti.pagaConStripe()) {
+    carte = await stripePagamenti.carteSalvate(cliente.id).catch((e) => {
+      console.warn('[stripe] carte non lette: ' + e.message);
+      return 'errore';
+    });
+  }
   res.status(extra.stato || 200).render('cliente/profilo', {
+    carte,
     titolo: 'La mia anagrafica',
     cliente,
     legami,
@@ -29,11 +45,62 @@ async function paginaProfilo(req, res, extra = {}) {
     // Scheda "Accesso": errori del cambio password (aprono il modulo) e messaggio dopo averla cambiata (?ok=password).
     erroriPassword: extra.erroriPassword || {},
     passwordCambiata: !extra.erroriPassword && req.query.ok === 'password',
+    // Password iniziale da cambiare (anagrafiche importate, 11/12/2026): la scheda «Accesso» è aperta e lo dice.
+    primoAccesso: !!req.session.user.deve_cambiare_password,
+    // Modifiche dei dati (12/12/2026): quale scheda è andata male (resta aperta, con l'errore e quello che si era scritto) o è stata salvata.
+    modifica: extra.modifica || null,
+    salvato: extra.modifica ? '' : String(req.query.ok || ''),
+    codice: extra.codice || null,
   });
 }
 
+// Mostra la scheda «Account» della barra in basso (11/12/2026, richiesta esplicita): il saluto e, a righe, dove si va da qui (anagrafica, storico,
+// password, avvisi, privacy, orari, esci, elimina account). Nessuna lettura in più: nome, referente e ditta di riferimento li prepara già il middleware delle
+// viste (res.locals.profiloCliente).
+router.get('/account', requireRole('cliente'), (req, res) => {
+  res.render('cliente/account', { titolo: 'Account' });
+});
+
+// Mostra «Notifiche» (11/12/2026): l'interruttore degli avvisi sul telefono e lo stato della localizzazione. Tutto lo fa lo script della pagina (assets/js): qui
+// non si legge niente dal database.
+router.get('/account/notifiche', requireRole('cliente'), (req, res) => {
+  res.render('cliente/account_notifiche', { titolo: 'Notifiche' });
+});
+
+// Mostra «Localizzazione» (11/12/2026, una voce dell'Account a sé): stato e interruttore del permesso della posizione, tutto nello script della pagina.
+router.get('/account/localizzazione', requireRole('cliente'), (req, res) => {
+  res.render('cliente/account_localizzazione', { titolo: 'Localizzazione' });
+});
+
+// Mostra «Lingua» (11/12/2026): per ora solo l'italiano.
+router.get('/account/lingua', requireRole('cliente'), (req, res) => {
+  res.render('cliente/account_lingua', { titolo: 'Lingua' });
+});
+
 // Mostra "La mia anagrafica" (solo lettura).
 router.get('/profilo', requireRole('cliente'), (req, res) => paginaProfilo(req, res));
+
+// Manda il titolare alla pagina di Stripe per aggiungere una carta aziendale (un dipendente non arriva qui: src/middleware/auth.js).
+router.get('/profilo/carte/nuova', requireRole('cliente'), async (req, res) => {
+  try {
+    res.redirect(303, await stripePagamenti.paginaNuovaCarta(req.session.user.id, urlBase(req)));
+  } catch (e) {
+    console.error('[stripe] aggiunta carta non riuscita: ' + e.message);
+    res.redirect('/profilo?ok=carta-errore#pagamenti');
+  }
+});
+
+// Toglie una carta aziendale.
+router.post('/profilo/carte/:carta/elimina', requireRole('cliente'), async (req, res) => {
+  const esito = await stripePagamenti.togliCarta(req.session.user.id, req.params.carta).then(
+    () => 'carta-tolta',
+    (e) => {
+      console.error('[stripe] carta non tolta: ' + e.message);
+      return 'carta-errore';
+    }
+  );
+  res.redirect(303, '/profilo?ok=' + esito + '#pagamenti');
+});
 
 // Cambia la password dall'interno (scheda "Accesso"). Stesse regole del banco (src/logica/account/password_account.js): attuale giusta, nuova di 8-72 caratteri e diversa,
 // altre sessioni chiuse e accessi dell'app revocati. La password attuale sbagliata conta nel limite dei tentativi del login.
@@ -48,6 +115,65 @@ router.post('/profilo/password', requireRole('cliente'), async (req, res) => {
     return paginaProfilo(req, res, { stato: 400, erroriPassword: esito.errori });
   }
   accessoRiuscito(req, chiaveLimite);
+  // Cambiata la password iniziale: si toglie l'obbligo (la colonna c'è di sicuro, se il segno era acceso) e si entra nel sito.
+  if (req.session.user.deve_cambiare_password) {
+    await utenti.togliObbligoPassword(req.session.user.id);
+    req.session.user = { ...req.session.user, deve_cambiare_password: false };
+    return res.redirect('/');
+  }
+  res.redirect('/profilo?ok=password#accesso');
+});
+
+// ---------- Modificare i propri dati ----------
+
+// Salva una scheda dell'anagrafica. `conPassword`: contatti e nome utente la chiedono (con quelli si rientra nell'account).
+function rottaModifica(scheda, salva, conPassword) {
+  return async (req, res) => {
+    const corpo = req.body || {};
+    const sbagliata = (stato, errore) => paginaProfilo(req, res, { stato, modifica: { scheda, errore, valori: corpo } });
+    if (conPassword) {
+      const chiave = 'cambio-password:' + String(req.session.user.username || req.session.user.id);
+      if (accessoBloccato(req, chiave)) return sbagliata(429, 'Troppi tentativi non riusciti. Riprova tra qualche minuto.');
+      const utente = await utenti.utentePerId(req.session.user.id);
+      if (!(await passwordValida(corpo.password, utente))) {
+        registraAccessoFallito(req, chiave);
+        return sbagliata(400, 'Password non corretta.');
+      }
+      accessoRiuscito(req, chiave);
+    }
+    const esito = await salva(req.session.user.id, corpo);
+    if (!esito.ok) return sbagliata(400, esito.errore);
+    if (scheda !== 'utente') await require('../../logica/account/squadra').risolvi(req.session.user.id, 'impresa'); // il pallino rosso sparisce
+    for (const campo of ['username', 'ragione_sociale']) if (esito[campo]) req.session.user = { ...req.session.user, [campo]: esito[campo] };
+    res.redirect('/profilo?ok=' + scheda + '#' + scheda);
+  };
+}
+
+router.post('/profilo/dati', requireRole('cliente'), rottaModifica('dati', modifica.salvaDati, false));
+router.post('/profilo/contatti', requireRole('cliente'), rottaModifica('contatti', modifica.salvaContatti, true));
+router.post('/profilo/utente', requireRole('cliente'), rottaModifica('utente', modifica.salvaUtente, true));
+
+// "Password dimenticata?": manda il codice al telefono dell'account (src/logica/account/codice_telefono.js).
+router.post('/profilo/password/codice', requireRole('cliente'), async (req, res) => {
+  const utente = await utenti.utentePerId(req.session.user.id);
+  const esito = await codiceTelefono.richiedi(req.session, utente, { locale: eLocale(req) });
+  paginaProfilo(req, res, { stato: esito.ok ? 200 : 429, codice: esito });
+});
+
+// Con il codice giusto si sceglie la password nuova, senza quella attuale.
+router.post('/profilo/password/nuova', requireRole('cliente'), async (req, res) => {
+  const corpo = req.body || {};
+  const errori = erroriNuovaPassword(corpo.nuova, corpo.ripeti);
+  const errore = errori.nuova || errori.ripeti;
+  if (errore) return paginaProfilo(req, res, { stato: 400, codice: { ok: true, errore } });
+  if (!codiceTelefono.verifica(req.session, req.session.user.id, corpo.codice)) {
+    return paginaProfilo(req, res, { stato: 400, codice: { ok: true, errore: 'Codice sbagliato o scaduto. Se serve, chiedine un altro.' } });
+  }
+  await passwordAccount.scriviNuovaPassword(req.session.user.id, corpo.nuova, req.sessionID);
+  if (req.session.user.deve_cambiare_password) {
+    await utenti.togliObbligoPassword(req.session.user.id);
+    req.session.user = { ...req.session.user, deve_cambiare_password: false };
+  }
   res.redirect('/profilo?ok=password#accesso');
 });
 

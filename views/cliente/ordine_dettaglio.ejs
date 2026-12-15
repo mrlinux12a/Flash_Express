@@ -24,6 +24,7 @@
         // Consegnato e ritiro, e le viste di banco e agente, restano com'erano.
         const inConsegna = currentUser.ruolo === 'cliente' && !ordine.consegnato_il && ordine.modalita !== 'ritiro';
       %>
+      <% if (currentUser.ruolo === 'cliente' && locals.ordinatoDa) { %><p class="sq-nota">Ordinato da <strong><%= ordinatoDa %></strong></p><% } %>
       <% if (nuovo && currentUser.ruolo === 'cliente' && !inConsegna && !consegnato) { %>
         <div class="avviso avviso-ok">
           <strong>Ordine confermato.</strong> Il distributore prepara il materiale.
@@ -101,7 +102,7 @@
         <%# 2. Banco %>
         <% if (distributore) { %>
           <div class="card att-card att-banco">
-            <span class="att-icona" aria-hidden="true"><%- iconaNegozio %></span>
+            <% if (typeof logoDistributore !== 'undefined' && logoDistributore) { %><img class="att-icona att-logo" src="<%= logoDistributore %>" alt="" width="44" height="44" decoding="async"><% } else { %><span class="att-icona" aria-hidden="true"><%- iconaNegozio %></span><% } %>
             <div class="att-banco-testo">
               <div class="att-occhiello">Materiale da</div>
               <div class="att-banco-nome"><%= distributore.nome %></div>
@@ -183,7 +184,7 @@
         <div class="card att-card att-ordine">
           <div class="att-ordine-testa">
             <% if (distributore) { %>
-              <span class="att-icona" aria-hidden="true"><%- iconaNegozio %></span>
+              <% if (typeof logoDistributore !== 'undefined' && logoDistributore) { %><img class="att-icona att-logo" src="<%= logoDistributore %>" alt="" width="44" height="44" decoding="async"><% } else { %><span class="att-icona" aria-hidden="true"><%- iconaNegozio %></span><% } %>
               <div class="att-banco-testo">
                 <div class="att-occhiello">Materiale consegnato</div>
                 <div class="att-banco-nome"><%= distributore.nome %></div>
@@ -228,6 +229,7 @@
           <% righe.forEach(function (r) { %>
             <div class="riga-articolo">
               <div class="qta"><%= r.quantita %>×</div>
+              <% if (r.foto_url) { %><img class="art-foto" src="<%= r.foto_url %>" alt="" width="44" height="44" loading="lazy" decoding="async"><% } %>
               <div class="desc">
                 <%= r.nome_snapshot %>
                 <div class="meta">Cod. <%= r.codice_snapshot %> · € <%= euro(Number(r.prezzo_netto_unitario) + Number(r.raee_unitario || 0)) %> cad.</div>
@@ -248,7 +250,7 @@
           <div class="card card-fitta">
             <% if (distributore) { %>
               <div class="riga-lista">
-                <span class="icona"><%- iconaNegozio %></span>
+                <%- logoOIcona(distributore.nome, 'icona') %>
                 <span class="corpo">
                   <span class="etichetta"><%= distributore.nome %></span>
                   <span class="dettaglio"><%= distributore.filiale %></span>
@@ -308,7 +310,7 @@
           </div>
           <% if (distributore) { %>
             <div class="riga-lista">
-              <span class="icona"><%- iconaNegozio %></span>
+              <%- logoOIcona(distributore.nome, 'icona') %>
               <span class="corpo">
                 <span class="etichetta"><%= distributore.nome %></span>
                 <span class="dettaglio"><%= distributore.filiale %></span>
@@ -373,6 +375,7 @@
           <% righe.forEach(function (r) { %>
             <div class="riga-articolo">
               <div class="qta"><%= r.quantita %>×</div>
+              <% if (r.foto_url) { %><img class="art-foto" src="<%= r.foto_url %>" alt="" width="44" height="44" loading="lazy" decoding="async"><% } %>
               <div class="desc">
                 <%= r.nome_snapshot %>
                 <div class="meta">Cod. <%= r.codice_snapshot %> · € <%= euro(r.prezzo_unitario_cliente) %> cad. + IVA</div>

@@ -1,0 +1,127 @@
+<%
+  // «La mia squadra» (GET /account/squadra). Impresa: richieste dei dipendenti, elenco degli accessi e modulo per crearne. Dipendente: i dati dell'impresa
+  // (senza il codice SDI / PEC) e i suoi, in sola lettura, con la richiesta di modifica da mandare al titolare.
+  const righe = [
+    ['Ragione sociale', impresa.ragione_sociale], ['Partita IVA', impresa.partita_iva], ['Codice fiscale', impresa.codice_fiscale],
+    ['Codice SDI / PEC', membro ? '' : impresa.sdi_pec], ['Sede', indirizzoImpresa], ['Telefono', impresa.telefono], ['Email', impresa.email],
+  ].filter((r) => r[1]);
+%>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <%- include('../partials/comune/app_head', { titolo }) %>
+</head>
+<body data-loggato="1">
+  <div class="app app-anagrafica">
+    <%- include('../partials/comune/appbar', { titolo, intestazione: titolo, indietro: '/account' }) %>
+
+    <div class="contenuto anag">
+      <% if (ok) { %><p class="an-ok" role="status"><%= ok === 'creato' ? 'Accesso creato.' : ok === 'password' ? 'Password cambiata.' : ok === 'modificato' ? 'Profilo aggiornato.' : ok === 'nome' ? 'Nome salvato.' : ok === 'richiesta' ? 'Richiesta inviata al titolare.' : 'Accesso eliminato.' %></p><% } %>
+      <% if (errore) { %><p class="avviso avviso-attenzione" role="alert"><%= errore %></p><% } %>
+
+      <% if (membro) { %>
+        <section class="an-scheda">
+          <h2 class="an-titolo">La tua impresa</h2>
+          <% righe.forEach(function (r) { %>
+            <div class="an-riga"><div class="an-testi"><div class="an-etichetta"><%= r[0] %></div><div class="an-valore"><%= r[1] %></div></div></div>
+          <% }); %>
+        </section>
+
+        <section class="an-scheda">
+          <h2 class="an-titolo">Il tuo accesso</h2>
+          <form method="POST" action="/account/mio-nome" class="sq-modulo sq-mio-nome">
+            <label>Nome e cognome<input type="text" name="nome" maxlength="120" autocomplete="off" value="<%= membro.mioNome || membro.nome %>"></label>
+            <button class="btn sq-salva" type="submit">Salva nome</button>
+          </form>
+          <div class="an-riga"><div class="an-testi"><div class="an-etichetta">Nome utente</div><div class="an-valore"><%= membro.username %></div></div></div>
+          <div class="an-riga"><div class="an-testi"><div class="an-etichetta">Password</div><div class="an-valore">••••••••</div></div></div>
+        </section>
+
+        <section class="an-scheda sq-nuovo">
+          <h2 class="an-titolo">Chiedi una modifica al titolare</h2>
+          <p class="sq-nota">Dati dell’impresa, nome utente e password li cambia solo il titolare.</p>
+          <form method="POST" action="/account/richiesta-titolare" class="sq-modulo">
+            <label>Cosa vuoi cambiare
+              <select name="cosa">
+                <option value="password">La mia password</option>
+                <option value="utente">Il mio nome utente</option>
+                <option value="impresa">Un dato dell’impresa</option>
+                <option value="altro">Altro</option>
+              </select>
+            </label>
+            <label>Messaggio<textarea name="testo" maxlength="300" rows="3" required placeholder="es. vorrei una password nuova"><%= valori.testo || '' %></textarea></label>
+            <button class="btn sq-crea" type="submit">Invia richiesta</button>
+          </form>
+        </section>
+      <% } else { %>
+        <section class="an-scheda">
+          <h2 class="an-titolo">Profili aggiuntivi</h2>
+          <% if (!membri.length) { %><p class="sq-nota">Non hai ancora creato profili aggiuntivi.</p><% } %>
+          <% membri.forEach(function (m) { %>
+            <% const sue = (locals.richiesteDipendenti || []).filter((r) => r.membroId === Number(m.id) && r.cosa !== 'impresa'); %>
+            <% const chiede = (cosa) => sue.some((r) => r.cosa === cosa); %>
+            <details class="sq-membro">
+              <summary>
+                <span class="sq-avatar" aria-hidden="true"><%= (Array.from(m.nome)[0] || '').toUpperCase() %><%= (Array.from(m.cognome)[0] || '').toUpperCase() %></span>
+                <span class="sq-chi"><strong><%= m.nome %> <%= m.cognome %><% if (sue.length) { %><span class="punto-rosso" title="Chiede una modifica"></span><% } %></strong><small><%= m.username %></small></span>
+                <span class="sq-freccia" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+              </summary>
+              <div class="sq-aperto">
+                <% sue.forEach(function (r) { %>
+                  <form method="POST" action="/account/squadra/richieste/<%= r.id %>/fatta" class="sq-richiesta">
+                    <div><strong>Chiede di cambiare <%= r.cosa === 'password' ? 'la password' : r.cosa === 'utente' ? 'il nome utente' : 'qualcosa' %></strong><p><%= r.testo %></p></div>
+                    <span class="sq-azioni"><button class="btn" type="submit">Fatto</button><button class="sq-ignora" type="submit">Ignora modifiche</button></span>
+                  </form>
+                <% }); %>
+                <form method="POST" action="/account/squadra/<%= m.id %>/modifica" class="sq-modulo">
+                  <div class="sq-coppia">
+                    <label>Nome<input type="text" name="nome" maxlength="60" required autocomplete="off" value="<%= m.nome %>"></label>
+                    <label>Cognome<input type="text" name="cognome" maxlength="60" required autocomplete="off" value="<%= m.cognome %>"></label>
+                  </div>
+                  <label<%- chiede('utente') ? ' class="da-cambiare"' : '' %>><span>Nome utente<% if (chiede('utente')) { %><span class="punto-rosso"></span><% } %></span><input type="text" name="username" minlength="3" maxlength="40" required autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" value="<%= m.username %>"></label>
+                  <button class="btn sq-salva" type="submit">Salva modifiche</button>
+                </form>
+                <details class="sq-password">
+                  <summary><span>Cambia password<% if (chiede('password')) { %><span class="punto-rosso"></span><% } %></span><span class="sq-freccia" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary>
+                  <form method="POST" action="/account/squadra/<%= m.id %>/password" class="sq-modulo">
+                    <div class="sq-coppia">
+                      <label>Nuova password<input type="password" name="password" minlength="8" maxlength="72" required autocomplete="new-password"></label>
+                      <label>Ripeti<input type="password" name="ripeti" minlength="8" maxlength="72" required autocomplete="new-password"></label>
+                    </div>
+                    <button class="btn sq-salva" type="submit">Salva password</button>
+                  </form>
+                </details>
+                <form method="POST" action="/account/squadra/<%= m.id %>/elimina" class="sq-togli">
+                  <button class="sq-elimina" type="submit" data-conferma="Togliere l’accesso a <%= m.nome %> <%= m.cognome %>?" data-conferma-si="Togli accesso">Elimina accesso</button>
+                </form>
+              </div>
+            </details>
+          <% }); %>
+        </section>
+
+        <section class="an-scheda sq-nuovo">
+          <h2 class="an-titolo">Profilo aggiuntivo per dipendente</h2>
+          <ul class="sq-regole">
+            <li class="sq-si">Ordina con le carte aziendali</li>
+            <li class="sq-si">Acquista coi dati dell’impresa e vede solo i suoi ordini</li>
+            <li class="sq-no">Non cambia dati né carte</li>
+          </ul>
+          <form method="POST" action="/account/squadra" class="sq-modulo">
+            <div class="sq-coppia">
+              <label>Nome<input type="text" name="nome" maxlength="60" required autocomplete="off" value="<%= valori.nome || '' %>"></label>
+              <label>Cognome<input type="text" name="cognome" maxlength="60" required autocomplete="off" value="<%= valori.cognome || '' %>"></label>
+            </div>
+            <label>Nome utente<input type="text" name="username" minlength="3" maxlength="40" required autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="es. mario.rossi" value="<%= valori.username || '' %>"></label>
+            <label>Password<input type="password" name="password" minlength="8" maxlength="72" required autocomplete="new-password" placeholder="Almeno 8 caratteri"></label>
+            <label>Ripeti la password<input type="password" name="ripeti" minlength="8" maxlength="72" required autocomplete="new-password"></label>
+            <button class="btn sq-crea" type="submit">Crea accesso</button>
+          </form>
+        </section>
+      <% } %>
+    </div>
+  </div>
+
+  <%- include('../partials/cliente/nav', { attivo: 'account' }) %>
+  <script src="<%= asset('/app.js') %>" defer></script>
+</body>
+</html>

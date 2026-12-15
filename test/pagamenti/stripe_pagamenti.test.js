@@ -118,7 +118,7 @@ function esegui(sql, params, modo) {
   }
   if (/^SELECT pagamento_stato FROM requests WHERE id = \?/.test(s)) return richiesteDb.get(params[0]) || null;
   if (/^SELECT \* FROM users WHERE id = \?/.test(s)) return { id: params[0], ragione_sociale: 'Rossi Impianti', email: 'info@rossi.it' };
-  if (/^SELECT email, telefono FROM users WHERE id = \?/.test(s)) return { email: 'info@rossi.it', telefono: '+39 333 123 4567' };
+  if (/^SELECT ragione_sociale, email, telefono FROM users WHERE id = \?/.test(s)) return { ragione_sociale: 'Mario Rossi', email: 'info@rossi.it', telefono: '+39 333 123 4567' };
   // Le filiali attive con i loro orari (flusso.controllaBancoAperto): una sola, aperta tutto il giorno.
   if (/^SELECT \* FROM distributors WHERE attivo = 1 ORDER BY nome/.test(s)) return [{ id: 1, nome: 'Borea', filiale: 'Fegino', orari: Object.fromEntries(['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'].map((g) => [g, [['00:00', '23:59']]])) }];
 
@@ -280,7 +280,7 @@ test('avviaPagamento: Stripe addebita SOLO "Paghi ora" (corriere 5,00 + servizio
   assert.equal(righe[id - 1].importo_cent, 1287);
   // e con i numeri veri del calcolo: lo stesso valore che il carrello mostra come "Totale da pagare ora"
   const pricing = require('../../src/logica/pagamenti/pricing');
-  const d = pricing.dividiTotale({ netto: 64.5, raee: 0, consegna: 5, servizioPct: 10, ivaPct: 22 });
+  const d = pricing.dividiTotale({ netto: 64.5, raee: 0, consegna: 5, servizioPct: 10, ivaPct: 22, sogliaFisso: 0 });
   assert.equal(Math.round(d.app.totale * 100), p.amount);
 });
 
@@ -317,13 +317,20 @@ test('pagina di pagamento: chiave pubblica, client secret, importo e pezzi; solo
     esito: 'pagina',
     chiavePubblica: 'pk_test_finta',
     clientSecret: 'pi_test_1_secret_xyz',
+    sessioneCliente: '',
     importoCent: 6690,
     tipo: 'richiesta',
     requestId: null,
     pezzi: 5,
+    destinazione: '', // l'indirizzo si scrive nella pagina di pagamento (11/12/2026): qui non c'è ancora
     // Email e telefono dell'account: la pagina non li chiede, li passa lei a Stripe (public/pagamento.js)
     emailCliente: 'info@rossi.it',
     telefonoCliente: '+393331234567',
+    // «Dettagli dell'ordine» (11/12/2026): chi riceve e la nota per il banco
+    nomeCliente: 'Mario Rossi',
+    telefonoVisibile: '+39 333 123 4567',
+    note: '',
+    noteConsegna: '',
   });
   assert.equal((await stripePagamenti.preparaPagina(id, 999)).esito, 'annullato'); // un altro cliente
   assert.equal((await stripePagamenti.preparaPagina(12345, cliente.id)).esito, 'annullato');

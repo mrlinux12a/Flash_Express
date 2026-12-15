@@ -75,3 +75,26 @@ sono "il tempo che ci metti ad arrivare dal venditore (tappa 1, prelievo merci)"
   (servirebbero `requests.dest_lat/dest_lng`, schema da applicare al DB condiviso: non fatto).
 - **Senza WhatsApp** (modulo spento, nessun corriere) non cambia niente: l'ordine nasce alla conferma e l'installatore vede "Arriva entro N ore" dalla stima del banco (`consegna_ore`); `consegna_minuti_stimati` ora è il tragitto della mappa invece della stima in linea d'aria, ma lo usano solo il testo della notifica e l'ordinamento delle offerte.
 - **Provato** (prima del 21/10/2026, con OSRM; oggi darebbe Valhalla/Google) su un Postgres locale usa-e-getta (schema + seed): richiesta → conferma (tragitto 21 min da OSRM) → "preso 30" → banco ritiro = risposta + 30 min, installatore arrivo = risposta + 51 min, SQL e JS coincidono; pagine banco (home, ordine, Storico) e installatore lette nel browser. Test: `test/ordini/orari_corriere.test.js` (corriere, percorso, consegna, `corriereHaPreso`, con DB e servizio finti).
+
+## Suggerimenti dell'indirizzo
+
+Richiesta esplicita dell'11/12/2026: mentre l'installatore scrive la via nel carrello, i suggerimenti di **Google Maps** (Places API «New»), solo della **città del suo profilo** (`users.citta`); toccandone uno si riempiono via, civico (se c'è), CAP e città.
+
+- **Stato: solo il modello**, da rivedere (l'utente: «crea il modello per google maps e basta, poi lo rivedo»). C'è `src/logica/ordini/suggerimenti_indirizzo.js`: `attivo()`, `suggerimenti(testo, { citta, sessione })` (al massimo 5, filtrati sulla città), `scelto(id, { citta, sessione })` (`{ indirizzo, civico, cap, citta }` o null se il luogo è di un altro comune), `cittaCliente(id)`. Provato a mano con risposte di Google finte; non ancora con la chiave vera.
+- La chiave sta **solo sul server**: `GOOGLE_MAPS_CHIAVE` nel `.env` (da creare nella Google Cloud Console con Places API (New) attiva, limitata a quella API e all'IP del server). Senza chiave tutto è spento.
+- Un «gettone» di sessione (`req.session.gettoneIndirizzo`) lega suggerimenti e scelta: Google conta una sola sessione, costa meno. Tempo massimo 4 s, poi niente suggerimenti.
+- **Da fare dopo la revisione**: rotte `GET /api/indirizzo/suggerimenti?q=` e `GET /api/indirizzo/scelto?id=` in `routes/cliente/carrello.js` con un limite proprio in `src/config/limiti.js`; l'elenco sotto il campo «Indirizzo» in `assets/js/02_catalogo_e_carrello.js` con la scritta «Suggerimenti da Google» (la chiede Google quando non c'è la mappa); le prove in `test/ordini/`.
+
+## Posizione presa all'apertura e sezione in home (11/12/2026, richiesta esplicita)
+
+- `assets/js/19_posizione.js`: appena si apre una pagina dell'installatore (sito, web app, app), **se il permesso è già dato**, legge la posizione col GPS (fino a 20 s, si ferma sotto i 10 m o dopo 6 s senza miglioramenti), la trasforma in indirizzo (`/api/indirizzo`) e la tiene nel telefono (`localStorage`, `minuteria.posizione.ultima.<utente>`). Si rilegge se ha più di 30 minuti. Il permesso si chiede solo dalla finestra «Attiva la posizione» della home, da «Aggiorna» o dal mirino: mai a sorpresa.
+- La scheda «Consegna in cantiere» della pagina di pagamento parte **già compilata** con via, CAP e città di quella posizione (civico e interno li scrive l'installatore); se manca o è vecchia legge la posizione lì, come prima.
+- La home ha la sezione **«La tua posizione»** (`partials/cliente/posizione_home.ejs`): indirizzo trovato, precisione e da quanto tempo, pulsante «Aggiorna» (o «Attiva» se il permesso è negato, verso Account › Localizzazione).
+- Precisione: anche il mirino ora ascolta il GPS più a lungo (20 s, ottima sotto 10 m). Più di così dipende dal dispositivo: un telefono all'aperto dà 5-20 m, un computer (solo Wi-Fi) spesso 100-300 m, ed è il caso della foto con «circa 241 m».
+
+## Ricerca delle vie e pannello della posizione (12/12/2026)
+
+- Ogni campo dove si scrive un indirizzo ha la ricerca delle vie (`data-vie`): indirizzo di consegna (carrello e pagamento) e sede legale della registrazione. `assets/js/22_vie.js` chiede a `GET /api/vie?q=&lat=&lng=` (`src/logica/ordini/vie.js`), che chiede a Photon (photon.komoot.io, OpenStreetMap, gratuito, senza chiave), solo in Italia, vicino alla posizione del telefono o a Genova; 3 s al massimo, risposte tenute 10 minuti. Scegliendo una via si compilano via, civico (se c'è e il campo è vuoto), CAP, città, provincia e `dest_lat`/`dest_lng`. La città della consegna ha anche la ricerca dei comuni. La bozza con Google Maps (`suggerimenti_indirizzo.js`) resta lì, spenta.
+- Il pannello «La tua posizione» della home si chiude quando la posizione è presa: mostra l'indirizzo per 2,5 s e sparisce; con una posizione recente non compare. Resta finché manca, si cerca o il permesso non c'è.
+- HTTPS per le prove dal telefono: voce `sito-https` di `.claude/launch.json` (porta 3443, certificato fatto da noi in `backup/certificati`, fuori da git), vedi `src/avvio/processo.js` (`ascoltaHttps`).
+- **Domanda del telefono una volta sola (12/12/2026)**: senza permesso «dato» (Safari con «Chiedi», certificato di prova) la posizione si chiede da sola una volta per apertura (`sessionStorage` `fd.posizione.chiesta`, `19_posizione.js` e carrello), non a ogni schermata; il mirino e «Aggiorna» la chiedono sempre.

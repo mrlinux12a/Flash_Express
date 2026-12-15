@@ -7,7 +7,7 @@ const path = require('path');
 
 // Dal 22/10/2026 una filiale senza orari impostati NON riceve richieste: le prove che hanno bisogno di un banco aperto gli danno un orario vero (24 ore, a Roma).
 const SEMPRE_APERTO = Object.fromEntries(['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'].map((g) => [g, [['00:00', '23:59']]]));
-const config = { servizio_pct: '10', iva_pct: '22', spedizione_fissa: '5', ordine_minimo: '33', finestra_conferma_min: '10' };
+const config = { servizio_pct: '10', iva_pct: '22', spedizione_fissa: '5', ordine_minimo: '33', finestra_conferma_min: '10', servizio_fisso_soglia: '0' };
 const chiamate = []; // { s, p, modo }
 let richiestaDb = null; // la riga di requests che "esiste"
 let righeDb = []; // request_items + prodotto

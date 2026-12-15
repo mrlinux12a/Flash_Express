@@ -1,0 +1,7 @@
+/* Account › Localizzazione: «Dove ti trovi» (12/12/2026, assets/js/24_dove_sono.js). */
+.ds-indirizzo { font-size: 16px; font-weight: 700; line-height: 1.35; }
+.ds-dettaglio { margin-top: 4px; color: var(--grigio); font-size: 13.5px; line-height: 1.4; }
+.ds-mappa { height: 190px; margin-top: 12px; overflow: hidden; border: 1px solid var(--bordo); border-radius: 14px; background: #eef0f2; }
+.ds-aggiorna { width: 100%; min-height: 46px; margin-top: 12px; border: 1.5px solid var(--blu); border-radius: 999px; background: #fff; color: var(--blu); font: inherit; font-weight: 700; cursor: pointer; }
+.ds-aggiorna:disabled { opacity: 0.6; }
+.ds-nota { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff4d6; color: #6b4e00; font-size: 13px; line-height: 1.4; }

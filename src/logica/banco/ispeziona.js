@@ -3,6 +3,7 @@
 // senza richiesta). Così il popup aperto segue il lavoro da una colonna all'altra: la home lo rilegge a ogni cambiamento della bacheca e la fase si aggiorna
 // da sola (assets/js "Popup Ispeziona del banco"). Qui si decide solo cosa dire; il disegno è views/partials/banco/ispeziona.ejs.
 // Legge e basta: niente scritture (le azioni del popup usano le rotte di sempre: "rispondi" e "preparazione").
+const { conFoto } = require('./foto');
 const crypto = require('crypto');
 const pricing = require('../pagamenti/pricing');
 const richieste = require('../ordini/richieste');
@@ -57,7 +58,7 @@ function tabellaDaOrdine(righe) {
 }
 
 // Il popup di un lavoro del banco, o null se il lavoro non esiste o non è di questo banco (la route risponde 404).
-//   { chiave, fase, etichetta, codice, motivo, cliente, tempo, materiale, richiestaId, ordineId, firma }
+//   { chiave, fase, etichetta, codice, motivo, cliente, tempo, materiale, nota, richiestaId, ordineId, firma }
 // `tempo` dipende dalla fase: da_confermare { secondi, finestra }, attesa_corriere { trascorsi }, da_preparare { arrivo: { secondi, totale } | null, corriere }.
 // `firma` riassume tutto tranne i secondi che scorrono: finché non cambia, il popup aperto non si ridisegna (e i suoi conti alla rovescia non ripartono).
 async function schedaIspeziona(distributorId, chiave) {
@@ -137,6 +138,8 @@ async function schedaIspeziona(distributorId, chiave) {
     };
   }
 
+  if (materiale) await conFoto(materiale.righe);
+
   const scheda = {
     chiave: ordineMio && richiesta ? 'r' + richiesta.id : ordineMio ? 'o' + ordine.id : 'r' + richiesta.id,
     fase,
@@ -152,12 +155,14 @@ async function schedaIspeziona(distributorId, chiave) {
     },
     tempo,
     materiale,
+    // La nota che l'installatore scrive nel carrello («Nota per il banco»): prima il popup non la mostrava (11/12/2026, richiesta esplicita di controllarlo).
+    nota: String((richiesta && richiesta.note) || (ordine && ordine.note) || '').trim(),
     richiestaId: richiesta ? richiesta.id : null,
     ordineId: ordineMio ? ordine.id : null,
   };
   // Tutto tranne i secondi che scorrono: di `tempo` contano solo la durata totale del ritiro e il nome del corriere.
-  const { fase: f, codice, motivo: m, cliente: c, materiale: mat, richiestaId, ordineId } = scheda;
-  const fisso = { f, codice, m, c, mat, richiestaId, ordineId, totale: tempo && tempo.arrivo ? tempo.arrivo.totale : null, corriere: tempo ? tempo.corriere || '' : '' };
+  const { fase: f, codice, motivo: m, cliente: c, materiale: mat, nota, richiestaId, ordineId } = scheda;
+  const fisso = { f, codice, m, c, mat, nota, richiestaId, ordineId, totale: tempo && tempo.arrivo ? tempo.arrivo.totale : null, corriere: tempo ? tempo.corriere || '' : '' };
   scheda.firma = crypto.createHash('md5').update(JSON.stringify(fisso)).digest('hex').slice(0, 12);
   return scheda;
 }

@@ -2,6 +2,7 @@
 // Tre colonne: il materiale a prezzo del banco con il totale da incassare, "Come è andata" (i momenti dell'ordine) e i pulsanti.
 // Qui sta la preparazione dei dati: `cronologia` e `costruisciDettaglio` sono pure (si provano senza DB), `leggiDettaglio` fa le letture.
 // Aprire il dettaglio NON cambia l'ordine: è una lettura, niente prendiInCarico (vedi server.js).
+const { conFoto } = require('./foto');
 const format = require('../../comune/format');
 const orariCorriere = require('../ordini/corriere');
 const ordineBanco = require('./ordine');
@@ -98,7 +99,9 @@ async function leggiDettaglio(ordine) {
   const mancanti = risposta && risposta.copertura === 'parziale' ? (await richieste.calcolaOfferta(ordine.request_id, ordine.distributor_id)).mancanti : [];
   // Come la pagina dell'ordine: la destinazione dell'ordine, altrimenti l'indirizzo di consegna del cliente (gli ordini più vecchi non l'hanno salvata).
   const destinazione = ordine.destinazione || (cliente && (cliente.indirizzo_consegna || format.indirizzoCompleto(cliente))) || '';
-  return costruisciDettaglio({ ordine, righe, risposta, mancanti, destinazione, ivaConfig, legame });
+  const dettaglio = costruisciDettaglio({ ordine, righe, risposta, mancanti, destinazione, ivaConfig, legame });
+  await conFoto(dettaglio.materiale.righe);
+  return dettaglio;
 }
 
 module.exports = { cronologia, contaMateriale, rigaCorriere, costruisciDettaglio, leggiDettaglio };

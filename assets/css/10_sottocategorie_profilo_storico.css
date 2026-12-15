@@ -337,6 +337,14 @@
   flex: none; display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 17px; box-sizing: border-box;
   border: 1.5px solid rgba(255, 255, 255, 0.45); color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap;
 }
+/* «Tutto» è sempre il primo chip: fermo a sinistra mentre i mesi scorrono */
+.sm-chip-tutto { position: sticky; left: 0; z-index: 1; background: #245A8F; }
+.sm-chip-tutto.attivo { background: #fff; }
+/* riga ordine con il logo del distributore a sinistra (11/12/2026) */
+.sm-con-logo { display: flex !important; align-items: center; gap: 12px; }
+.sm-corpo { flex: 1; min-width: 0; display: block; }
+.sm-logo { flex: none; width: 44px; height: 44px; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid var(--bordo); }
+.sm-logo-icona { display: inline-flex; align-items: center; justify-content: center; color: var(--blu); background: var(--blu-chiaro); }
 .sm-chip.attivo { background: #fff; border-color: #fff; color: #1A4468; }
 .sm-chip:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .sm-occhiello { font-size: 13px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.85; }
@@ -451,3 +459,69 @@
 .st-btn-riordina:hover { background: var(--blu-chiaro); }
 .st-btn-riordina:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }
 
+
+/* ---------- Scheda «Account» dell'installatore (views/cliente/account.ejs, 11/12/2026) ----------
+   Saluto in alto, poi gruppi di righe alte 52px su fondo bianco. Le icone riusano .pp-icona e .pp-freccia del vecchio menu del profilo. */
+.account-cliente { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; }
+.ac-saluto { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 6px 2px 4px; }
+.ac-saluto-testi { min-width: 0; }
+.ac-ciao { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.ac-sotto { margin: 4px 0 0; color: var(--grigio); font-size: 14px; line-height: 1.3; }
+.ac-gruppo {
+  background: var(--surface);
+  border: 1px solid var(--bordo);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.ac-titolo {
+  margin: 0;
+  padding: 12px 14px 4px;
+  color: var(--grigio);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ac-form { margin: 0; }
+.ac-voce {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  border: none;
+  background: none;
+  color: var(--testo);
+  font-family: inherit;
+  font-size: 15.5px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ac-voce + .ac-voce { border-top: 1px solid var(--bordo); }
+.ac-voce:active { background: var(--sfondo); }
+.ac-voce:focus-visible { outline: 2px solid var(--blu); outline-offset: -2px; }
+.ac-testi { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ac-testo { font-weight: 600; line-height: 1.25; }
+.ac-dettaglio { color: var(--grigio); font-size: 13px; line-height: 1.3; }
+.ac-pericolo { color: var(--rosso); }
+.ac-pericolo .pp-icona { color: var(--rosso); }
+
+/* «Vedi tutto» accanto alla data di «Il tuo ultimo ordine» nella home: porta allo Storico. */
+.uo-tutti { color: var(--blu); font-weight: 700; text-decoration: none; padding: 10px 0; }
+/* «Lingua» dell'Account: la spunta blu accanto alla lingua scelta. */
+.an-scelta { flex: none; display: inline-flex; color: var(--blu); font-size: 22px; }
+/* Tasto nel riquadro giallo della posizione bloccata (Account › Localizzazione). */
+.an-blocco-btn { align-self: flex-start; margin-top: 10px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--blu); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.an-blocco-btn:disabled { opacity: 0.65; }
+
+/* Il logo della ditta al posto dell'icona del negozio (11/12/2026, richiesta esplicita): stessa misura del posto che prende, fondo bianco, bordo sottile. */
+img.logo-ditta { flex: none; width: 40px; height: 40px; padding: 2px; box-sizing: border-box; object-fit: contain; background: #fff; border: 1px solid var(--bordo); border-radius: 10px; }
+img.logo-ditta.ro-ico-ditta { width: 46px; height: 46px; border-color: #ece9e1; border-radius: 12px; }
+img.logo-ditta.cp-ico, img.logo-ditta.pg-ico { width: 32px; height: 32px; border-radius: 8px; }
+
+/* Primo accesso con la password data da noi (11/12/2026). */
+.an-primo { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: #fff4cc; color: #3d3000; font-size: 14.5px; line-height: 1.4; }

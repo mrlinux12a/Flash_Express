@@ -257,3 +257,196 @@
   .stato-anello .avanzamento, .stato-barra span { transition: none; }
 }
 
+
+/* ---------- Striscia del servizio in cima alla home (partials/cliente/servizio_home.ejs, 11/12/2026) ----------
+   Aperto: fondo verde chiaro, «Ordini aperti» col pallino e la promessa «In massimo 1 ora…» sotto. Chiuso: fondo blu scuro come il riquadro «Ordini chiusi»
+   del carrello, tutta la striscia è un link agli orari (area di tocco piena, non solo la parola «Orari»). */
+.servizio-slot:empty { display: none; }
+.servizio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  min-height: 56px;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+.servizio-aperto { background: var(--verde-chiaro); color: var(--testo, #232019); }
+.servizio-chiuso { background: var(--blu-scuro); color: #ffffff; }
+.servizio-ico {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-size: 1.2rem;
+}
+.servizio-ico svg { width: 22px; height: 22px; }
+.servizio-aperto .servizio-ico { background: #ffffff; color: var(--verde); }
+.servizio-chiuso .servizio-ico { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
+.servizio-testi { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.servizio-titolo { display: flex; align-items: center; gap: 7px; font-size: 15.5px; font-weight: 800; line-height: 1.25; }
+.servizio-aperto .servizio-titolo { color: var(--verde); }
+.servizio-pallino {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--verde);
+  box-shadow: 0 0 0 3px rgba(41, 124, 60, 0.18);
+}
+.servizio-sotto { font-size: 14px; line-height: 1.3; }
+.servizio-chiuso .servizio-sotto { color: rgba(255, 255, 255, 0.85); }
+.servizio-chiuso .servizio-sotto strong { color: #ffffff; }
+.servizio-chiusura { color: var(--arancio); font-weight: 600; }
+.servizio-orari {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.servizio-orari svg { width: 18px; height: 18px; }
+
+/* «Il tuo ultimo ordine» nella home (partials/cliente/ultimo_ordine.ejs): sopra le categorie, con lo spazio della griglia. */
+.uo-scheda.uo-home { margin: 14px 0 14px; }
+
+/* «I pezzi che ordini di più» (home, 11/12/2026, al posto di «Il tuo ultimo ordine»): fila di schede che scorre di lato col dito (scroll-snap), su iOS e
+   Android. La fila esce fino ai bordi dello schermo (margini negativi) così si capisce che continua. */
+.po-scheda { margin: 14px 0; }
+.po-testa { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.po-occhiello { margin: 0; color: var(--grigio); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.2; text-transform: uppercase; }
+.po-tutti { flex: none; color: var(--blu); font-size: 13px; font-weight: 600; text-decoration: none; }
+.po-fila {
+  list-style: none; margin: 0 -14px; padding: 2px 14px 6px;
+  display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-padding: 0 14px; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+}
+.po-fila::-webkit-scrollbar { display: none; }
+.po-voce {
+  flex: 0 0 156px; scroll-snap-align: start;
+  display: flex; flex-direction: column; gap: 6px; padding: 12px;
+  background: var(--surface); border: 1px solid var(--bordo); border-radius: 14px;
+}
+.po-nome {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+  min-height: calc(3 * 1.3em); font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere;
+}
+.po-pezzi { color: var(--grigio); font-size: 12.5px; }
+.po-pezzi strong { color: #1a4468; font-weight: 800; }
+.po-form { margin: auto 0 0; }
+.po-btn {
+  width: 100%; min-height: 40px; padding: 0 10px; border: 1.5px solid var(--blu); border-radius: 999px;
+  background: #fff; color: var(--blu); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.po-btn:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }
+.po-btn.po-fatto { background: var(--blu); color: #fff; }
+.po-btn:disabled { opacity: 0.6; }
+/* La foto del pezzo, quando c'è: riquadro fisso in cima alla scheda, il disegno intero su fondo bianco. */
+.po-foto { width: 100%; height: 92px; object-fit: contain; background: #fff; border-radius: 10px; }
+
+/* Barra in basso BLU dell'installatore (11/12/2026, richiesta esplicita: «in tutta l'app»): pillola blu, icone e scritte bianche, la scheda attiva su un
+   fondo più chiaro. I colori di «Stato ordini» (arancio, verde, rosso) sul blu non si leggerebbero: qui sono le loro versioni chiare. Il banco ha la sua barra. */
+.navbar.navbar-blu .interno { background: var(--blu); border-color: var(--blu); box-shadow: 0 8px 24px rgba(18, 45, 72, 0.35), 0 1px 3px rgba(18, 45, 72, 0.2); }
+.navbar.navbar-blu a { color: rgba(255, 255, 255, 0.78); }
+.navbar.navbar-blu a .ico { color: #fff; }
+.navbar.navbar-blu a.attivo { color: #fff; background: rgba(255, 255, 255, 0.16); }
+.navbar.navbar-blu a:active { background: rgba(255, 255, 255, 0.24); }
+.navbar.navbar-blu a .pallino { box-shadow: 0 0 0 2px var(--blu); }
+.navbar.navbar-blu a.fase-richiesta .etichetta, .navbar.navbar-blu a .fotogramma.fase-richiesta .etichetta { color: #ffd0a8; }
+.navbar.navbar-blu a.fase-consegna .etichetta, .navbar.navbar-blu a .fotogramma.fase-consegna .etichetta { color: #a6ecb6; }
+.navbar.navbar-blu a.fase-scaduta .etichetta, .navbar.navbar-blu a .fotogramma.fase-scaduta .etichetta { color: #ffbcb6; }
+.navbar.navbar-blu a .ico-stato .badge-eta { box-shadow: 0 0 0 2px var(--blu); }
+/* Le icone di «Stato ordini» sul blu: le stesse tinte chiare delle scritte. */
+.navbar.navbar-blu a .ico-stato .furgone, .navbar.navbar-blu a.fase-consegna .ico { color: #a6ecb6; }
+.navbar.navbar-blu a.fase-richiesta .ico-stato .ico-interna, .navbar.navbar-blu a.fase-richiesta .ico-stato .puntino { color: #ffd0a8; }
+.navbar.navbar-blu a .ico-stato .ico-interna { color: #fff; }
+.navbar.navbar-blu a .ico-stato .puntino { border-color: var(--blu); }
+.navbar.navbar-blu a .ico-stato .scatola-spenta { color: rgba(255, 255, 255, 0.78); }
+
+/* «Blu vetrato» (11/12/2026, richiesta esplicita): il blu della barra è semitrasparente e sfoca quello che scorre sotto (backdrop-filter, con il prefisso
+   -webkit- per Safari su iPhone). Dove l'effetto non c'è resta il blu pieno di sopra, così le scritte bianche si leggono sempre. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .navbar.navbar-blu .interno {
+    background: rgba(36, 90, 143, 0.72);
+    border-color: rgba(255, 255, 255, 0.28);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+  }
+}
+
+/* Scritte più in risalto sul blu vetrato (11/12/2026, richiesta esplicita): bianco pieno, più spesse, con un'ombra leggera che le stacca dallo sfondo
+   sfocato; il blu resta a metà trasparente. */
+.navbar.navbar-blu a { color: #fff; font-weight: 600; text-shadow: 0 1px 2px rgba(10, 30, 50, 0.45); }
+.navbar.navbar-blu a.attivo { font-weight: 800; background: rgba(255, 255, 255, 0.22); }
+.navbar.navbar-blu a .ico svg { filter: drop-shadow(0 1px 1.5px rgba(10, 30, 50, 0.45)); }
+.navbar.navbar-blu a.nav-ordini .etichetta { font-weight: 800; }
+.navbar.navbar-blu a.fase-consegna .etichetta, .navbar.navbar-blu a .fotogramma.fase-consegna .etichetta, .navbar.navbar-blu a .ico-stato .furgone { color: #b9f7c8; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .navbar.navbar-blu .interno { background: rgba(36, 90, 143, 0.62); }
+}
+
+/* Versione finale (11/12/2026, richiesta esplicita: «ancora più trasparente, ma non troppo; icone e scritte nere»): blu vetrato più leggero e testo nero.
+   Senza effetto vetro (telefoni vecchi) il fondo è un azzurro pieno chiaro, così il nero si legge comunque. I colori di «Stato ordini» tornano quelli scuri. */
+.navbar.navbar-blu .interno { background: #a9c4df; border-color: rgba(255, 255, 255, 0.45); }
+.navbar.navbar-blu a, .navbar.navbar-blu a .ico { color: #111; text-shadow: none; }
+.navbar.navbar-blu a .ico svg { filter: none; }
+.navbar.navbar-blu a.attivo { color: #000; font-weight: 800; background: rgba(255, 255, 255, 0.5); }
+.navbar.navbar-blu a:active { background: rgba(255, 255, 255, 0.6); }
+.navbar.navbar-blu a.fase-richiesta .etichetta, .navbar.navbar-blu a .fotogramma.fase-richiesta .etichetta { color: var(--arancio); }
+.navbar.navbar-blu a.fase-consegna .etichetta, .navbar.navbar-blu a .fotogramma.fase-consegna .etichetta, .navbar.navbar-blu a .ico-stato .furgone { color: #1f6b30; }
+.navbar.navbar-blu a.fase-scaduta .etichetta, .navbar.navbar-blu a .fotogramma.fase-scaduta .etichetta { color: var(--rosso); }
+.navbar.navbar-blu a .ico-stato .ico-interna { color: #111; }
+.navbar.navbar-blu a.fase-richiesta .ico-stato .ico-interna, .navbar.navbar-blu a.fase-richiesta .ico-stato .puntino { color: var(--arancio); }
+.navbar.navbar-blu a .ico-stato .scatola-spenta { color: #333; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .navbar.navbar-blu .interno { background: rgba(36, 90, 143, 0.38); }
+}
+/* Icone più dure (11/12/2026, richiesta esplicita): tratto più spesso (le icone sono disegnate a 1.6). */
+.navbar.navbar-blu a svg { stroke-width: 2.3; }
+.navbar.navbar-blu a .ico { font-size: 1.35rem; }
+
+/* La promessa della striscia «Ordini aperti» (11/12/2026, richiesta esplicita: «font estetico e commerciale»): il carattere dei titoli (Sora), più grande,
+   con «entro 59 minuti» in grassetto verde. */
+.servizio-promessa {
+  font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; color: var(--testo, #232019);
+}
+.servizio-promessa strong { font-weight: 800; color: var(--verde); white-space: nowrap; }
+/* Schede della fila più basse (11/12/2026, richiesta esplicita): foto piccola, nome su 2 righe, meno spazio. */
+.po-voce { gap: 4px; padding: 10px; }
+.po-foto { height: 56px; }
+.po-nome { -webkit-line-clamp: 2; line-clamp: 2; min-height: calc(2 * 1.3em); font-size: 13.5px; }
+.po-btn { min-height: 34px; font-size: 13.5px; }
+/* La promessa «entro 59 minuti» sparisce 5 minuti dopo l'apertura dell'app (script in partials/cliente/servizio_home.ejs). */
+html.promessa-scaduta .servizio-con-promessa { display: none; }
+/* Contatore «− quantità +» della fila «I pezzi che ordini di più» (11/12/2026): stessa altezza del tasto «Aggiungi», tasti tondi comodi col pollice. */
+.po-qta { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: auto 0 0; min-height: 34px;
+  border-radius: 999px; background: var(--blu); color: #fff; padding: 2px; }
+.po-qta[hidden], .po-form[hidden] { display: none; }
+.po-qta-btn { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.18); color: #fff;
+  font: inherit; font-size: 20px; font-weight: 700; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.po-qta-btn:active { background: rgba(255, 255, 255, 0.32); }
+.po-qta-num { flex: 1; text-align: center; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* «La tua posizione» in home (11/12/2026, richiesta esplicita): una riga con l'icona, l'indirizzo trovato e «Aggiorna». */
+.ph { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--bordo); border-radius: 16px; background: #fff; }
+.ph-ico { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; background: #e3edf7; color: var(--blu); font-size: 20px; }
+.ph-testi { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.ph-titolo { margin: 0; color: var(--grigio); font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.ph-via { font-size: 15px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.ph-sotto { color: var(--grigio); font-size: 12.5px; line-height: 1.3; }
+.ph-btn { flex: none; min-height: 36px; padding: 0 14px; border: 1.5px solid var(--blu); border-radius: 999px; background: #fff; color: var(--blu); font: inherit; font-size: 14px; font-weight: 700; line-height: 33px; text-decoration: none; cursor: pointer; }
+.ph-btn[hidden] { display: none; }
+.ph-btn:disabled { opacity: 0.5; }
+.ph-cerco .ph-ico { animation: ph-pulsa 1.2s ease-in-out infinite; }
+.ph-spenta .ph-ico { background: #f1efe9; color: var(--grigio); }
+@keyframes ph-pulsa { 50% { opacity: 0.45; } }
+

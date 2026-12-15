@@ -208,7 +208,7 @@ test('inviaAUtente: legge solo le iscrizioni nate con la chiave di questo server
   webPush.impostaInvio(async (iscrizione, payload, opzioni) => { inviati.push({ iscrizione, payload, opzioni }); });
   const n = await webPush.inviaAUtente(9, { titolo: 'Richiesta confermata', testo: 'Borea\n ha   confermato', link: '/richieste/12?x=1', id: 55, tipo: 'richiesta_confermata' });
   assert.equal(n, 2);
-  assert.match(letture[0].s, /^SELECT id, endpoint, p256dh, auth FROM iscrizioni_push WHERE user_id = \? AND chiave = \?$/);
+  assert.match(letture[0].s, /^SELECT id, endpoint, p256dh, auth, membro_id FROM iscrizioni_push WHERE user_id = \? AND chiave = \?$/);
   assert.deepEqual(letture[0].p, [9, CHIAVI.publicKey], 'le iscrizioni di un\'altra coppia di chiavi (altro ambiente) non si toccano');
   assert.equal(inviati.length, 2);
   assert.deepEqual(inviati.map((i) => i.iscrizione.endpoint), ['https://fcm.googleapis.com/fcm/send/riga1', 'https://fcm.googleapis.com/fcm/send/riga2']);

@@ -36,6 +36,8 @@ function configuraApp(app) {
   app.locals.sede = require('../logica/account/sede_installatori');
   // Le viste del banco che portano a un ordine o a una richiesta ci aggiungono `torna` (la pagina da cui si parte): vedi ritornoBanco.
   app.locals.conRitorno = conRitorno;
+  // Prova di font e colori (public/prova_tema.js): solo col server di prova.
+  app.locals.provaTema = process.env.PROVA_TEMA === '1';
   app.locals.asset = creaFunzioneAsset();
   // Necessario per leggere il vero IP del client (usato dal limite tentativi di login e dai limiti di richieste) quando l'app gira dietro un
   // proxy/load balancer: un solo proxy davanti.

@@ -13,6 +13,7 @@ const geo = require('../../logica/ordini/geo');
 const flusso = require('../../logica/ordini/flusso_cliente');
 const { getCarrello, contaCarrello, righeCarrello, aggiornaCarrelloDaForm } = require('../../logica/ordini/carrello_sessione');
 const limiti = require('../../middleware/limiti');
+const stripePagamenti = require('../../logica/pagamenti/stripe_pagamenti');
 
 const router = creaRouter();
 
@@ -136,6 +137,8 @@ router.get('/carrello', requireRole('cliente'), async (req, res) => {
 
   res.render('cliente/carrello', {
     titolo: 'Riepilogo',
+    // L'indirizzo di consegna sta nel carrello solo col pagamento simulato; con Stripe si chiede nella pagina di pagamento (11/12/2026, richiesta esplicita).
+    indirizzoNelCarrello: !stripePagamenti.pagaConStripe(),
     // Una chiave nuova a ogni apertura della pagina: identifica l'invio di QUESTO carrello (vedi flusso.chiaveInvioValida).
     chiaveInvio: require('crypto').randomBytes(12).toString('hex'),
     avviso: saltati === 1 ? '1 articolo non è più disponibile' : saltati > 1 ? saltati + ' articoli non sono più disponibili' : '',

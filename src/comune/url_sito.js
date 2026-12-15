@@ -14,10 +14,12 @@ function urlPerEmail(req) {
 }
 
 // Indirizzo del sito, per il ritorno da Stripe (3-D Secure e simili): APP_URL nel .env (in produzione, con il dominio vero); senza, quello della
-// richiesta (va bene in locale).
+// richiesta (va bene in locale). Se APP_URL è «localhost» ma si paga da un altro dispositivo (il telefono sulla stessa rete) si torna all'indirizzo
+// da cui si sta pagando: «localhost» sul telefono è il telefono stesso («Safari non può aprire la pagina»).
 function urlBase(req) {
   const fisso = String(process.env.APP_URL || '').trim().replace(/\/+$/, '');
-  return fisso || req.protocol + '://' + req.get('host');
+  const soloDalPc = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(fisso);
+  return fisso && !(soloDalPc && !eLocale(req)) ? fisso : req.protocol + '://' + req.get('host');
 }
 
 module.exports = { eLocale, urlPerEmail, urlBase };

@@ -15,6 +15,12 @@
   const cittaSede = [pulito(cliente.cap), pulito(cliente.citta), provincia ? '(' + provincia + ')' : ''].filter(Boolean).join(' ');
   const telefono = pulito(cliente.telefono);
   const email = pulito(cliente.email);
+
+  // Le modifiche: la scheda andata male resta aperta con quello che si era scritto.
+  const mod = locals.modifica;
+  const val = (scheda, campo) => (mod && mod.scheda === scheda ? pulito(mod.valori[campo]) : pulito(cliente[campo]));
+  const errore = (scheda) => (mod && mod.scheda === scheda ? mod.errore : '');
+  const codice = locals.codice;
 %>
 <!DOCTYPE html>
 <html lang="it">
@@ -43,23 +49,19 @@
         </div>
       <% } %>
 
-      <% if (distributore) { %>
-        <section class="an-scheda">
-          <h2 class="an-titolo">Distributore di riferimento</h2>
-          <div class="an-riga">
-            <span class="an-icona an-icona-blu" aria-hidden="true"><%- iconaNegozio %></span>
-            <div class="an-testi">
-              <div class="an-distributore"><%= distributore.distributore %></div>
-              <% if (distributore.stato === 'approvato' && distributore.codice_cliente) { %>
-                <div class="an-dettaglio">Codice cliente <strong><%= distributore.codice_cliente %></strong></div>
-              <% } %>
-            </div>
-          </div>
-        </section>
-      <% } %>
+      <%# La scheda «Distributore di riferimento» è stata tolta l'11/12/2026 (richiesta esplicita). %>
 
-      <section class="an-scheda">
-        <h2 class="an-titolo">Dati di fatturazione</h2>
+      <section class="an-scheda" id="dati">
+        <% const daDipendenti = (locals.richiesteDipendenti || []).filter((r) => r.cosa === 'impresa'); %>
+        <h2 class="an-titolo">Dati di fatturazione<% if (daDipendenti.length) { %><span class="punto-rosso"></span><% } %></h2>
+        <% daDipendenti.forEach(function (r) { %>
+          <form method="POST" action="/account/squadra/richieste/<%= r.id %>/fatta" class="sq-richiesta">
+            <input type="hidden" name="torna" value="profilo">
+            <div><strong><%= r.titolo %></strong><p><%= r.testo %></p></div>
+            <span class="sq-azioni"><button class="btn" type="submit">Fatto</button><button class="sq-ignora" type="submit">Ignora modifiche</button></span>
+          </form>
+        <% }); %>
+        <% if (locals.salvato === 'dati') { %><p class="an-ok" role="status">Dati salvati.</p><% } %>
 
         <div class="an-riga">
           <span class="an-icona" aria-hidden="true"><%- iconaAzienda %></span>
@@ -106,11 +108,30 @@
             </div>
           </div>
         <% } %>
+
+        <details class="an-pw an-modifica"<%= errore('dati') ? ' open' : '' %>>
+          <summary>Modifica i dati</summary>
+          <form method="POST" action="/profilo/dati" novalidate>
+            <% if (errore('dati')) { %><p class="an-errore" role="alert"><%= errore('dati') %></p><% } %>
+            <div class="acc-campo">
+              <label for="tipo_soggetto">Tipo</label>
+              <select id="tipo_soggetto" name="tipo_soggetto">
+                <% Object.keys(tipi).forEach(function (k) { %><option value="<%= k %>"<%= val('dati', 'tipo_soggetto') === k ? ' selected' : '' %>><%= tipi[k] %></option><% }); %>
+              </select>
+            </div>
+            <% [['ragione_sociale', 'Ragione sociale', {}], ['referente', 'Referente', {}], ['partita_iva', 'Partita IVA', { inputmode: 'numeric' }],
+                ['codice_fiscale', 'Codice fiscale', {}], ['sdi_pec', 'Codice SDI / PEC', {}], ['indirizzo', 'Sede legale: via e civico', { autocomplete: 'street-address' }],
+                ['cap', 'CAP', { inputmode: 'numeric', maxlength: 5 }], ['citta', 'Città', {}], ['provincia', 'Provincia', { maxlength: 2 }]].forEach(function (c) { %>
+              <%- include('../partials/comune/acc_campo', { id: c[0], etichetta: c[1], valore: val('dati', c[0]), attributi: c[2] }) %>
+            <% }); %>
+            <button class="acc-btn an-pw-salva" type="submit">Salva i dati</button>
+          </form>
+        </details>
       </section>
 
-      <% if (telefono || email) { %>
-        <section class="an-scheda">
+        <section class="an-scheda" id="contatti">
           <h2 class="an-titolo">Contatti</h2>
+          <% if (locals.salvato === 'contatti') { %><p class="an-ok" role="status">Contatti salvati.</p><% } %>
           <% if (telefono) { %>
             <div class="an-riga">
               <span class="an-icona" aria-hidden="true"><%- iconaTelefono %></span>
@@ -129,8 +150,17 @@
               </div>
             </div>
           <% } %>
+          <details class="an-pw an-modifica"<%= errore('contatti') ? ' open' : '' %>>
+            <summary>Modifica i contatti</summary>
+            <form method="POST" action="/profilo/contatti" novalidate>
+              <% if (errore('contatti')) { %><p class="an-errore" role="alert"><%= errore('contatti') %></p><% } %>
+              <%- include('../partials/comune/acc_campo', { id: 'telefono', etichetta: 'Telefono', tipo: 'tel', valore: val('contatti', 'telefono'), attributi: { autocomplete: 'tel' } }) %>
+              <%- include('../partials/comune/acc_campo', { id: 'email', etichetta: 'Email', tipo: 'email', valore: val('contatti', 'email'), attributi: { autocomplete: 'email' } }) %>
+              <%- include('../partials/comune/acc_campo', { id: 'password_contatti', nomeCampo: 'password', etichetta: 'La tua password, per conferma', tipo: 'password', attributi: { autocomplete: 'current-password', maxlength: 100 } }) %>
+              <button class="acc-btn an-pw-salva" type="submit">Salva i contatti</button>
+            </form>
+          </details>
         </section>
-      <% } %>
 
       <%# Accesso: nome utente e cambio della password (modulo in un <details>: senza JavaScript si apre da sé e con errori resta aperto). Dopo il cambio le altre
           sessioni e l'app dovranno accedere di nuovo (src/logica/account/password_account.js). %>
@@ -138,6 +168,28 @@
         const errP = locals.erroriPassword || {};
         const haErroriPassword = Object.keys(errP).length > 0;
       %>
+      <% if (locals.carte) { %>
+        <section class="an-scheda" id="pagamenti">
+          <h2 class="an-titolo">Metodi di pagamento</h2>
+          <% if (locals.salvato === 'carta') { %><p class="an-ok" role="status">Carta salvata.</p><% } %>
+          <% if (locals.salvato === 'carta-tolta') { %><p class="an-ok" role="status">Carta tolta.</p><% } %>
+          <% if (locals.salvato === 'carta-errore' || carte === 'errore') { %><p class="avviso avviso-attenzione" role="alert">Il servizio di pagamento non risponde: riprova fra poco.</p><% } %>
+          <p class="sq-nota">La carta aziendale salvata qui è già pronta al pagamento, anche per la tua squadra. Quando paga un dipendente è la banca a decidere se chiedere il codice di conferma.</p>
+          <% if (carte !== 'errore') { %>
+            <% carte.forEach(function (c) { %>
+              <div class="sq-carta">
+                <span><strong><%= c.circuito %> •••• <%= c.ultime %></strong><small>Scade <%= c.scadenza %></small></span>
+                <form method="POST" action="/profilo/carte/<%= c.id %>/elimina">
+                  <button class="sq-elimina" type="submit" data-conferma="Eliminare la carta che finisce con <%= c.ultime %>?" data-conferma-si="Elimina carta">Elimina carta</button>
+                </form>
+              </div>
+            <% }); %>
+            <% if (!carte.length) { %><p class="sq-nota">Nessuna carta salvata.</p><% } %>
+          <% } %>
+          <a class="btn sq-aggiungi" href="/profilo/carte/nuova">Aggiungi carta</a>
+        </section>
+      <% } %>
+
       <section class="an-scheda an-accesso" id="accesso">
         <h2 class="an-titolo">Accesso</h2>
         <div class="an-riga">
@@ -147,6 +199,16 @@
             <div class="an-valore"><%= cliente.username %></div>
           </div>
         </div>
+        <% if (locals.salvato === 'utente') { %><p class="an-ok" role="status">Nome utente cambiato: da ora si accede con quello nuovo.</p><% } %>
+        <details class="an-pw an-modifica" id="utente"<%= errore('utente') ? ' open' : '' %>>
+          <summary>Modifica nome utente</summary>
+          <form method="POST" action="/profilo/utente" novalidate>
+            <% if (errore('utente')) { %><p class="an-errore" role="alert"><%= errore('utente') %></p><% } %>
+            <%- include('../partials/comune/acc_campo', { id: 'username', etichetta: 'Nuovo nome utente', valore: val('utente', 'username'), attributi: { autocapitalize: 'none', autocomplete: 'username', maxlength: 30 } }) %>
+            <%- include('../partials/comune/acc_campo', { id: 'password_utente', nomeCampo: 'password', etichetta: 'La tua password, per conferma', tipo: 'password', attributi: { autocomplete: 'current-password', maxlength: 100 } }) %>
+            <button class="acc-btn an-pw-salva" type="submit">Salva il nome utente</button>
+          </form>
+        </details>
         <div class="an-riga">
           <span class="an-icona" aria-hidden="true"><%- iconaLucchetto %></span>
           <div class="an-testi">
@@ -154,8 +216,9 @@
             <div class="an-valore an-punti" aria-label="Password nascosta">••••••••••</div>
           </div>
         </div>
+        <% if (locals.primoAccesso) { %><p class="an-primo" role="status"><strong>Primo accesso:</strong> scegli una password tua per continuare. Come «Password attuale» scrivi quella che ti abbiamo dato.</p><% } %>
         <% if (locals.passwordCambiata) { %><p class="an-ok" role="status">Password cambiata. Le altre sessioni e l'app dovranno accedere di nuovo.</p><% } %>
-        <details class="an-pw"<%= haErroriPassword ? ' open' : '' %>>
+        <details class="an-pw"<%= haErroriPassword || locals.primoAccesso ? ' open' : '' %>>
           <summary>Cambia password</summary>
           <form method="POST" action="/profilo/password" novalidate>
             <%- include('../partials/comune/acc_campo', { id: 'attuale', etichetta: 'Password attuale', tipo: 'password', sbagliato: !!errP.attuale, hint: errP.attuale || '',
@@ -167,38 +230,33 @@
             <button class="acc-btn an-pw-salva" type="submit">Salva la nuova password</button>
           </form>
         </details>
+
+        <%# Password dimenticata: codice al telefono dell'account, poi la password nuova. %>
+        <% if (codice && codice.errore) { %><p class="an-errore" role="alert"><%= codice.errore %></p><% } %>
+        <% if (codice && codice.ok) { %>
+          <form class="an-codice" method="POST" action="/profilo/password/nuova" novalidate>
+            <% if (codice.canale) { %>
+              <p class="an-testo" role="status"><%= codice.canale === 'email' ? 'Ti abbiamo mandato il codice via email.' : codice.canale === 'log' ? 'Prova in locale: il codice è nel registro del server.' : 'Ti abbiamo mandato il codice al telefono che finisce con ' + codice.cifre + '.' %> Vale 10 minuti.</p>
+            <% } %>
+            <%- include('../partials/comune/acc_campo', { id: 'codice', etichetta: 'Codice di 6 cifre', attributi: { inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6 } }) %>
+            <%- include('../partials/comune/acc_campo', { id: 'nuova_codice', nomeCampo: 'nuova', etichetta: 'Nuova password', tipo: 'password', hint: 'Almeno 8 caratteri.', attributi: { autocomplete: 'new-password', maxlength: 100 } }) %>
+            <%- include('../partials/comune/acc_campo', { id: 'ripeti_codice', nomeCampo: 'ripeti', etichetta: 'Ripeti la nuova password', tipo: 'password', attributi: { autocomplete: 'new-password', maxlength: 100 } }) %>
+            <button class="acc-btn an-pw-salva" type="submit">Salva la nuova password</button>
+          </form>
+        <% } %>
+        <form method="POST" action="/profilo/password/codice#accesso">
+          <button class="an-dimenticata" type="submit"><%= codice && codice.ok ? 'Mandami un altro codice' : 'Password dimenticata?' %></button>
+        </form>
       </section>
 
-      <%# Sul telefono: installare l'app (la scheda compare solo se si può) e attivare gli avvisi del browser (assets/js). %>
-      <section class="an-scheda an-telefono" data-telefono>
-        <h2 class="an-titolo">Sul telefono</h2>
-        <%- include('../partials/comune/installa', { variante: 'profilo' }) %>
-        <div class="an-riga an-notifiche" data-notifiche-scheda>
-          <span class="an-icona an-icona-blu" aria-hidden="true"><%- iconaNotifiche %></span>
-          <div class="an-testi">
-            <div class="an-valore">Avvisi sul telefono</div>
-            <div class="an-dettaglio" data-notifiche-stato>Ricevi un avviso quando un banco risponde alla tua richiesta.</div>
-          </div>
-          <button type="button" class="ab-switch" role="switch" aria-checked="false" aria-label="Avvisi sul telefono" data-abilita-notifiche><span class="ab-switch-pallino"></span></button>
-        </div>
-        <%# Permesso negato dal telefono: l'interruttore è spento e disabilitato, qui i passi per sbloccarlo (testo scritto da assets/js per iPhone, Android o app installata). %>
-        <div class="an-blocco-notifiche" data-notifiche-blocco hidden role="note">
-          <strong>Le notifiche sono bloccate sul telefono</strong>
-          <span data-notifiche-passi></span>
-        </div>
-      </section>
+      <%# «Sul telefono» non sta più qui (11/12/2026): gli avvisi e la localizzazione sono in Account › Notifiche (GET /account/notifiche), l'installazione dell'app in Account. %>
 
-      <%# Eliminare l'account: una pagina a parte spiega cosa succede e chiede la password (GET/POST /profilo/elimina). %>
-      <section class="an-scheda an-pericolo">
-        <h2 class="an-titolo">Elimina account</h2>
-        <p class="an-testo">Se non vuoi più usare Flash Delivery puoi eliminare il tuo account. Ordini e ricevute già emessi restano per obbligo di legge.</p>
-        <a class="an-elimina" href="/profilo/elimina">Elimina account…</a>
-      </section>
-
-      <p class="an-nota">
-        <span class="an-nota-icona" aria-hidden="true"><%- iconaInfo %></span>
-        <span>Per correggere i dati scrivi al tuo distributore o all'agente.</span>
-      </p>
+      <%# Eliminare l'account: solo una scritta piccola; toccata, chiede conferma, poi /profilo/elimina spiega e chiede la password. %>
+      <details class="an-elimina-riga">
+        <summary>Elimina account</summary>
+        <p>Vuoi davvero eliminarlo? Ordini e ricevute già emessi restano per obbligo di legge.</p>
+        <a class="an-elimina" href="/profilo/elimina">Sì, voglio eliminarlo</a>
+      </details>
     </div>
   </div>
 

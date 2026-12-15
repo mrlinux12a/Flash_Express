@@ -228,9 +228,11 @@
             </div>
           </header>
           <dl class="ab-dati ab-dati-1">
+            <div><dt>Nome utente</dt><dd><%= vuoto(dati.utente.username) %></dd></div>
             <div><dt>Email di accesso</dt><dd><%= vuoto(dati.utente.email) %></dd></div>
             <div><dt>Password</dt><dd class="ab-punti" aria-label="Password nascosta">••••••••••</dd></div>
           </dl>
+          <p class="ab-nota">Per cambiare il nome utente scrivi a <a href="mailto:team@consegneincantiere.it?subject=<%= encodeURIComponent('Cambio nome utente: ' + (dati.utente.username || '')) %>">team@consegneincantiere.it</a>.</p>
           <%- salvato('password', 'Password cambiata.') %>
           <a class="ab-secondario" href="/distributore/anagrafica?modifica=password#accesso" data-modifica<%- aperta === 'password' ? ' hidden' : '' %>>Cambia password</a>
 

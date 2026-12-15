@@ -232,8 +232,14 @@
   }
 
   // ----- Azioni dal popup -----
-  function azione(bottone) {
+  function azione(bottone, confermata) {
     if (inAzione) return;
+    // «Accetta ordine» e «Non disponibile» chiedono conferma (12/12/2026, richiesta esplicita).
+    const domanda = bottone.getAttribute('data-conferma');
+    if (domanda && !confermata && window.FDConferma) {
+      window.FDConferma(domanda, bottone.getAttribute('data-conferma-si')).then(function (si) { if (si) azione(bottone, true); });
+      return;
+    }
     const tipo = bottone.getAttribute('data-isp-azione');
     const url = bottone.getAttribute('data-isp-url');
     const corpo = bottone.getAttribute('data-isp-corpo') || '';
@@ -297,7 +303,7 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (!chiave) return;
+    if (!chiave || document.querySelector('.conferma-velo:not([hidden])')) return; // con la domanda aperta comanda lei
     if (e.key === 'Escape') { e.preventDefault(); chiudi(); return; }
     if (e.key !== 'Tab') return;
     // Il fuoco gira dentro il popup: dall'ultimo elemento al primo e viceversa.

@@ -22,6 +22,11 @@ async function getServizioPct() {
   return getConfigNum('servizio_pct', 10);
 }
 
+// Oltre quanto materiale (IVA inclusa) la commissione di servizio diventa fissa a 5 €: config servizio_fisso_soglia, 50 se manca, 0 = mai.
+async function getSogliaServizioFisso() {
+  return getConfigNum('servizio_fisso_soglia', SOGLIA_SERVIZIO_FISSO);
+}
+
 // La percentuale di IVA, dalla configurazione (22 se manca).
 async function getIvaPct() {
   return getConfigNum('iva_pct', 22);
@@ -149,15 +154,27 @@ function scorporaIva(totale, ivaPct) {
 
 // Il calcolo unico dei prezzi: separa quanto si paga ora in app (corriere + servizio con IVA inclusa) da quanto si paga dopo al banco (materiale +
 // RAEE + IVA), con tutte le voci già arrotondate.
-function dividiTotale({ netto, raee = 0, consegna = 0, servizioPct, ivaPct }) {
-  const servizio = round2((netto * servizioPct) / 100); // esattamente "il 10% della merce", non la somma di righe arrotondate una per una
+// Commissione di servizio FISSA (11/12/2026, richiesta esplicita: «mettilo fisso a 5 euro per i superiori a 50 euro di subtotale»): quando il materiale
+// (merce + RAEE + IVA, il «Subtotale materiale (IVA incl.)» del carrello) supera 50 €, il servizio non è più il 10% ma 5 € IVA inclusa. Sotto i 50 € resta
+// il 10% + IVA (che lì vale meno di 5 €). Il servizio IVA esclusa si ricava da quei 5 € (5 / 1,22 = 4,10), così servizio × 1,22 torna 5,00 al centesimo e
+// gli importi salvati si rileggono come prima (appIvaInclusa). La soglia sta in config (`servizio_fisso_soglia`, 50 se manca; 0 = regola spenta, lo usano
+// le prove che controllano la formula del 10% con importi grandi).
+const SOGLIA_SERVIZIO_FISSO = 50;
+const SERVIZIO_FISSO_IVA = 5;
+
+function dividiTotale({ netto, raee = 0, consegna = 0, servizioPct, ivaPct, sogliaFisso = SOGLIA_SERVIZIO_FISSO }) {
+  const bancoImponibile = round2(netto + raee);
+  const bancoIva = round2((bancoImponibile * ivaPct) / 100);
+  const servizioFisso = sogliaFisso > 0 && round2(bancoImponibile + bancoIva) > sogliaFisso;
+  const servizio = servizioFisso
+    ? round2(SERVIZIO_FISSO_IVA / (1 + ivaPct / 100))
+    : round2((netto * servizioPct) / 100); // esattamente "il 10% della merce", non la somma di righe arrotondate una per una
   const servizioIva = round2(servizio * (1 + ivaPct / 100));
   const appTotale = round2(consegna + servizioIva);
   const { iva: appIva, imponibile: appImponibile } = scorporaIva(appTotale, ivaPct);
-  const bancoImponibile = round2(netto + raee);
-  const bancoIva = round2((bancoImponibile * ivaPct) / 100);
   return {
     servizio,
+    servizioFisso,
     app: { corriere: round2(consegna), servizio, servizioIva, imponibile: appImponibile, iva: appIva, totale: appTotale, ivaInclusa: true },
     banco: { merce: round2(netto), raee: round2(raee), imponibile: bancoImponibile, iva: bancoIva, totale: round2(bancoImponibile + bancoIva) },
     servizioPct,
@@ -210,6 +227,8 @@ async function calcolaOrdine(righeCarrello, { costoConsegna = 0 } = {}) {
       product_id: prodotto.id,
       codice_snapshot: prodotto.codice,
       nome_snapshot: prodotto.nome,
+      // Solo per le pagine: la foto del prodotto, se c'è (12/12/2026, richiesta esplicita: la foto dell'articolo, quando c'è, in ogni elenco di articoli). Non si salva nelle order_items.
+      foto_url: prodotto.foto_url || null,
       quantita,
       prezzo_listino_snapshot: prodotto.prezzo_listino,
       sconto_pct_snapshot: prodotto.sconto_base_pct,
@@ -227,7 +246,7 @@ async function calcolaOrdine(righeCarrello, { costoConsegna = 0 } = {}) {
   const contributo_raee = round2(righe.reduce((acc, r) => acc + r.raee_riga, 0));
   const costo_consegna = round2(costoConsegna || 0);
 
-  const { servizio, app, banco } = dividiTotale({ netto: totale_netto, raee: contributo_raee, consegna: costo_consegna, servizioPct, ivaPct });
+  const { servizio, servizioFisso, app, banco } = dividiTotale({ netto: totale_netto, raee: contributo_raee, consegna: costo_consegna, servizioPct, ivaPct, sogliaFisso: await getSogliaServizioFisso() });
   const prova = importoProvaApp();
   if (prova !== null) app.totale = Math.min(prova, app.totale); // solo prove, temporaneo, mai più della formula: vedi importoProvaApp
 
@@ -240,7 +259,8 @@ async function calcolaOrdine(righeCarrello, { costoConsegna = 0 } = {}) {
     imponibile: round2(app.imponibile + banco.imponibile),
     iva: round2(app.iva + banco.iva),
     totale_ivato: round2(app.totale + banco.totale), // la spesa complessiva
-    servizio, // il 10% della merce a prezzo del banco, IVA esclusa
+    servizio, // il 10% della merce a prezzo del banco, IVA esclusa (o la commissione fissa scorporata, vedi SOGLIA_SERVIZIO_FISSO)
+    servizioFisso,
     da_pagare_app: app.totale, // corriere + servizio con IVA inclusa: l'importo addebitato quando si preme "Paga e invia"
     materiale_banco: banco.totale, // merce (+ RAEE) + IVA: quello che si paga dopo a BOREA
     app,
@@ -351,7 +371,7 @@ function importiOrdine(ordine, pagamento, ivaPct, servizioPct) {
 async function calcolaDaRigheDb(righeDb, opzioni) {
   return calcolaOrdine(
     righeDb.map((r) => ({
-      prodotto: { id: r.product_id, codice: r.codice, nome: r.nome, prezzo_listino: r.prezzo_listino, sconto_base_pct: r.sconto_base_pct, raee: r.raee },
+      prodotto: { id: r.product_id, codice: r.codice, nome: r.nome, foto_url: r.foto_url || null, prezzo_listino: r.prezzo_listino, sconto_base_pct: r.sconto_base_pct, raee: r.raee },
       quantita: r.quantita,
     })),
     opzioni
@@ -425,6 +445,8 @@ function importi({ ordine, richiesta, pagamento = null, ivaPct, servizioPct, cal
 }
 
 module.exports = {
+  SOGLIA_SERVIZIO_FISSO,
+  SERVIZIO_FISSO_IVA,
   round2,
   euro,
   getServizioPct,

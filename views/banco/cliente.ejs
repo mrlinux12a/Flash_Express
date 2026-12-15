@@ -60,6 +60,9 @@
        Sotto l'intestazione del banco, a tutta larghezza. Il <details> sta DOPO la riga ma il suo <summary> (il pulsante "Dati cliente ▾") è posizionato dal CSS
        in fondo a destra della riga da 900px in su (sotto, va a tutta larghezza sotto le pillole): così il pannello si apre sotto la barra e spinge giù la pagina,
        senza JS. Dentro c'è tutto ciò che prima stava nella colonna di sinistra. %>
+  <% if (locals.modificato) { %>
+    <p class="cli-modificato" role="status" data-modificato="<%= modificato.quando %>"><strong>Anagrafica aggiornata dal cliente</strong> il <%= modificato.quando %>: <%= modificato.campi %>.</p>
+  <% } %>
   <% if (eApprovato) { %>
     <div class="cli-barra" role="region" aria-label="Cliente">
       <div class="cli-barra-riga">
@@ -85,8 +88,8 @@
         <% } %>
       </div>
 
-      <details class="cli-dati-det">
-        <summary class="cli-dati-btn">Dati cliente <span class="cli-dati-chev" aria-hidden="true"><%- iconaGiu %></span></summary>
+      <%# I dati del cliente sono sempre in vista (12/12/2026, richiesta esplicita: non rimettere la tendina). %>
+      <div class="cli-dati-det">
         <div class="cli-pannello">
           <% if (fiscali.length) { %>
             <section class="cli-blocco" aria-labelledby="cli-fatturazione">
@@ -162,10 +165,10 @@
                 </div>
               <% } %>
             </dl>
-            <p class="cli-nota">Può inviarti richieste di disponibilità.</p>
+            <p class="cli-nota">Può inviarti richieste d'ordine.</p>
           </section>
         </div>
-      </details>
+      </div>
     </div>
   <% } %>
 
@@ -307,5 +310,19 @@
 
   <%- include('../partials/banco/nav_distributore', { attivo: 'clienti' }) %>
   <script src="<%= asset('/app.js') %>" defer></script>
+  <script>
+    // La scheda resta aperta: ogni 30 secondi controlla se il cliente ha cambiato i suoi dati e, se sì, si ricarica.
+    (function () {
+      var segno = function (doc) { var el = doc.querySelector('[data-modificato]'); return el ? el.getAttribute('data-modificato') + el.textContent : ''; };
+      var iniziale = segno(document);
+      setInterval(function () {
+        if (document.hidden || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+        fetch(location.href, { credentials: 'same-origin', cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.text() : null; })
+          .then(function (h) { if (h && segno(new DOMParser().parseFromString(h, 'text/html')) !== iniziale) location.reload(); })
+          .catch(function () {});
+      }, 30000);
+    })();
+  </script>
 </body>
 </html>

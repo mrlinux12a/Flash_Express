@@ -126,9 +126,77 @@ const SQL_RIGA = `SELECT *, EXTRACT(EPOCH FROM (NOW() - creato_il))::int AS eta_
 
 // ---------- Avvio del pagamento ----------
 
+// Il «cliente» Stripe dell'installatore per l'ambiente in uso (test o live), creato la prima volta (12/12/2026, carta salvata: vedi il blocco
+// «Carta salvata e ultimo metodo di pagamento» di db/schema.sql). Sulla carta usata Stripe la ricorda lì e la pagina la ripropone. Se qualcosa
+// non va (Stripe o la tabella) si paga lo stesso, senza carta salvata: ritorna null.
+async function clienteStripeDi(cliente, modo, email) {
+  try {
+    const riga = await db.prepare('SELECT customer_id FROM stripe_clienti WHERE utente_id = ? AND modo = ?').get(cliente.id, modo);
+    if (riga && riga.customer_id) return riga.customer_id;
+    const s = stripe();
+    if (!s.customers) return null;
+    const nuovo = await s.customers.create(
+      { name: cliente.ragione_sociale || undefined, email, metadata: { cliente_id: String(cliente.id) } },
+      { idempotencyKey: `cus-${modo}-${cliente.id}` }
+    );
+    await db
+      .prepare('INSERT INTO stripe_clienti (utente_id, modo, customer_id) VALUES (?, ?, ?) ON CONFLICT (utente_id, modo) DO NOTHING RETURNING utente_id')
+      .run(cliente.id, modo, nuovo.id);
+    return nuovo.id;
+  } catch (e) {
+    console.warn('[stripe] cliente per la carta salvata non disponibile: ' + e.message);
+    return null;
+  }
+}
+
+// ---------- Le carte aziendali («La mia anagrafica», 12/12/2026) ----------
+
+// Il cliente Stripe dell'impresa nell'ambiente in uso, creato se non c'è; null se non si riesce.
+async function clienteStripeImpresa(clienteId) {
+  const cliente = await db.prepare('SELECT * FROM users WHERE id = ?').get(clienteId);
+  const email = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(cliente.email || '')) ? cliente.email : undefined;
+  return clienteStripeDi(cliente, pagamenti.modoStripe(), email);
+}
+
+// Le carte salvate dell'impresa: circuito, ultime quattro cifre e scadenza (il numero intero lo ha solo Stripe).
+async function carteSalvate(clienteId) {
+  const customer = await clienteStripeImpresa(clienteId);
+  if (!customer) return [];
+  const elenco = await stripe().paymentMethods.list({ customer, type: 'card', limit: 10 });
+  return elenco.data.map((m) => ({
+    id: m.id,
+    circuito: String(m.card.brand || 'carta').toUpperCase(),
+    ultime: m.card.last4,
+    scadenza: String(m.card.exp_month).padStart(2, '0') + '/' + m.card.exp_year,
+  }));
+}
+
+// La pagina di Stripe in cui aggiungere una carta (i dati non passano mai da noi): ritorna l'indirizzo a cui mandare il titolare.
+async function paginaNuovaCarta(clienteId, base) {
+  const customer = await clienteStripeImpresa(clienteId);
+  if (!customer) throw new Error('cliente Stripe non disponibile');
+  const sessione = await stripe().checkout.sessions.create({
+    mode: 'setup',
+    customer,
+    currency: 'eur',
+    allowed_payment_method_types: ['card'],
+    locale: 'it',
+    success_url: base + '/profilo?ok=carta#pagamenti',
+    cancel_url: base + '/profilo#pagamenti',
+  });
+  return sessione.url;
+}
+
+// Toglie una carta, solo se è dell'impresa.
+async function togliCarta(clienteId, cartaId) {
+  const customer = await clienteStripeImpresa(clienteId);
+  const carta = await stripe().paymentMethods.retrieve(String(cartaId));
+  if (customer && carta.customer === customer) await stripe().paymentMethods.detach(carta.id);
+}
+
 // Crea la riga e il PaymentIntent; ritorna l'id della riga (la pagina di pagamento è /pagamento/<id>). Se Stripe non
 // risponde la riga resta 'fallito' e il cliente vede un errore, non una pagina rotta.
-async function creaIntento({ cliente, tipo, importoCent, voci, destinazione, note, requestId, chiaveInvio = null }) {
+async function creaIntento({ cliente, tipo, importoCent, voci, destinazione, note, requestId, chiaveInvio = null, dipendente = false }) {
   const modo = pagamenti.modoStripe();
   const ins = await db
     .prepare(
@@ -140,6 +208,8 @@ async function creaIntento({ cliente, tipo, importoCent, voci, destinazione, not
 
   try {
     const email = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(cliente.email || '')) ? cliente.email : undefined;
+    // Anche il dipendente della squadra paga sul cliente Stripe dell'impresa (le carte aziendali), ma una carta nuova scritta da lui non ci resta.
+    const customer = await clienteStripeDi(cliente, modo, email);
     const intento = await stripe().paymentIntents.create(
       {
         amount: importoCent,
@@ -149,6 +219,13 @@ async function creaIntento({ cliente, tipo, importoCent, voci, destinazione, not
         // Pay, Link... e non quelli che incassano subito (bonifici, iDEAL...).
         capture_method: 'manual',
         automatic_payment_methods: { enabled: true },
+        // Carta salvata e codice OTP (12/12/2026, richiesta esplicita): la carta usata resta sul cliente Stripe per la prossima volta (solo per la
+        // carta: con setup_future_usage sul pagamento intero Stripe toglierebbe Satispay, Klarna e gli altri metodi che non si salvano) e ogni
+        // pagamento con carta chiede il 3D Secure, il codice della banca, anche con la carta salvata. Per il dipendente della squadra decide la banca se chiederlo
+        // (richiesta esplicita del 12/12/2026): il codice arriverebbe al titolare a ogni ordine.
+        ...(customer
+          ? { customer, payment_method_options: { card: { ...(dipendente ? {} : { setup_future_usage: 'on_session' }), request_three_d_secure: dipendente ? 'automatic' : 'any' } } }
+          : {}),
         receipt_email: email,
         description: `Flash Delivery · ${cliente.ragione_sociale}`,
         metadata: { pagamento_id: String(id), cliente_id: String(cliente.id) },
@@ -174,7 +251,7 @@ async function creaIntento({ cliente, tipo, importoCent, voci, destinazione, not
 // `chiaveInvio` identifica l'invio dal carrello (vedi flusso.chiaveInvioValida): un secondo clic sullo stesso invio non apre
 // un altro pagamento. Se l'invio ha già dato una richiesta lancia ErroreFlusso('gia_inviata', requestId); se il pagamento è
 // ancora da fare si riporta alla stessa pagina (stesso PaymentIntent).
-async function avviaPagamento(clienteId, righe, { destinazione = '', note = '', chiaveInvio = null } = {}) {
+async function avviaPagamento(clienteId, righe, { destinazione = '', note = '', chiaveInvio = null, dipendente = false } = {}) {
   const chiave = flusso.chiaveInvioValida(chiaveInvio);
   if (chiave) {
     const gia = await richieste.richiestaConChiave(clienteId, chiave);
@@ -186,6 +263,7 @@ async function avviaPagamento(clienteId, righe, { destinazione = '', note = '', 
   }
   const { cliente, totali } = await flusso.validaRichiesta(clienteId, righe);
   return creaIntento({
+    dipendente,
     chiaveInvio: chiave,
     cliente,
     tipo: 'richiesta',
@@ -199,7 +277,7 @@ async function avviaPagamento(clienteId, righe, { destinazione = '', note = '', 
 // "Rinvia richiesta": la richiesta è chiusa senza ordine e il blocco sulla carta è stato rilasciato, quindi si paga
 // di nuovo la consegna (servizio + corriere + IVA), ricalcolata con i prezzi di oggi: è la cifra che la pagina "Nessuna risposta" mostra
 // in "Se rinvii la richiesta paghi di nuovo solo la consegna". A pagamento autorizzato la STESSA richiesta si riapre (stesso id).
-async function avviaPagamentoReinvio(clienteId, richiesta) {
+async function avviaPagamentoReinvio(clienteId, richiesta, { dipendente = false } = {}) {
   if (richiesta.cliente_id !== clienteId || richiesta.stato !== 'nessuna_offerta') {
     throw new ErroreFlusso('reinvio', 'Richiesta non rinviabile', 'Questa richiesta non si può più rinviare.');
   }
@@ -209,7 +287,7 @@ async function avviaPagamentoReinvio(clienteId, richiesta) {
     throw new ErroreFlusso('reinvio', 'Richiesta non rinviabile', 'Per questa richiesta non posso ripetere il pagamento: invia una nuova richiesta dal carrello.');
   }
   const cliente = await db.prepare('SELECT * FROM users WHERE id = ?').get(clienteId);
-  return creaIntento({ cliente, tipo: 'reinvio', importoCent, voci: [], requestId: richiesta.id });
+  return creaIntento({ cliente, tipo: 'reinvio', importoCent, voci: [], requestId: richiesta.id, dipendente });
 }
 
 // ---------- La pagina di pagamento ----------
@@ -236,9 +314,33 @@ function contattiPerStripe(utente) {
   };
 }
 
+// L'indirizzo di consegna scritto nella pagina di pagamento (dall'11/12/2026 non sta più nel carrello): si salva sul pagamento ancora da fare, prima di
+// confermare la carta; la richiesta che nasce dopo il pagamento lo prende da qui. Solo una riga del cliente, di tipo "richiesta" e ancora da pagare.
+// true se salvato. Con `note` (una stringa, anche vuota) salva anche la nota per il banco, che dall'11/12/2026 si scrive o si corregge in questa pagina
+// («Note ordine»); senza (undefined) la nota resta quella venuta dal carrello.
+async function salvaDestinazione(id, clienteId, destinazione, note, noteConsegna) {
+  const testo = String(destinazione || '').trim().slice(0, 300);
+  if (!testo) return false;
+  // «Note di consegna» per il corriere (11/12/2026): salvate a parte, solo se arrivano.
+  if (typeof noteConsegna === 'string') {
+    await db
+      .prepare(`UPDATE stripe_pagamenti SET note_consegna = ? WHERE id = ? AND cliente_id = ? AND tipo = 'richiesta' AND stato = 'da_pagare'`)
+      .run(noteConsegna.trim().slice(0, 300), id, clienteId);
+  }
+  const conNota = typeof note === 'string';
+  const r = conNota
+    ? await db
+      .prepare(`UPDATE stripe_pagamenti SET destinazione = ?, note = ? WHERE id = ? AND cliente_id = ? AND tipo = 'richiesta' AND stato = 'da_pagare'`)
+      .run(testo, note.trim().slice(0, 500), id, clienteId)
+    : await db
+      .prepare(`UPDATE stripe_pagamenti SET destinazione = ? WHERE id = ? AND cliente_id = ? AND tipo = 'richiesta' AND stato = 'da_pagare'`)
+      .run(testo, id, clienteId);
+  return !!(r && r.changes);
+}
+
 // Per la pagina /pagamento/<id>: o i dati per disegnare il form ({ esito: 'pagina', ... }) o un altro esito (carta già
 // autorizzata e richiesta già nata, pagamento scaduto...). La riga deve essere del cliente.
-async function preparaPagina(id, clienteId) {
+async function preparaPagina(id, clienteId, { dipendente = false } = {}) {
   const riga = await db.prepare(`${SQL_RIGA} WHERE id = ? AND cliente_id = ?`).get(id, clienteId);
   if (!riga) return { esito: 'annullato' };
   if (riga.stato !== 'da_pagare') return esitoDaRiga(riga);
@@ -253,18 +355,50 @@ async function preparaPagina(id, clienteId) {
   if (intento.status === 'processing') return { esito: 'in_corso' };
   if (intento.status === 'canceled' || intento.status === 'succeeded') return { esito: 'annullato' };
 
+  // Le carte salvate dell'installatore nel form (12/12/2026): una «customer session» le fa comparire in cima, già pronte (si può anche toglierle).
+  // Il salvataggio lo fa il pagamento stesso (setup_future_usage), quindi niente casella «salva». Se non si riesce, il form resta senza carte salvate.
+  let sessioneCliente = '';
+  if (intento.customer && stripe().customerSessions) {
+    try {
+      const cs = await stripe().customerSessions.create({
+        customer: typeof intento.customer === 'string' ? intento.customer : intento.customer.id,
+        components: {
+          payment_element: {
+            enabled: true,
+            features: {
+              payment_method_redisplay: 'enabled',
+              payment_method_allow_redisplay_filters: ['always', 'limited', 'unspecified'],
+              payment_method_save: 'disabled',
+              payment_method_remove: dipendente ? 'disabled' : 'enabled',
+            },
+          },
+        },
+      });
+      sessioneCliente = cs.client_secret || '';
+    } catch (e) {
+      console.warn('[stripe] carte salvate non mostrate: ' + e.message);
+    }
+  }
+
   const voci = JSON.parse(riga.righe || '[]');
   // Email e telefono dell'installatore: la pagina non li chiede più (Stripe li mostrerebbe per Link e altri metodi), li passa lei a Stripe da qui.
-  const contatti = await db.prepare('SELECT email, telefono FROM users WHERE id = ?').get(clienteId);
+  const contatti = await db.prepare('SELECT ragione_sociale, email, telefono FROM users WHERE id = ?').get(clienteId);
   return {
     esito: 'pagina',
     chiavePubblica: chiavePubblica(),
     clientSecret: intento.client_secret,
+    sessioneCliente,
     ...contattiPerStripe(contatti),
     importoCent: riga.importo_cent,
     tipo: riga.tipo,
     requestId: riga.request_id,
+    destinazione: riga.destinazione || '', // l'indirizzo già salvato (si chiede in questa pagina dall'11/12/2026: vedi salvaDestinazione)
     pezzi: voci.reduce((n, v) => n + (Number(v.quantita) || 0), 0),
+    // Per «Dettagli dell'ordine» (11/12/2026): chi riceve (nome e telefono dell'account) e la nota per il banco venuta dal carrello.
+    nomeCliente: (contatti && contatti.ragione_sociale) || '',
+    telefonoVisibile: String((contatti && contatti.telefono) || '').trim(),
+    note: riga.note || '',
+    noteConsegna: riga.note_consegna || '',
   };
 }
 
@@ -333,6 +467,7 @@ async function completaRiga(riga, intentoNoto = null) {
         {
           destinazione: riga.destinazione,
           note: riga.note,
+          noteConsegna: riga.note_consegna || '',
           metodoPagamento: pagamenti.METODO_STRIPE,
           importoPagato: riga.importo_cent / 100,
           // Lo stesso invio non può dare due richieste: se un altro pagamento dello stesso carrello è arrivato prima, questo
@@ -356,6 +491,8 @@ async function completaRiga(riga, intentoNoto = null) {
   await db
     .prepare(`UPDATE stripe_pagamenti SET stato = 'autorizzato', request_id = ?, aggiornato_il = NOW() WHERE id = ?`)
     .run(requestId, riga.id);
+  // Inviata da un dipendente della squadra: il suo nome passa dal pagamento alla richiesta.
+  await require('../account/squadra').segnaRichiesta(requestId, riga.ordinato_da_id ? { id: riga.ordinato_da_id, nome: riga.ordinato_da } : null);
   // La richiesta può essere nata già chiusa (nessun banco disponibile: pagamento già "rimborsato") o chiudersi
   // nell'attimo fra la creazione e questa UPDATE: in entrambi i casi il blocco sulla carta va tolto.
   const creata = await db.prepare('SELECT pagamento_stato FROM requests WHERE id = ?').get(requestId);
@@ -637,6 +774,7 @@ async function importoCent(id, clienteId) {
 
 module.exports = {
   attivo,
+  salvaDestinazione,
   importoCent,
   pagaConStripe: pagamenti.pagaConStripe,
   chiavePubblica,
@@ -644,6 +782,9 @@ module.exports = {
   descrizioneModo,
   webhookConfigurato,
   impostaStripe,
+  carteSalvate,
+  paginaNuovaCarta,
+  togliCarta,
   avviaPagamento,
   avviaPagamentoReinvio,
   preparaPagina,

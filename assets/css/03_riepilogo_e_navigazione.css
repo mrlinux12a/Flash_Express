@@ -181,3 +181,27 @@ th { color: var(--grigio); font-weight: 600; }
 
 .link-secondario { color: var(--blu); text-decoration: none; }
 
+/* ---------- Invito «Hai un ordine in corso» (11/12/2026): sopra la barra, fuori dall'ordine, quando nel carrello c'è almeno un pezzo ---------- */
+.carrello-invito {
+  position: fixed; left: 12px; right: 12px; z-index: 24; max-width: 496px; margin: 0 auto;
+  bottom: calc(var(--barra-bassa) + 8px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--bordo);
+  box-shadow: 0 8px 24px rgba(35, 32, 25, 0.16);
+}
+.carrello-invito[hidden] { display: none; }
+.ci-testa { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ci-ico { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: var(--blu-chiaro); color: var(--blu); font-size: 1.3rem; }
+.ci-ico .pallino { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--rosso); color: #fff; font-size: 0.68rem; line-height: 18px; font-weight: 700; text-align: center; box-sizing: border-box; }
+.ci-testo { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.ci-testo strong { font-size: 15px; }
+.ci-testo span { color: var(--grigio); font-size: 13px; }
+.ci-azioni { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ci-azioni form { margin: 0; display: contents; }
+.ci-continua, .ci-abbandona {
+  display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 10px; border-radius: 23px; box-sizing: border-box; font: inherit; font-size: 14.5px; font-weight: 700;
+  text-align: center; text-decoration: none; cursor: pointer; line-height: 1.15;
+}
+.ci-continua { background: var(--blu); color: #fff; border: 1.5px solid var(--blu); }
+.ci-abbandona { background: #fff; color: var(--blu); border: 1.5px solid var(--blu); }
+.ci-continua:focus-visible, .ci-abbandona:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }
+.navbar.navbar-nascosta { display: none !important; }

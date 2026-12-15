@@ -20,6 +20,7 @@
     <% if (str) { %><%- include('../partials/cliente/striscia_ordini', { striscia: str }) %><% } %>
 
     <div class="contenuto" data-attesa="<%= richiesta.id %>" data-secondi="<%= secondi %>" data-durata="<%= durataFinestra %>">
+      <% if (richiesta.ordinato_da) { %><p class="sq-nota">Ordinato da <strong><%= richiesta.ordinato_da %></strong></p><% } %>
       <%# 1. Timer e passaggi %>
       <div class="card att-card att-timer">
         <div class="att-anello">
@@ -51,7 +52,7 @@
       <div id="stato-distributori">
         <% risposte.forEach(function (r) { %>
           <div class="card att-card att-banco">
-            <span class="att-icona" aria-hidden="true"><%- iconaNegozio %></span>
+            <%- logoOIcona(r.distributore_nome, 'att-icona att-logo') %>
             <div class="att-banco-testo">
               <div class="att-occhiello">Banco interpellato</div>
               <div class="att-banco-nome"><%= r.distributore_nome %></div>

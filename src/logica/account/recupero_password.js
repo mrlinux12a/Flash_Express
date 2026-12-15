@@ -80,7 +80,7 @@ async function richiedi(identificativo, { baseUrl, invia = email.inviaRecuperoPa
 
 // I ruoli i cui link valgono sul sito degli installatori. L'area admin (src/routes/admin) passa ['admin']: un link di un titolare vale solo sul suo indirizzo e
 // quello di un installatore non vale là.
-const RUOLI_SITO = ['cliente', 'corriere'];
+const RUOLI_SITO = ['cliente', 'corriere', 'distributore'];
 
 // L'account a cui appartiene il codice, se il link è ancora buono (non scaduto, non usato, account attivo, ruolo fra `ruoli`): { recupero_id, id, username } o null.
 async function accountDaCodice(codice, ruoli = RUOLI_SITO) {

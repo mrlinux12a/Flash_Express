@@ -17,7 +17,10 @@ test('pagina di accesso: c\'è il selettore «Installatore | Corriere»; con ?pr
   assert.match(installatore, /data-profilo="installatore"/);
   assert.match(installatore, /href="\/login\?profilo=corriere"[^>]*data-profilo-scelta="corriere"/);
   // il modulo del corriere c'è ma è nascosto; quello dell'installatore no
-  assert.match(installatore, /<form method="POST" action="\/login" data-solo-profilo="installatore">/);
+  // Lo stesso modulo (nome utente e password) vale per installatore e distributore (11/12/2026: terzo profilo «Distributore»).
+  assert.match(installatore, /<form method="POST" action="\/login" data-solo-profilo="installatore distributore">/);
+  assert.match(installatore, /href="\/login\?profilo=distributore"[^>]*data-profilo-scelta="distributore"/);
+  assert.doesNotMatch(installatore, /Elimina il tuo account/);
   assert.match(installatore, /<form method="POST" action="\/login\?profilo=corriere" data-solo-profilo="corriere" hidden>/);
 
   const corriere = await (await chiedi('/login?profilo=corriere')).text();

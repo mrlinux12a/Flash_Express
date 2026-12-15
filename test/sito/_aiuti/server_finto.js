@@ -78,7 +78,7 @@ function utenteDaEmailProva(email) {
   const tutti = [utente, utenteCorriere, utenteSupervisore, ...corrieriProva.nuovi];
   return tutti.find((u) => u.attivo === 1 && (u.username === email || (u.email && u.email.toLowerCase() === email))) || null;
 }
-const config = { servizio_pct: '10', iva_pct: '22', finestra_conferma_min: '10', ordine_minimo: '33', spedizione_fissa: '5' };
+const config = { servizio_pct: '10', iva_pct: '22', finestra_conferma_min: '10', ordine_minimo: '33', spedizione_fissa: '5', servizio_fisso_soglia: '0' };
 const registro = []; // le query viste, per controllare cosa NON è stato eseguito
 // Storico del cliente 1: richieste, righe e ordini. Si accende solo nelle prove che lo usano (storico.attivo), così
 // le altre pagine (barra in basso, home) restano come prima. pg legge le colonne TIMESTAMP (UTC senza fuso) come ora
@@ -204,7 +204,8 @@ const richiesteTempiProva = {};
 const utc = (g, m, o, min) => naive(new Date(Date.UTC(2026, g, m, o, min))); // (mese 0-11, giorno, ora UTC, minuti)
 function eseguiOrdineProva(s, p, modo) {
   if (/^SELECT \* FROM orders WHERE id = \?/.test(s)) return ordiniProva.ordini[p[0]] || null;
-  if (/^SELECT \* FROM order_items WHERE order_id = \?/.test(s)) {
+  // Con o senza la foto del prodotto (la pagina dell'ordine la chiede con una sotto-query).
+  if (/^SELECT \*(, \(SELECT p\.foto_url [^)]*\) AS foto_url)? FROM order_items WHERE order_id = \?/.test(s)) {
     if (!(Number(p[0]) in ordiniProva.ordini)) return [];
     return [73, 74, 75, 76, 77].includes(Number(p[0])) ? righeOrdineNuovo : righeOrdineProva;
   }
@@ -443,6 +444,7 @@ function eseguiBanco(s, p, modo) {
   if (/^UPDATE client_distributors SET stato = \?/.test(s)) { banco.decisioni.push(p); return { changes: 1 }; }
   if (/^SELECT nome FROM distributors WHERE id = \?/.test(s)) return { nome: distributoreBanco.nome };
   if (/FROM request_responses rr JOIN requests r ON r\.id = rr\.request_id JOIN users u/.test(s)) return richiesteBanco;
+  if (/secondi_tragitto/.test(s)) return []; // colonna «In consegna»
   if (/FROM orders o JOIN users u ON u\.id = o\.cliente_id WHERE o\.distributor_id/.test(s)) { banco.sqlHome.colonna = s; return ordiniBanco; }
   if (/FROM request_items ri JOIN products p/.test(s)) return p.flatMap((id) => (righeRichiesteBanco[id] || []).map((x) => ({ request_id: id, ...x })));
   if (/FROM order_items WHERE order_id = ANY/.test(s)) {
@@ -526,7 +528,7 @@ function eseguiIscrizioniPush(s, p) {
     else iscrizioniPush.push({ id: iscrizioniPush.length + 1, user_id: userId, endpoint, p256dh, auth, chiave, user_agent: userAgent });
     return { changes: 1, lastInsertRowid: 1 };
   }
-  if (/^SELECT id, endpoint, p256dh, auth FROM iscrizioni_push WHERE user_id = \? AND chiave = \?/.test(s)) return iscrizioniPush.filter((r) => r.user_id === p[0] && r.chiave === p[1]);
+  if (/^SELECT id, endpoint, p256dh, auth, membro_id FROM iscrizioni_push WHERE user_id = \? AND chiave = \?/.test(s)) return iscrizioniPush.filter((r) => r.user_id === p[0] && r.chiave === p[1]);
   const tolte = (fn) => { const prima = iscrizioniPush.length; for (let i = iscrizioniPush.length - 1; i >= 0; i--) if (fn(iscrizioniPush[i])) iscrizioniPush.splice(i, 1); return { changes: prima - iscrizioniPush.length }; };
   if (/^DELETE FROM iscrizioni_push WHERE endpoint = \? AND user_id = \?/.test(s)) return tolte((r) => r.endpoint === p[0] && r.user_id === p[1]);
   if (/^DELETE FROM iscrizioni_push WHERE endpoint = \?/.test(s)) return tolte((r) => r.endpoint === p[0]);

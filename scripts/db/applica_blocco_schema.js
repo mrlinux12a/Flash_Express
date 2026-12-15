@@ -28,7 +28,7 @@ if (i === -1 || schema.indexOf(inizio, i + 1) !== -1) {
 const blocco = schema.slice(i);
 
 (async () => {
-  const locale = (process.env.DATABASE_URL || '').includes('@localhost');
+  const locale = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.DATABASE_URL || ''); // il Postgres del PC non ha SSL
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: locale ? false : { rejectUnauthorized: false } });
   const c = await pool.connect();
   try {

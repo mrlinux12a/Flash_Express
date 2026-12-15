@@ -510,3 +510,8 @@ body.isp-aperto { overflow: hidden; }
   .isp-tempo-valore { font-size: 34px; }
   .isp-piede-val { font-size: 26px; }
 }
+
+/* «Nota del cliente» nel popup Ispeziona (11/12/2026): la nota scritta dall'installatore nel carrello, sotto i dati del cliente. */
+.isp-nota { display: flex; flex-direction: column; gap: 2px; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #fff7e0; border: 1px solid #f0dfa8; }
+.isp-nota-eti { color: #8a6a12; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.isp-nota-testo { font-size: 15px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }

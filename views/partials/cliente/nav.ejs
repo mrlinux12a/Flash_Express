@@ -1,10 +1,51 @@
-<nav class="navbar">
+<%#
+  Il carrello (11/12/2026, richiesta esplicita): la scheda «Carrello» NON c'è finché il carrello è vuoto; compare appena si mette il primo pezzo.
+  · Dentro l'ordine (carrello, categorie, ricerca, marchi e il foglio «+ Aggiungi pezzi»: `attivo` 'carrello' o `navOrdine`) sta nella barra in basso, col numero dei pezzi.
+  · Fuori (home, Stato ordini, Account…) al suo posto sopra la barra c'è l'invito «N pezzi nell'ordine»: «Continua con l'ordine» (bianco su blu, porta al carrello) e
+    «Abbandona l'ordine» (blu su bianco, svuota il carrello con una conferma). assets/js (aggiornaBadgeCarrello) li accende e li spegne quando i pezzi cambiano.
+%>
+<%
+  const pezziCarrello = typeof carrelloPezzi !== 'undefined' ? Number(carrelloPezzi) || 0 : 0;
+  const dentroOrdine = !!locals.navOrdine || attivo === 'carrello';
+%>
+<%# Né in «Stato ordini» (richiesta in attesa, ordine in consegna: 11/12/2026, il carrello pieno è un ordine nuovo e lì confonderebbe). %>
+<% if (!dentroOrdine && attivo !== 'ordini') { %>
+  <div class="carrello-invito" data-carrello-invito<%= pezziCarrello > 0 ? '' : ' hidden' %> role="region" aria-label="Ordine in corso">
+    <div class="ci-testa">
+      <span class="ci-ico" aria-hidden="true"><%- iconaCarrello %><span class="pallino" data-invito-conta><%= pezziCarrello %></span></span>
+      <span class="ci-testo"><strong>Hai un ordine in corso</strong><span data-invito-testo><%= pezziCarrello === 1 ? '1 pezzo selezionato' : pezziCarrello + ' pezzi selezionati' %></span></span>
+    </div>
+    <div class="ci-azioni">
+      <a class="ci-continua" href="/carrello">Continua con l'ordine</a>
+      <form method="POST" action="/carrello/svuota" data-conferma="Abbandonare l’ordine? I pezzi scelti saranno tolti dal carrello." data-conferma-si="Abbandona">
+        <button type="submit" class="ci-abbandona">Abbandona l'ordine</button>
+      </form>
+    </div>
+  </div>
+<% } %>
+<%# Barra blu in tutte le pagine dell'installatore (11/12/2026, richiesta esplicita): classe navbar-blu, stili in assets/css/07_stato_ordini_e_home.css. %>
+<nav class="navbar navbar-blu<%= typeof nascondi !== 'undefined' && nascondi ? ' navbar-nascosta' : '' %>">
   <div class="interno">
-    <a href="/home" class="<%= (attivo === 'home' || attivo === 'catalogo') ? 'attivo' : '' %>"><span class="ico"><%- iconaCatalogo %></span>Catalogo</a>
-    <a href="/carrello" class="<%= attivo === 'carrello' ? 'attivo' : '' %>">
+    <%# La scheda «Catalogo» non c'è più (13/12/2026, richiesta esplicita): il catalogo sta tutto nella Home, che resta accesa anche nelle categorie, nella ricerca e nei marchi. %>
+    <a href="/home" data-scheda="home" class="<%= attivo === 'home' ? 'attivo' : '' %>"><span class="ico"><%- iconaHome %></span>Home</a>
+    <a href="/carrello" class="<%= attivo === 'carrello' ? 'attivo' : '' %>" data-nav-carrello<%= dentroOrdine && pezziCarrello > 0 ? '' : ' hidden' %>>
       <span class="ico"><%- iconaCarrello %></span>Carrello
       <% if (typeof carrelloPezzi !== 'undefined' && carrelloPezzi > 0) { %><span class="pallino" data-nav-badge><%= carrelloPezzi %></span><% } else { %><span class="pallino" data-nav-badge hidden>0</span><% } %>
     </a>
     <%- include('./nav_ordini', { attivo }) %>
+    <%# «Account» come quarta scheda (11/12/2026, richiesta esplicita: le app di consegna hanno l'account nella barra in basso, a portata di pollice): prima
+        stava nel cerchio con le iniziali in alto a destra, lontano dal pollice e poco visibile. Porta a /account (views/cliente/account.ejs). %>
+    <a href="/account" data-scheda="account" class="<%= attivo === 'account' ? 'attivo' : '' %>"><span class="ico"><%- include('../comune/iniziali', { nome: currentUser.ragione_sociale, persona: typeof profiloCliente !== 'undefined' && profiloCliente ? profiloCliente.referente : '', misura: 24 }) %></span>Account<% if (locals.richiesteDipendenti && richiesteDipendenti.length) { %><span class="punto-rosso" title="Richieste dai dipendenti"></span><% } %></a>
   </div>
 </nav>
+<%# Arrivati toccando una scheda (assets/js/23_schede.js) si torna dove si era PRIMA che la pagina compaia, altrimenti si vede in cima e poi salta. %>
+<script>
+  try {
+    var v = JSON.parse(sessionStorage.getItem('fd.scheda.vai') || 'null');
+    if (v && v.url === location.pathname + location.search) {
+      var t = document.querySelectorAll('.contenuto details');
+      (v.aperti || []).forEach(function (i) { if (t[i]) t[i].open = true; });
+      if (v.y > 0) { history.scrollRestoration = 'manual'; window.scrollTo(0, v.y); }
+    }
+  } catch (e) { /* niente archivio */ }
+</script>

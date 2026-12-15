@@ -47,6 +47,7 @@
             <div class="ric-riga">
               <span class="ric-qta"><%= r.quantita %>×</span>
               <span class="ric-articolo">
+                <% if (r.foto) { %><img class="art-foto" src="<%= r.foto %>" alt="" width="44" height="44" loading="lazy"><% } %>
                 <strong class="ric-nome"><%= r.nome %></strong>
                 <small class="ric-cod">Cod. <%= r.codice %></small>
                 <% if (r.mancano > 0) { %><small class="ric-mancano">richiesti <%= r.richiesta %>, mancano <%= r.mancano %></small><% } %>
@@ -125,8 +126,8 @@
             </div>
 
             <form class="ric-pulsanti" method="POST" action="/distributore/richieste/<%= richiesta.id %>/rispondi">
-              <button class="ric-btn ric-btn-conferma" type="submit" name="azione" value="prezzo_richiesto"><%- iconaSpunta %>Conferma: è disponibile</button>
-              <button class="ric-btn ric-btn-neutro" type="submit" name="azione" value="rifiuta">Non disponibile</button>
+              <button class="ric-btn ric-btn-conferma" type="submit" name="azione" value="prezzo_richiesto" data-conferma="Accettare l’ordine? Il materiale va preparato." data-conferma-si="Sì, accetta"><%- iconaSpunta %>Conferma: è disponibile</button>
+              <button class="ric-btn ric-btn-neutro" type="submit" name="azione" value="rifiuta" data-conferma="Segnare l’ordine come non disponibile?" data-conferma-si="Sì, non disponibile">Non disponibile</button>
             </form>
           </section>
 

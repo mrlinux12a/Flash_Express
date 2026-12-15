@@ -5,18 +5,30 @@
 </head>
 <body data-loggato="<%= currentUser ? '1' : '0' %>">
   <main class="legale">
-    <a class="legale-indietro" href="<%= currentUser ? '/' : '/login' %>">← Torna al sito</a>
+    <% if (locals.tornaOrdine) { %>
+      <%# Indietro nella cronologia se si arriva proprio da quella pagina (i dati scritti restano), altrimenti ci si va. %>
+      <a class="legale-indietro" href="<%= tornaOrdine %>" onclick="if (document.referrer === location.origin + this.getAttribute('href') && history.length > 1) { history.back(); return false; }">← Ordine</a>
+    <% } else { %>
+      <a class="legale-indietro" href="<%= currentUser ? '/' : '/login' %>">← Torna al sito</a>
+    <% } %>
     <h1 class="legale-titolo"><%= pagina.titolo %></h1>
     <p class="legale-data">Aggiornata il <%= pagina.aggiornata %></p>
     <% pagina.sezioni.forEach(function (s) { %>
       <section class="legale-sezione">
         <h2><%= s.titolo %></h2>
+        <% if (s.tabella) { %>
+          <table class="legale-tabella">
+            <thead><tr><% s.tabella.colonne.forEach(function (c) { %><th scope="col"><%= c %></th><% }); %></tr></thead>
+            <tbody><% s.tabella.righe.forEach(function (r) { %><tr><% r.forEach(function (c) { %><td><%= c %></td><% }); %></tr><% }); %></tbody>
+          </table>
+        <% } %>
         <% (s.paragrafi || []).forEach(function (p) { %><p><%= p %></p><% }); %>
         <% if (s.elenco && s.elenco.length) { %>
           <ul>
             <% s.elenco.forEach(function (voce) { %><li><%= voce %></li><% }); %>
           </ul>
         <% } %>
+        <% (s.dopo || []).forEach(function (p) { %><p><%= p %></p><% }); %>
       </section>
     <% }); %>
     <nav class="legale-link" aria-label="Altre pagine">

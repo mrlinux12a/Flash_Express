@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <%- include('../partials/comune/app_head', { titolo }) %>
+</head>
+<body data-loggato="1">
+  <%#
+    «Localizzazione» dell'installatore (GET /account/localizzazione, 11/12/2026, richiesta esplicita: una voce dell'Account come «Notifiche», prima stava dentro
+    quella pagina). Dice se il telefono ha dato il permesso della posizione, che serve a scrivere da sola l'indirizzo di consegna nel carrello, e permette di
+    attivarla. Lo fa tutto lo script (assets/js, «Account › Notifiche, scheda Localizzazione»): la scheda resta nascosta finché lo script non sa lo stato.
+    Un permesso NEGATO non si riattiva da una pagina: il riquadro giallo spiega i passi per quel telefono (iPhone, Android, app installata).
+  %>
+  <div class="app">
+    <%- include('../partials/comune/appbar', { titolo, intestazione: 'Localizzazione', indietro: '/account' }) %>
+
+    <div class="contenuto">
+      <section class="an-scheda an-telefono" data-posizione-scheda hidden>
+        <h2 class="an-titolo">Localizzazione</h2>
+        <div class="an-riga">
+          <span class="an-icona an-icona-blu" aria-hidden="true"><%- iconaPosizione %></span>
+          <div class="an-testi">
+            <div class="an-valore">Posizione</div>
+            <div class="an-dettaglio" data-posizione-stato>Controllo il permesso…</div>
+          </div>
+          <button type="button" class="ab-switch" role="switch" aria-checked="false" aria-label="Localizzazione" data-abilita-posizione><span class="ab-switch-pallino"></span></button>
+        </div>
+        <div class="an-blocco-notifiche" data-posizione-blocco hidden role="note">
+          <strong>La posizione è bloccata sul telefono</strong>
+          <span data-posizione-passi></span>
+          <%# Una pagina non può aprire le impostazioni del telefono (né iPhone né Android lo permettono): il tasto richiede la posizione di nuovo, così chi l'ha
+              appena sbloccata vede subito lo stato giusto, e dove il browser lo ammette (Safari) ricompare la richiesta del telefono. %>
+          <button type="button" class="an-blocco-btn" data-posizione-riprova>Ho sbloccato, riprova</button>
+        </div>
+      </section>
+
+      <%# «Dove ti trovi» (12/12/2026, richiesta esplicita: «sotto deve mostrarmi dove sono localizzato»): l'ultima posizione rilevata dal telefono
+          (quella salvata da assets/js/19_posizione.js), con indirizzo, precisione, ora e una piccola mappa. «Aggiorna» la rilegge. Lo disegna
+          assets/js/24_dove_sono.js; senza nessuna posizione salvata lo dice. %>
+      <section class="an-scheda ds-scheda" data-dove-sono>
+        <h2 class="an-titolo">Dove ti trovi</h2>
+        <div class="ds-indirizzo" data-ds-indirizzo>Nessuna posizione rilevata finora.</div>
+        <div class="ds-dettaglio" data-ds-dettaglio></div>
+        <div class="ds-mappa" data-ds-mappa hidden></div>
+        <button type="button" class="ds-aggiorna" data-ds-aggiorna>Aggiorna la posizione</button>
+      </section>
+    </div>
+  </div>
+
+  <%- include('../partials/cliente/nav', { attivo: 'account' }) %>
+  <script src="<%= asset('/app.js') %>" defer></script>
+</body>
+</html>

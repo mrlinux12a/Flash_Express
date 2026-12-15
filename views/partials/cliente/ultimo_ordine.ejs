@@ -1,0 +1,29 @@
+<%#
+  Scheda «Il tuo ultimo ordine» con «Rimetti nel carrello» (POST /storico/:id/riordina): l'ordine consegnato più recente (flusso.ultimoOrdineConsegnato),
+  al massimo 3 righe e «+ N altri». La usano il carrello vuoto e la home dell'installatore. Nella home compare SOLO dopo il primo ordine consegnato
+  (richiesta esplicita dell'11/12/2026: «non sin dal primo accesso»): chi non ha mai ordinato non ha niente da riordinare, e `ultimoOrdine` è null.
+  `classe` (facoltativa) aggiunge una classe per il posto in cui sta; `vediTutto` (facoltativo, nella home) mette accanto alla data il link «Vedi tutto» allo Storico.
+%>
+<% if (typeof ultimoOrdine !== 'undefined' && ultimoOrdine) { %>
+  <section class="uo-scheda<%= typeof classe !== 'undefined' && classe ? ' ' + classe : '' %>" aria-labelledby="uo-occhiello">
+    <div class="uo-testa">
+      <h2 class="uo-occhiello" id="uo-occhiello">Il tuo ultimo ordine</h2>
+      <span class="uo-data"><%= ultimoOrdine.data %><% if (typeof vediTutto !== 'undefined' && vediTutto) { %> · <a class="uo-tutti" href="/storico">Vedi tutto</a><% } %></span>
+    </div>
+    <ul class="uo-righe">
+      <% ultimoOrdine.righe.forEach(function (r) { %>
+        <li class="uo-riga">
+          <span class="uo-qta"><%= r.quantita %>×</span>
+          <% if (r.foto) { %><img class="art-foto" src="<%= r.foto %>" alt="" width="44" height="44" loading="lazy" decoding="async"><% } %>
+          <span class="uo-nome"><%= r.nome %></span>
+        </li>
+      <% }); %>
+    </ul>
+    <% if (ultimoOrdine.altri) { %>
+      <p class="uo-altri">+ <%= ultimoOrdine.altri %> <%= ultimoOrdine.altri === 1 ? 'altro' : 'altri' %></p>
+    <% } %>
+    <form class="uo-form" method="POST" action="/storico/<%= ultimoOrdine.id %>/riordina">
+      <button type="submit" class="uo-btn"><%- iconaRiprova %><span>Rimetti nel carrello</span></button>
+    </form>
+  </section>
+<% } %>

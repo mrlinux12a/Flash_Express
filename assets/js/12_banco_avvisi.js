@@ -669,8 +669,18 @@
 
   // ---------- Le cinque schede ----------
 
+  // Un ordine nuovo compare al centro dello schermo, con «Vai all'ordine»; «Più tardi» lo rimette nell'angolo (e ci resta cambiando pagina).
+  const CHIAVE_PIU_TARDI = 'banco-popup-piu-tardi';
+  function rimandati() {
+    try { return JSON.parse(window.sessionStorage.getItem(CHIAVE_PIU_TARDI) || '[]'); } catch (e) { return []; }
+  }
+  function rimanda(a, id) {
+    a.el.classList.add('avv-in-angolo');
+    try { window.sessionStorage.setItem(CHIAVE_PIU_TARDI, JSON.stringify(rimandati().concat(id).slice(-50))); } catch (e) { /* niente memoria */ }
+  }
+
   function schedaRichiesta(r, notifiche, senzaAnimazione) {
-    return crea({
+    const scheda = crea({
       chiave: 'richiesta-' + r.id,
       tipo: 'nuova_richiesta',
       titolo: 'Nuova richiesta · ' + r.cliente,
@@ -682,10 +692,13 @@
       anello: { secondi: r.secondi, finestra: r.finestraSec },
       senzaAnimazione: senzaAnimazione,
       pulsanti: [
+        { testo: 'Vai all’ordine', icona: 'occhio', pieno: 'blu', href: richiestaUrl(r.id) },
         { testo: 'Conferma', pieno: 'arancio', azione: function (a, b, etichetta) { confermaDaAvviso(a, r.id, b, etichetta); } },
-        { testo: 'Ispeziona', icona: 'occhio', href: richiestaUrl(r.id) },
+        { testo: 'Più tardi', azione: function (a) { rimanda(a, r.id); } },
       ],
     });
+    if (scheda && scheda.el && rimandati().indexOf(r.id) !== -1) scheda.el.classList.add('avv-in-angolo');
+    return scheda;
   }
 
   function schedaOrdine(o, notifiche, senzaAnimazione, salvatoIl) {

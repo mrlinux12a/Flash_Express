@@ -35,6 +35,15 @@ test('banco: popup Ispeziona "Da confermare": cliente, tempo che scorre, materia
     assert.match(t, /<span class="isp-pillola isp-pillola-da_confermare">Da confermare<\/span>\s*<h2 class="isp-titolo" id="isp-titolo">Ordine ORD-177<\/h2>/);
     assert.doesNotMatch(t, /isp-avviso/, 'finché è in bacheca non c\'è nessun avviso');
 
+    // la «Nota per il banco» scritta dall'installatore nel carrello (11/12/2026): senza nota niente riquadro, con la nota il testo sotto il cliente
+    assert.doesNotMatch(t, /isp-nota/);
+    const { aiutiRichiesta } = { aiutiRichiesta: aiuti.richiestaProva };
+    aiutiRichiesta.richiesta.note = 'Citofono Rossi, <2° piano>';
+    const conNota = (await popup('r177')).t;
+    assert.match(conNota, /<p class="isp-nota"><span class="isp-nota-eti">Nota del cliente<\/span><span class="isp-nota-testo">Citofono Rossi, &lt;2° piano&gt;<\/span><\/p>/);
+    assert.notEqual(firma(conNota), firma(t), 'una nota nuova ridisegna il popup aperto');
+    aiutiRichiesta.richiesta.note = '';
+
     // cliente: nome, P.IVA, telefono come TESTO (niente tel:), scheda cliente
     assert.match(t, /<strong class="isp-cliente-nome">Prova S\.r\.l\.<\/strong>/);
     assert.match(t, /<span class="isp-cliente-piva">P\.IVA <b>01234567890<\/b><\/span>/);
@@ -58,8 +67,8 @@ test('banco: popup Ispeziona "Da confermare": cliente, tempo che scorre, materia
     assert.doesNotMatch(t, /giacenza|magazzino/i);
 
     // pulsanti: Chiudi, Non disponibile e Accetta ordine (le rotte di sempre, "rispondi" con l'azione)
-    assert.match(t, /data-isp-azione="rifiuta" data-isp-url="\/distributore\/richieste\/177\/rispondi" data-isp-corpo="azione=rifiuta">Non disponibile<\/button>/);
-    assert.match(t, /data-isp-azione="accetta" data-isp-url="\/distributore\/richieste\/177\/rispondi" data-isp-corpo="azione=prezzo_richiesto">[\s\S]*?Accetta ordine<\/button>/);
+    assert.match(t, /data-isp-azione="rifiuta" data-conferma="[^"]+" data-conferma-si="[^"]+" data-isp-url="\/distributore\/richieste\/177\/rispondi" data-isp-corpo="azione=rifiuta">Non disponibile<\/button>/);
+    assert.match(t, /data-isp-azione="accetta" data-conferma="[^"]+" data-conferma-si="[^"]+" data-isp-url="\/distributore\/richieste\/177\/rispondi" data-isp-corpo="azione=prezzo_richiesto">[\s\S]*?Accetta ordine<\/button>/);
     assert.doesNotMatch(t, /Ritirato dal corriere/);
 
     // il tempo che scorre NON cambia la firma (il popup aperto non si ridisegna e il suo conto alla rovescia non ripartisce); la fase sì

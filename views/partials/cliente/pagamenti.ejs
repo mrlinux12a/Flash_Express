@@ -94,10 +94,10 @@
     </div>
 
     <div class="pg-riga pg-materiale<%= bloccato ? ' pg-sospeso' : '' %>">
-      <span class="pg-ico" aria-hidden="true"><%- iconaNegozio %></span>
+      <%- logoOIcona(ditta, 'pg-ico') %>
       <div class="pg-testo">
         <div class="pg-nome">Materiale</div>
-        <div class="pg-sub"><%= bloccato ? 'Lo paghi ' + aChi + ' solo se conferma' : 'Lo paghi ' + aChi + ' con la sua fattura' %></div>
+        <div class="pg-sub"><%= bloccato ? 'Lo paghi ' + aChi + ' solo se conferma' : 'Lo paghi ' + aChi + ' seguendo le tue condizioni di pagamento' %></div>
       </div>
       <div class="pg-importo" data-importo-banco>€ <%= euro(banco.totale) %></div>
     </div>
@@ -107,20 +107,21 @@
       <summary><span class="pg-apri">Vedi il dettaglio degli importi</span><span class="pg-chiudi">Nascondi il dettaglio</span><svg class="pg-freccia" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
       <div class="pg-riquadri">
         <section class="pg-piccolo pg-piccolo-verde" aria-label="<%= bloccato ? 'Consegna bloccata sulla carta' : 'Consegna pagata' %>">
-          <h3>Consegna · <%= bloccato ? 'bloccata sulla carta' : 'pagata' %></h3>
+          <%# Titoli e voci più semplici (12/12/2026, richiesta esplicita): «Pagato» / «Da pagare», «Consegna», «Commissione di servizio». %>
+          <h3><%= bloccato ? 'Bloccato sulla carta' : 'Pagato' %></h3>
           <dl>
-            <div><dt><span class="pg-et">Corriere</span> <span class="pg-sp">· costo fisso</span></dt><dd>€ <%= euro(app.corriere) %></dd></div>
+            <div><dt><span class="pg-et">Consegna</span></dt><dd>€ <%= euro(app.corriere) %></dd></div>
             <%# Dal 23/10/2026 il servizio ha l'IVA dentro e non c'è la riga IVA; gli importi nati prima (app.ivaInclusa false) hanno ancora l'IVA sopra, con la sua riga. %>
-            <div><dt><span class="pg-et">Servizio</span> <span class="pg-sp">· <%= importi.servizioPct %>% della merce<%= app.ivaInclusa ? ' + IVA' : '' %></span></dt><dd>€ <%= euro(app.servizioIva) %></dd></div>
+            <div><dt><span class="pg-et">Commissione di servizio</span></dt><dd>€ <%= euro(app.servizioIva) %></dd></div>
             <% if (!app.ivaInclusa) { %>
               <div><dt><span class="pg-et">IVA <%= importi.ivaPct %>%</span> <span class="pg-sp">· su € <%= euro(app.imponibile) %></span></dt><dd>€ <%= euro(app.iva) %></dd></div>
             <% } %>
           </dl>
         </section>
         <section class="pg-piccolo pg-piccolo-grigio" aria-label="Materiale <%= bloccato ? 'se ' + nomeBanco + ' conferma' : aChi %>">
-          <h3>Materiale · <%= bloccato ? 'se ' + nomeBanco + ' conferma' : aChi %></h3>
+          <h3><%= bloccato ? 'Da pagare se ' + nomeBanco + ' conferma' : 'Da pagare' %></h3>
           <dl>
-            <div><dt><span class="pg-et">Merce</span> <span class="pg-sp">· prezzo del banco</span></dt><dd>€ <%= euro(banco.merce) %></dd></div>
+            <div><dt><span class="pg-et">Merce</span> <span class="pg-sp">· prezzo del distributore</span></dt><dd>€ <%= euro(banco.merce) %></dd></div>
             <% if (banco.raee > 0) { %>
               <div><dt><span class="pg-et">Contributo RAEE</span></dt><dd>€ <%= euro(banco.raee) %></dd></div>
             <% } %>

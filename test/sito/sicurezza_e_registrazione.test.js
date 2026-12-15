@@ -68,9 +68,9 @@ test('pagine pubbliche per Google Play: informativa sulla privacy e come elimina
     const p = await chiedi('/privacy');
     assert.equal(p.status, 200);
     const t = await p.text();
-    assert.match(t, /Informativa sulla privacy/);
+    assert.match(t, /Informativa sul trattamento dei dati personali/);
     assert.match(t, /Stripe/);
-    assert.match(t, /non raccoglie la posizione/);
+    assert.match(t, /non accede a posizione/);
     const e = await chiedi('/elimina-account');
     assert.equal(e.status, 200);
     const te = await e.text();
@@ -129,14 +129,20 @@ test('registrati: un solo modulo in tre passi, senza scelta del distributore né
   assert.match(t, /value="impresa" checked required/);
   assert.match(t, /value="ditta_individuale"\s+required/);
   // autocomplete corretti
-  for (const a of ['username', 'new-password', 'organization', 'email', 'tel', 'street-address', 'postal-code']) {
+  // la via della sede legale ha la ricerca delle vie (12/12/2026): autocomplete spento, data-vie
+  assert.match(t, /name="indirizzo"[^>]*data-vie/);
+  for (const a of ['username', 'new-password', 'organization', 'email', 'tel', 'postal-code']) {
     assert.ok(t.includes('autocomplete="' + a + '"'), a);
   }
   // hint al posto degli asterischi
   assert.match(t, /Tutto attaccato: lettere, numeri, punto o trattino\./);
   assert.match(t, /Almeno 8 caratteri\./);
-  assert.match(t, /Facoltativo, se diverso dalla Partita IVA/);
-  assert.match(t, /Facoltativo: serve per la fattura elettronica/);
+  // 11/12/2026: codice fiscale facoltativo se uguale alla P. IVA, sede legale divisa (via / civico / interno), niente SDI o PEC, città con la ricerca dei comuni
+  assert.match(t, /Facoltativo se uguale alla Partita IVA/);
+  assert.doesNotMatch(t, /name="sdi_pec"/);
+  assert.match(t, /name="civico"[^>]*required/);
+  assert.match(t, /name="interno"/);
+  assert.match(t, /name="citta"[^>]*data-comuni/);
   assert.match(t, /I dati fiscali servono per intestare le fatture\./);
   assert.doesNotMatch(t, /bolle|bolla/i);
   assert.doesNotMatch(t, /<label[^>]*>[^<]*\*/);

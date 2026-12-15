@@ -22,6 +22,7 @@
       <form class="sto-cerca" method="get" action="/distributore/storico" role="search">
         <input type="hidden" name="stato" value="<%= filtri.stato %>">
         <input type="hidden" name="periodo" value="<%= filtri.periodo %>">
+        <% ['giorno', 'dal', 'al', 'mese', 'cliente'].forEach(function (n) { if (filtri[n]) { %><input type="hidden" name="<%= n %>" value="<%= filtri[n] %>"><% } }); %>
         <span class="sto-cerca-ico" aria-hidden="true"><%- iconaLente %></span>
         <%# data-non-ricaricare: finché qui c'è del testo non ancora inviato la pagina non si ricarica da sola (app.js). %>
         <input type="search" name="q" value="<%= filtri.q %>" data-storico-cerca data-non-ricaricare
@@ -32,10 +33,35 @@
 
       <nav class="sto-periodo" aria-label="Periodo">
         <% periodi.forEach(function (p) { %>
-          <a href="<%= link({ periodo: p.valore }) %>" class="<%= filtri.periodo === p.valore ? 'attivo' : '' %>"<%- filtri.periodo === p.valore ? ' aria-current="true"' : '' %>><%= p.etichetta %></a>
+          <a href="<%= link({ periodo: p.valore }) %>" class="<%= !dateScelte && filtri.periodo === p.valore ? 'attivo' : '' %>"<%- !dateScelte && filtri.periodo === p.valore ? ' aria-current="true"' : '' %>><%= p.etichetta %></a>
         <% }); %>
       </nav>
     </div>
+
+    <form class="sto-filtri" method="get" action="/distributore/storico" data-storico-filtri>
+      <input type="hidden" name="stato" value="<%= filtri.stato %>">
+      <input type="hidden" name="periodo" value="<%= filtri.periodo %>">
+      <% if (filtri.q) { %><input type="hidden" name="q" value="<%= filtri.q %>"><% } %>
+      <label class="sto-filtro"><span>Cliente</span>
+        <select name="cliente">
+          <option value="">Tutti i clienti</option>
+          <% clienti.forEach(function (c) { %><option value="<%= c.id %>"<%- Number(c.id) === filtri.cliente ? ' selected' : '' %>><%= c.ragione_sociale %></option><% }); %>
+        </select>
+      </label>
+      <label class="sto-filtro"><span>Mese</span><input type="month" name="mese" value="<%= filtri.mese || '' %>"></label>
+      <label class="sto-filtro"><span>Giorno</span><input type="date" name="giorno" value="<%= filtri.giorno || '' %>"></label>
+      <label class="sto-filtro"><span>Dal</span><input type="date" name="dal" value="<%= filtri.dal || '' %>"></label>
+      <label class="sto-filtro"><span>Al</span><input type="date" name="al" value="<%= filtri.al || '' %>"></label>
+      <% if (dateScelte || filtri.cliente) { %><a class="sto-filtri-togli" href="/distributore/storico?stato=<%= filtri.stato %>&periodo=<%= filtri.periodo %>">Togli filtri</a><% } %>
+      <noscript><button class="btn btn-chiaro" type="submit">Filtra</button></noscript>
+    </form>
+
+    <nav class="sto-esporta" aria-label="Esporta in Excel (CSV)">
+      <strong>Esporta</strong>
+      <% tipiEsporta.forEach(function (t) { %>
+        <a class="sto-esporta-file" href="<%= linkEsporta(t.valore) %>" download title="<%= t.spiega %>"><%= t.etichetta %></a>
+      <% }); %>
+    </nav>
 
     <nav class="sto-schede" aria-label="Stato degli ordini">
       <% schede.forEach(function (s) { %>
@@ -48,6 +74,8 @@
       <% }); %>
     </nav>
 
+    <%# data-sto-risultati: la parte che la ricerca rifà mentre si scrive (assets/js, "Storico ordini: ricerca mentre si scrive"). %>
+    <div data-sto-risultati style="display: contents">
     <% if (!gruppi.length) { %>
       <% if (vuotoAssoluto) { %>
         <div class="sto-vuoto">
@@ -84,6 +112,7 @@
               <span class="sto-c-cliente">
                 <strong class="sto-cliente-nome"><%= o.cliente_nome %></strong>
                 <% if (o.cliente_citta) { %><small class="sto-cliente-citta"><%= o.cliente_citta %></small><% } %>
+                <% if (o.ordinato_da) { %><small class="sto-cliente-chi">Ordinato da <%= o.ordinato_da %></small><% } %>
               </span>
               <span class="sto-c-materiale">
                 <% if (o.materiale.primo) { %>
@@ -111,6 +140,7 @@
             parametro: 'pagina',
             unita: 'ordini' }) %>
     <% } %>
+    </div>
   </main>
 
   <%- include('../partials/banco/nav_distributore', { attivo: 'storico' }) %>

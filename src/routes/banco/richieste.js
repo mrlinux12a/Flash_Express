@@ -1,4 +1,5 @@
 // Il dettaglio di una richiesta al banco (`GET /distributore/richieste/:id`), la risposta ("Conferma" / "Non disponibile") e "Elimina dal banco".
+const { conFoto } = require('../../logica/banco/foto');
 const { creaRouter } = require('../base');
 const { requireRole } = require('../../middleware/auth');
 const { ritornoBanco, conRitorno, vuoleJson } = require('../../comune/http');
@@ -62,6 +63,11 @@ router.get('/distributore/richieste/:id', requireRole('distributore'), async (re
   // "confermata alle 21:05" (ora italiana): solo se il banco ha confermato.
   const oraConferma = risposta.esito === 'confermato' && risposta.risposto_il ? format.oraSolaRoma(risposta.risposto_il) : null;
 
+  const materialeRichiesta = richiestaBanco.tabellaMateriale(offerta.righe, (riga) => pricing.prezzoNetto(riga), {
+    confermata: risposta.esito === 'confermato',
+  });
+  await conFoto(materialeRichiesta.righe);
+
   res.render('banco/dettaglio', {
     titolo: 'Richiesta #' + richiesta.id,
     // Non si chiama `indietro`: l'intestazione del banco (partials/banco/banco_testa), inclusa dalla vista, ne disegnerebbe un'altra freccia.
@@ -78,9 +84,7 @@ router.get('/distributore/richieste/:id', requireRole('distributore'), async (re
     secondi,
     apribile,
     stato,
-    materiale: richiestaBanco.tabellaMateriale(offerta.righe, (riga) => pricing.prezzoNetto(riga), {
-      confermata: risposta.esito === 'confermato',
-    }),
+    materiale: materialeRichiesta,
     // Timer: la finestra intera serve all'anello, la soglia al passaggio al rosso (data-* sulla scheda, assets/js).
     finestraSecondi: Math.max(1, Math.round(minutiRisposta * 60)),
     sogliaUrgenteSec: richiestaBanco.SOGLIA_URGENTE_SEC,

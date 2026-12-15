@@ -10,6 +10,7 @@ const { righeCarrello, aggiornaCarrelloDaForm } = require('../../logica/ordini/c
 const { paginaErroreFlusso, rifiutaEliminazioneOrdine } = require('../../logica/ordini/risposte_flusso');
 const { strisciaPer } = require('../../logica/ordini/striscia_ordini');
 
+const squadra = require('../../logica/account/squadra');
 const router = creaRouter();
 
 // "Paga e invia la richiesta": manda la richiesta ai distributori e apre l'attesa. Il pagamento è simulato, oppure (con STRIPE_SECRET_KEY nel .env) Stripe:
@@ -22,11 +23,14 @@ router.post('/richieste', requireRole('cliente'), async (req, res) => {
     // Non si invia senza un indirizzo di consegna (la pagina lo precompila dalla posizione, se c'è; altrimenti è vuoto e lo scrive l'installatore).
     // L'indirizzo arriva a campi (indirizzo, civico, interno, cap, citta: tutti tranne l'interno) e si compone in una riga; un vecchio modulo con la sola
     // `destinazione` vale come prima.
-    const destinazione = flusso.destinazioneDaCorpo(req.body, { obbligatoria: true });
+    // Con Stripe l'indirizzo non si chiede più qui ma nella pagina di pagamento (11/12/2026): lì si salva sul pagamento prima di pagare
+    // (POST /pagamento/:id/indirizzo). Col pagamento simulato resta nel carrello ed è obbligatorio come prima.
+    const conStripe = stripePagamenti.pagaConStripe();
+    const destinazione = flusso.destinazioneDaCorpo(req.body, { obbligatoria: !conStripe });
     // La posizione per il tragitto banco -> installatore è quella di questo indirizzo: le coordinate del dispositivo, se la pagina le ha mandate
     // (indirizzo preso dal pulsante "posizione" accanto al campo), altrimenti quelle dell'indirizzo scritto. Se non si trovano resta l'ultima posizione
     // nota (o la sede provvisoria).
-    const posizione = await geo.posizioneDellaDestinazione(destinazione, req.body.dest_lat, req.body.dest_lng);
+    const posizione = destinazione ? await geo.posizioneDellaDestinazione(destinazione, req.body.dest_lat, req.body.dest_lng) : null;
     if (posizione) await geo.salvaPosizioneCliente(req.session.user.id, posizione.lat, posizione.lng, null);
     // `chiave_invio` è scritta nella pagina del carrello: la stessa pagina dà una richiesta sola, comunque si clicchi.
     const dati = {
@@ -34,13 +38,14 @@ router.post('/richieste', requireRole('cliente'), async (req, res) => {
       note: req.body && req.body.note,
       chiaveInvio: req.body && req.body.chiave_invio,
     };
-    if (stripePagamenti.pagaConStripe()) {
+    if (conStripe) {
       // Con Stripe la richiesta non parte da qui: parte quando la carta è autorizzata (vedi /pagamento/esito, il webhook e il timer). Il carrello si
       // svuota solo allora.
-      const pagamentoId = await stripePagamenti.avviaPagamento(req.session.user.id, await righeCarrello(req), dati);
+      const pagamentoId = await stripePagamenti.avviaPagamento(req.session.user.id, await righeCarrello(req), { ...dati, dipendente: !!req.session.user.membro });
+      await squadra.segnaPagamento(pagamentoId, req.session.user.membro);
       return res.redirect(303, '/pagamento/' + pagamentoId);
     }
-    requestId = await flusso.nuovaRichiesta(req.session.user.id, await righeCarrello(req), dati);
+    requestId = await flusso.nuovaRichiesta(req.session.user.id, await righeCarrello(req), { ...dati, dipendente: !!req.session.user.membro });
   } catch (e) {
     if (!(e instanceof flusso.ErroreFlusso)) throw e;
     // Questo invio ha già dato una richiesta (secondo clic, o "indietro" sulla stessa pagina): si va a quella.
@@ -50,6 +55,7 @@ router.post('/richieste', requireRole('cliente'), async (req, res) => {
     }
     return paginaErroreFlusso(res, e);
   }
+  await squadra.segnaRichiesta(requestId, req.session.user.membro);
   req.session.carrello = {};
   res.redirect('/richieste/' + requestId);
 });
@@ -122,7 +128,7 @@ router.post('/richieste/:id/reinvia', requireRole('cliente'), async (req, res) =
   const allaRichiesta = { link: '/richieste/' + richiesta.id, linkTesto: 'Torna alla richiesta' };
   if (stripePagamenti.pagaConStripe() && richiesta.stato === 'nessuna_offerta') {
     try {
-      return res.redirect(303, '/pagamento/' + (await stripePagamenti.avviaPagamentoReinvio(req.session.user.id, richiesta)));
+      return res.redirect(303, '/pagamento/' + (await stripePagamenti.avviaPagamentoReinvio(req.session.user.id, richiesta, { dipendente: !!req.session.user.membro })));
     } catch (e) {
       if (!(e instanceof flusso.ErroreFlusso)) throw e;
       return paginaErroreFlusso(res, e, allaRichiesta);

@@ -10,6 +10,18 @@
       if (pezzi > 0) { badge.textContent = pezzi; badge.removeAttribute('hidden'); }
       else badge.setAttribute('hidden', '');
     }
+    // La scheda «Carrello» della barra (solo dentro l'ordine) e l'invito «Hai un ordine in corso» (solo fuori): nascosti a carrello vuoto.
+    // L'invito c'è solo fuori dall'ordine (partials/cliente/nav.ejs): lì la scheda «Carrello» resta nascosta anche coi pezzi.
+    const invito = document.querySelector('[data-carrello-invito]');
+    const schedaCarrello = document.querySelector('[data-nav-carrello]');
+    if (schedaCarrello) schedaCarrello.hidden = !(pezzi > 0) || !!invito;
+    if (invito) {
+      invito.hidden = !(pezzi > 0);
+      const contaInvito = invito.querySelector('[data-invito-conta]');
+      const testoInvito = invito.querySelector('[data-invito-testo]');
+      if (contaInvito) contaInvito.textContent = pezzi;
+      if (testoInvito) testoInvito.textContent = pezzi === 1 ? '1 pezzo selezionato' : pezzi + ' pezzi selezionati';
+    }
     const wrap = document.querySelector('[data-carrello-wrap]');
     const vuoto = document.querySelector('[data-carrello-vuoto]');
     const conta = document.querySelector('[data-carrello-conta]');
@@ -193,9 +205,11 @@
       document.querySelectorAll('[data-riep="' + chiave + '"]').forEach(function (el) { el.textContent = r[chiave]; });
     });
     document.querySelectorAll('[data-riga-raee]').forEach(function (el) { el.hidden = !r.con_raee; });
+    // Commissione fissa a 5 € oltre 50 € di materiale (11/12/2026): si vede la spiegazione giusta.
+    document.querySelectorAll('[data-servizio-fisso]').forEach(function (el) { el.hidden = (el.getAttribute('data-servizio-fisso') === 'si') !== !!r.servizio_fisso; });
     document.querySelectorAll('[data-minimo-avviso]').forEach(function (el) { el.hidden = !!r.raggiunto; });
     // Con il banco chiuso (orari) il pulsante resta spento qualunque sia il carrello.
-    document.querySelectorAll('[data-btn-paga]').forEach(function (el) { el.disabled = !r.raggiunto || el.hasAttribute('data-banco-chiuso'); });
+    document.querySelectorAll('[data-btn-paga]').forEach(function (el) { el.disabled = !r.raggiunto || el.hasAttribute('data-banco-chiuso') || !!(el.closest('.barra-paga') && el.closest('.barra-paga').hasAttribute('data-senza-posizione')); });
     const righe = d.totali_righe || {};
     Object.keys(righe).forEach(function (id) {
       document.querySelectorAll('[data-totale-riga="' + id + '"]').forEach(function (el) { el.textContent = '€ ' + righe[id]; });
@@ -339,6 +353,21 @@
       const viaCivico = function () { return [val('indirizzo'), val('civico')].filter(Boolean).join(' ') + (val('interno') ? ' int. ' + val('interno') : ''); };
       const capCitta = function () { return [val('cap'), val('citta')].filter(Boolean).join(' '); };
       const aggiorna = function () { campo.value = [viaCivico(), capCitta()].filter(Boolean).join(', '); };
+      // La barra «Paga e invia richiesta» è vuota e spenta finché l'indirizzo di consegna non è completo (11/12/2026, richiesta esplicita); completo, torna com'era.
+      const barraPaga = document.querySelector('.barra-paga');
+      const aggiornaBarraPaga = function () {
+        if (!barraPaga) return;
+        const manca = primoMancante() !== null;
+        barraPaga.toggleAttribute('data-senza-posizione', manca);
+        barraPaga.querySelectorAll('[data-btn-paga]').forEach(function (b) {
+          if (manca) b.disabled = true;
+          else if (b.hasAttribute('data-banco-chiuso')) b.disabled = true;
+          else if (!document.querySelector('[data-minimo-avviso]:not([hidden])')) b.disabled = false;
+        });
+      };
+      campiInd.forEach(function (c) { c.addEventListener('input', aggiornaBarraPaga); c.addEventListener('change', aggiornaBarraPaga); });
+      aggiornaBarraPaga();
+      setInterval(aggiornaBarraPaga, 600); // anche quando i campi li riempie la posizione (assets/js) senza un evento
       // Il messaggio sotto la scheda (lo stesso di posizione e permessi): resta visibile anche a scheda chiusa.
       const boxMsg = consegna.querySelector('[data-consegna-pos]');
       const boxMsgTesto = consegna.querySelector('[data-consegna-pos-testo]');
@@ -408,9 +437,10 @@
         // e una posizione sbagliata di 100 m dà il civico di un'altra casa (da Via Puggia 22 usciva il 17). Si ascolta quindi per un po' tenendo il rilevamento con
         // l'incertezza minore, e ci si ferma quando è buono (PRECISIONE_OTTIMA_M), quando non migliora più (ATTESA_SENZA_MIGLIORAMENTI_MS: un computer ne dà uno solo)
         // o allo scadere del tempo massimo. `avanza(metri)` racconta i progressi. Permesso negato: subito errore. Nessun rilevamento: l'ultimo errore.
-        const PRECISIONE_OTTIMA_M = 15;
-        const ATTESA_MASSIMA_MS = 12000;
-        const ATTESA_SENZA_MIGLIORAMENTI_MS = 4000;
+        // Più tempo e più precisione (11/12/2026, richiesta esplicita: «la posizione è troppo approssimativa»): 20 s al massimo, 6 s senza miglioramenti, ottima sotto i 10 m.
+        const PRECISIONE_OTTIMA_M = 10;
+        const ATTESA_MASSIMA_MS = 20000;
+        const ATTESA_SENZA_MIGLIORAMENTI_MS = 6000;
         const leggiMigliore = function (avanza) {
           return new Promise(function (ok, no) {
             let migliore = null;
@@ -521,6 +551,66 @@
             });
         };
         bottonePos.addEventListener('click', cercaPosizione);
+        // Già compilato con la posizione presa all'apertura dell'app (assets/js/19_posizione.js, 11/12/2026, richiesta esplicita): via, CAP e città; civico e
+        // interno li scrive l'installatore. Se è di più di 30 minuti fa o manca, si legge qui come prima.
+        let giaCompilato = false;
+        try {
+          const chiaveUltima = 'minuteria.posizione.ultima.' + ((document.querySelector('meta[name="utente"]') || {}).content || '');
+          const u = JSON.parse(window.localStorage.getItem(chiaveUltima) || 'null');
+          if (u && u.campi && u.campi.indirizzo && Date.now() - u.quando < 30 * 60 * 1000 && !campiInd.some(function (c) { return c.value.trim(); })) {
+            ind.indirizzo.value = u.campi.indirizzo;
+            ind.cap.value = u.campi.cap || '';
+            ind.citta.value = u.campi.citta || '';
+            aggiorna();
+            daPosizione = luogoDaPosizione();
+            destLat.value = String(u.lat);
+            destLng.value = String(u.lng);
+            giaCompilato = true;
+            // Indirizzo già confermato in un ordine (11/12/2026, richiesta esplicita: «se ha già rilevato la posizione lo dà come apribile con dati già
+            // confermati ma che si leggano»): se la posizione è entro 150 m da quello salvato da public/pagamento.js, si rimette tutto (civico e interno
+            // compresi) e la scheda si chiude, leggibile, con «Cambia» per aprirla.
+            let confermato = null;
+            try { confermato = JSON.parse(window.localStorage.getItem(chiaveUltima.replace('posizione.ultima', 'indirizzo.confermato')) || 'null'); } catch (e) { confermato = null; }
+            const vicino = function (a, b) {
+              const r = function (g) { return g * Math.PI / 180; };
+              const dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+              const h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+              return 2 * 6371000 * Math.asin(Math.sqrt(h)) <= 150;
+            };
+            if (confermato && confermato.campi && Number.isFinite(confermato.lat) && Number.isFinite(confermato.lng) && vicino(u, confermato)) {
+              ['indirizzo', 'civico', 'interno', 'cap', 'citta'].forEach(function (n) { ind[n].value = confermato.campi[n] || ''; });
+              aggiorna();
+              daPosizione = luogoDaPosizione();
+              destLat.value = String(confermato.lat);
+              destLng.value = String(confermato.lng);
+              conferma();
+              dice('');
+            } else {
+              apri(true);
+              dice(u.precisa === false
+                ? 'Dalla tua posizione (precisa a circa ' + metriInTesto(u.metri) + '): controlla la via e scrivi il numero civico.'
+                : 'Dalla tua posizione: scrivi il numero civico e l’interno.');
+            }
+          }
+        } catch (e) { /* senza archivio si legge qui */ }
+        // La posizione si legge DA SOLA appena si apre il carrello (11/12/2026, richiesta esplicita: «deve geolocalizzare sempre»; prima solo al tocco del mirino).
+        // Non se l'indirizzo è già scritto, né se il telefono l'ha negata (si direbbe solo un errore): lì resta il mirino, con i passi per riattivarla.
+        if (!giaCompilato && window.isSecureContext && 'geolocation' in navigator && !campiInd.some(function (c) { return c.value.trim(); })) {
+          const parti = function () { cercaPosizione(); };
+          // Senza il permesso «dato», la domanda del telefono compare da sola una volta per apertura dell'app (vedi 19_posizione.js): poi resta il mirino.
+          const unaVolta = function () {
+            try {
+              if (window.sessionStorage.getItem('fd.posizione.chiesta')) return;
+              window.sessionStorage.setItem('fd.posizione.chiesta', '1');
+            } catch (e) { /* senza archivio si chiede */ }
+            parti();
+          };
+          if (navigator.permissions && navigator.permissions.query) {
+            navigator.permissions.query({ name: 'geolocation' }).then(function (p) { if (p.state === 'granted') parti(); else if (p.state !== 'denied') unaVolta(); }, unaVolta);
+          } else {
+            unaVolta();
+          }
+        }
 
         // Senza indirizzo non si invia: il campo si apre e dice cosa manca. Il gestore del form sta sul form (prima di quello sul documento) e ferma la propagazione.
         form.addEventListener('submit', function (e) {
@@ -1394,6 +1484,200 @@
     });
   }
 
+
+  // Finestra «Attiva le notifiche» nella home (11/12/2026, richiesta esplicita): la prima volta che si entra il sito chiede di attivarle con un foglio dal basso. «Consenti» è il gesto
+  // che serve al telefono per mostrare la sua richiesta (su iPhone il permesso si può chiedere solo da un tocco); concesso, gli avvisi restano accesi per sempre (accendiAvvisi).
+  // «Non ora» la nasconde per 7 giorni. Non compare se il permesso è già stato deciso, se le notifiche non esistono (iPhone in Safari: lì si spiega l'installazione dalla pagina
+  // Notifiche) o se l'utente le ha spente apposta.
+  const popupAvvisi = document.querySelector('[data-avvisi-popup]');
+  if (popupAvvisi) {
+    const CHIAVE_POPUP = 'minuteria.avvisi.popup.rinviato';
+    const SETTE_GIORNI_MS = 7 * 24 * 60 * 60 * 1000;
+    const rinvio = function () { try { return Number(window.localStorage.getItem(CHIAVE_POPUP)) || 0; } catch (e) { return 0; } };
+    const chiudiPopup = function () { popupAvvisi.hidden = true; };
+    if ('Notification' in window && Notification.permission === 'default' && avvisiVoluti() && Date.now() > rinvio()) {
+      popupAvvisi.hidden = false;
+      const consenti = popupAvvisi.querySelector('[data-avvisi-popup-consenti]');
+      const dopo = popupAvvisi.querySelector('[data-avvisi-popup-dopo]');
+      if (consenti) consenti.addEventListener('click', function () {
+        Notification.requestPermission().then(function (p) {
+          if (p === 'granted') accendiAvvisi();
+          chiudiPopup();
+        });
+      });
+      if (dopo) dopo.addEventListener('click', function () {
+        try { window.localStorage.setItem(CHIAVE_POPUP, String(Date.now() + SETTE_GIORNI_MS)); } catch (e) { /* si riproporrà alla prossima apertura */ }
+        chiudiPopup();
+      });
+    }
+  }
+
+  // Finestra «Attiva la posizione» nella home (11/12/2026, richiesta esplicita): al primo accesso si chiede anche il consenso alla posizione, che serve a scrivere da
+  // sola l'indirizzo di consegna nel carrello. Compare dopo quella delle notifiche (mai due insieme). «Consenti» fa comparire la richiesta del telefono (la posizione letta
+  // qui non si usa né si salva); «Non ora» la rinvia di 7 giorni. Non compare se il permesso è già stato deciso o il dispositivo non dà la posizione.
+  const popupPosizione = document.querySelector('[data-posizione-popup]');
+  if (popupPosizione && 'geolocation' in navigator && window.isSecureContext) {
+    const CHIAVE_POS = 'minuteria.posizione.popup.rinviato.2';
+    const rinvioPos = function () { try { return Number(window.localStorage.getItem(CHIAVE_POS)) || 0; } catch (e) { return 0; } };
+    const mostraPos = function () {
+      if (Date.now() <= rinvioPos()) return;
+      const apri = function () {
+        // Mai sopra quella delle notifiche: si aspetta che venga chiusa.
+        if (popupAvvisi && !popupAvvisi.hidden) { setTimeout(apri, 800); return; }
+        popupPosizione.hidden = false;
+      };
+      apri();
+    };
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'geolocation' }).then(function (p) {
+        // Già acconsentito una volta (anche se il browser non lo ricorda): la rilegge da sola assets/js/19_posizione.js.
+        if (p.state === 'prompt' && !(window.FDPosizione && window.FDPosizione.consensoDato())) mostraPos();
+      }, function () {});
+    } else if (!rinvioPos()) {
+      mostraPos();
+    }
+    const siPos = popupPosizione.querySelector('[data-posizione-popup-consenti]');
+    const noPos = popupPosizione.querySelector('[data-posizione-popup-dopo]');
+    if (siPos) siPos.addEventListener('click', function () {
+      popupPosizione.hidden = true;
+      // Il telefono chiede il permesso e, se lo dà, la posizione si legge e si salva subito (assets/js/19_posizione.js): la home la mostra e il pagamento parte compilato.
+      if (window.FDPosizione) window.FDPosizione.aggiorna().catch(function () {});
+      else navigator.geolocation.getCurrentPosition(function () {}, function () {}, { timeout: 15000, maximumAge: 600000 });
+    });
+    if (noPos) noPos.addEventListener('click', function () {
+      popupPosizione.hidden = true;
+      try { window.localStorage.setItem(CHIAVE_POS, String(Date.now() + 7 * 24 * 60 * 60 * 1000)); } catch (e) { /* niente */ }
+    });
+  }
+
+  // «I pezzi che ordini di più» (home, 11/12/2026): «Aggiungi» mette 1 pezzo nel carrello senza lasciare la pagina e aggiorna barra e invito al carrello.
+  // Se la chiamata non va, il form parte da solo (POST /carrello, torna alla home). Delegato sul documento: la fila torna dopo una ricerca svuotata.
+  document.addEventListener('submit', function (e) {
+    const form = e.target.closest && e.target.closest('[data-po-aggiungi]');
+    if (!form) return;
+    e.preventDefault();
+    const bottone = form.querySelector('.po-btn');
+    if (bottone) bottone.disabled = true;
+    fetch('/api/carrello/aggiungi', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: Number(form.getAttribute('data-po-aggiungi')), qty: 1 }),
+    })
+      .then(leggiJson)
+      .then(function (d) {
+        if (!d || !d.ok) throw new Error('aggiunta');
+        aggiornaBadgeCarrello(d.pezzi);
+        if (bottone) bottone.disabled = false;
+        mostraContatorePo(form.closest('.po-voce'), d.prodottoQty || 1);
+      })
+      .catch(function (errore) {
+        if (errore && errore.sessioneScaduta) return;
+        form.submit();
+      });
+  });
+
+  // Il contatore «− quantità +» della fila (al posto di «Nel carrello: N», 11/12/2026): con un pezzo nel carrello si vede il contatore, a 0 torna «Aggiungi».
+  function mostraContatorePo(voce, qta) {
+    if (!voce) return;
+    const form = voce.querySelector('[data-po-aggiungi]');
+    const contatore = voce.querySelector('[data-po-qta]');
+    if (!contatore) return;
+    contatore.querySelector('[data-po-numero]').textContent = String(qta);
+    contatore.hidden = !(qta > 0);
+    if (form) form.hidden = qta > 0;
+  }
+  // − e + impostano la quantità nuova con /api/carrello/imposta (a 0 il pezzo esce dal carrello). I tocchi veloci si sommano: parte una chiamata alla volta
+  // con l'ultima quantità voluta, così il numero sullo schermo resta quello giusto.
+  document.addEventListener('click', function (e) {
+    const tasto = e.target.closest && e.target.closest('[data-po-meno], [data-po-piu]');
+    if (!tasto) return;
+    const contatore = tasto.closest('[data-po-qta]');
+    const voce = contatore.closest('.po-voce');
+    const numero = contatore.querySelector('[data-po-numero]');
+    const voluta = Math.max(0, (Number(numero.textContent) || 0) + (tasto.hasAttribute('data-po-piu') ? 1 : -1));
+    numero.textContent = String(voluta);
+    contatore.dataset.voluta = String(voluta);
+    if (contatore.dataset.inViaggio === '1') return;
+    const invia = function () {
+      const qta = Number(contatore.dataset.voluta);
+      contatore.dataset.inViaggio = '1';
+      fetch('/api/carrello/imposta', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: Number(contatore.getAttribute('data-po-qta')), qty: qta }),
+      })
+        .then(leggiJson)
+        .then(function (d) {
+          if (!d || !d.ok) throw new Error('quantità');
+          aggiornaBadgeCarrello(d.pezzi);
+          if (Number(contatore.dataset.voluta) !== qta) return invia(); // altri tocchi nel frattempo
+          contatore.dataset.inViaggio = '';
+          mostraContatorePo(voce, qta);
+        })
+        .catch(function (errore) {
+          contatore.dataset.inViaggio = '';
+          if (errore && errore.sessioneScaduta) return;
+          window.location.reload(); // si rilegge il carrello vero
+        });
+    };
+    invia();
+  });
+
+  // Account › Notifiche, scheda «Localizzazione»: dice se il telefono ha dato il permesso della posizione (serve a compilare l'indirizzo di consegna con un tocco) e lo chiede con
+  // un tocco. Un permesso già dato o negato non si cambia da una pagina: si dice dove farlo (Impostazioni del telefono, come per le notifiche).
+  const schedaPosizione = document.querySelector('[data-posizione-scheda]');
+  if (schedaPosizione && 'geolocation' in navigator) {
+    const interruttorePos = schedaPosizione.querySelector('[data-abilita-posizione]');
+    const testoPos = schedaPosizione.querySelector('[data-posizione-stato]');
+    const bloccoPos = schedaPosizione.querySelector('[data-posizione-blocco]');
+    const passiPos = schedaPosizione.querySelector('[data-posizione-passi]');
+    const passiPosizione = function () {
+      if (eIos()) return "Esci dall'app, apri Impostazioni › Privacy e sicurezza › Localizzazione › " + (eInstallata() ? 'Flash Delivery' : 'Siti web di Safari') + " e scegli «Mentre usi l'app». Poi torna qui.";
+      if (eInstallata()) return "Esci dall'app, tieni premuta l'icona di Flash Delivery › Info app › Autorizzazioni › Posizione e scegli «Consenti solo se l'app è in uso». Poi torna qui.";
+      return 'Tocca il lucchetto (o i tre puntini) accanto all\'indirizzo › Impostazioni sito › Posizione › Consenti. Poi torna su questa pagina.';
+    };
+    const mostraPosizione = function (stato) {
+      schedaPosizione.hidden = false;
+      // Accesa una volta ma il browser non la ricorda (vedi «consenso» in 19_posizione.js): per noi resta accesa, il telefono la richiede quando serve.
+      const ricordata = stato === 'prompt' && window.FDPosizione && window.FDPosizione.consensoDato && window.FDPosizione.consensoDato();
+      if (ricordata) stato = 'granted';
+      interruttorePos.setAttribute('aria-checked', stato === 'granted' ? 'true' : 'false');
+      interruttorePos.disabled = stato === 'denied';
+      if (bloccoPos) { bloccoPos.hidden = stato !== 'denied'; if (stato === 'denied' && passiPos) passiPos.textContent = passiPosizione(); }
+      testoPos.textContent = stato === 'granted'
+        ? "Attiva: compiliamo l'indirizzo di consegna con la tua posizione. Per spegnerla usa le impostazioni del telefono."
+        : stato === 'denied' ? 'Bloccata dal telefono: segui i passi qui sotto.'
+        : "Spenta: l'indirizzo di consegna lo scrivi a mano. Accendila per compilarlo con un tocco.";
+    };
+    const leggiPermessoPosizione = function () {
+      if (!navigator.permissions || !navigator.permissions.query) return Promise.resolve('prompt'); // il telefono lo chiederà al tocco
+      return navigator.permissions.query({ name: 'geolocation' }).then(function (p) {
+        p.onchange = function () { mostraPosizione(p.state); };
+        return p.state;
+      }).catch(function () { return 'prompt'; });
+    };
+    leggiPermessoPosizione().then(mostraPosizione);
+    interruttorePos.addEventListener('click', function () {
+      if (interruttorePos.getAttribute('aria-checked') === 'true') { testoPos.textContent = 'Per spegnerla apri le impostazioni del telefono: ' + passiPosizione(); return; }
+      // Il tocco fa comparire la richiesta del telefono; la posizione letta qui non si salva né si usa.
+      navigator.geolocation.getCurrentPosition(function () { leggiPermessoPosizione().then(mostraPosizione); }, function () { leggiPermessoPosizione().then(mostraPosizione); }, { timeout: 10000, maximumAge: 600000 });
+    });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') leggiPermessoPosizione().then(mostraPosizione); });
+    // «Ho sbloccato, riprova» nel riquadro giallo (11/12/2026): chiede di nuovo la posizione e rilegge il permesso. Se è ancora bloccata lo dice.
+    const riprovaPos = schedaPosizione.querySelector('[data-posizione-riprova]');
+    if (riprovaPos) riprovaPos.addEventListener('click', function () {
+      riprovaPos.disabled = true;
+      riprovaPos.textContent = 'Controllo…';
+      const fatto = function () {
+        leggiPermessoPosizione().then(function (stato) {
+          mostraPosizione(stato);
+          riprovaPos.disabled = false;
+          riprovaPos.textContent = stato === 'denied' ? 'Ancora bloccata: riprova' : 'Ho sbloccato, riprova';
+        });
+      };
+      navigator.geolocation.getCurrentPosition(fatto, fatto, { timeout: 10000, maximumAge: 600000 });
+    });
+  }
 
   // Ordine in consegna: attende la consegna. La segna il corriere dal gruppo WhatsApp (l'installatore non ha nessun pulsante): la pagina chiede ogni 8 secondi se l'ordine
   // risulta consegnato (GET /api/ordini/:id/consegnato) e, appena è così, si ricarica e il server disegna la pagina "Consegnato". Controlla anche appena la pagina torna in

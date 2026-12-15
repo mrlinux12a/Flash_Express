@@ -212,5 +212,6 @@
   justify-content: center;
 }
 .menu-account .tendina a,
-.menu-account .tendina .voce-esci { min-height: 44px; }
-
+.menu-account .tendina .voce-esci { min-height: 44px; }
+/* Il logo del distributore al posto dell'icona del negozio (pagina dell'ordine, 11/12/2026): stesso posto, fondo bianco, il disegno intero. */
+.att-icona.att-logo { background: #fff; border: 1px solid var(--bordo); object-fit: contain; padding: 2px; box-sizing: border-box; }

@@ -2,6 +2,27 @@
 
 Estratto da [`CLAUDE.md`](../CLAUDE.md) nel riordino della documentazione (31/10/2026): il testo delle sezioni è quello di prima. Indice di tutti i file in `CLAUDE.md`.
 
+## Catalogo nuovo (12/12/2026)
+
+«Quello nuovo è quello giusto»: il catalogo dell'app viene dal progetto `Documents\Database` (database locale `db_serio_finale`), con le sue categorie, suddivisioni, varianti e foto.
+Si importa con `node scripts/db/importa_catalogo_nuovo.js "C:\Users\hp\Documents\Database" [--applica]` (a secco senza il flag; **solo sul database del PC**; la parte Python usa `web/categorie.py`, `web/prodotti.py` e Pillow).
+
+- 44.372 articoli attivi; i 16.399 che c'erano solo nel vecchio catalogo sono **spenti** (`attivo = 0`), non cancellati. Copia di prima: `backup/prova_reale_prima_catalogo_nuovo.dump`.
+- Tre livelli: macro categoria → categoria → tipo. Il tipo è una riga di `sottocategorie` con slug `categoria--tipo` (nessuna colonna nuova). Sul sito la categoria con più tipi mostra le schede dei tipi come nel catalogo (foto, prodotti e articoli, pillole da `sottocategorie.keywords`, marche) e in fondo «Tutti gli articoli» (`?tutti=1`); l'app mobile si ferma a categoria.
+- Una famiglia può stare in più macro categorie: con una sottocategoria scelta il filtro usa `product_sottocategorie`, non `products.macro_slug`.
+- Foto ritagliate dal bianco e inquadrate sul riquadro (prodotti quadrate, categorie 6:5, sottocategorie 4:3), al massimo 600 px, in `public/img/prodotti/nuovo/`, copertine `.webp` in `public/img/categorie` e `sottocategorie`. **Non sono in git: vanno decise prima del deploy**, insieme all'importazione sul database vero (mai senza il via).
+- I numeri del catalogo vecchio qui sotto (27.676 prodotti, codice interno) non valgono più per il conteggio.
+
+## Ricerca del database (13/12/2026)
+
+«Integra il database integralmente, logiche di ricerca»: la ricerca è quella del progetto del catalogo, **usata così com'è** (non riscritta) chiamando il suo sito (`web/server.py`, porta 8001).
+`src/logica/catalogo/motore.js` è il collegamento, attivo solo con `MOTORE_RICERCA_URL` (sul PC in `.claude/launch.json`). Spento o irraggiungibile: vale la ricerca interna descritta sotto.
+
+- Misure in tutte le grafie, sinonimi, alias delle famiglie, refusi e ordine per pertinenza sono del motore; le schede restano quelle dell'app (solo articoli attivi).
+- **Niente riquadro «Affina»** (provato il 13/12/2026 e tolto su richiesta: «elimina affina»), non riproporlo.
+- Il motore legge il database `db_serio_finale`: dopo un aggiornamento del catalogo va rifatta anche l'importazione nell'app.
+- **Sul server vero** serve anche il motore (Python 3.15, quel database, il suo servizio acceso): da decidere prima del deploy.
+
 ## Catalogo
 
 - **27.676 prodotti attivi** (non 51.182 — conteggi più vecchi altrove sono stale).

@@ -91,7 +91,7 @@
 
 /* Installa l'app (views/partials/comune/installa.ejs, nella home e nel profilo). Le schede [data-installa] sono nascoste e qui si mostrano solo se si può installare:
    · Chrome/Edge/Samsung (HTTPS): il browser manda `beforeinstallprompt`; lo si tiene da parte e "Installa" lo mostra (si può usare una volta sola);
-   · iPhone/iPad con Safari: non c'è un pulsante, si spiega a parole ("Condividi → Aggiungi alla schermata Home") e il bottone non c'è;
+   · iPhone/iPad con Safari: il sito non può installare da solo; "Installa" c'è lo stesso (accanto alla ×) e toccandolo compare una freccia verso il Condividi di Safari, con i passi da fare;
    · già installata (display-mode standalone / navigator.standalone): niente.
    Sulla home la × "Non ora" la nasconde per 30 giorni (localStorage); nel profilo ([data-installa-sempre]) non scompare mai. Dopo l'installazione
    (`appinstalled`) le schede spariscono. */
@@ -112,6 +112,28 @@
   const iosSafari = (/iphone|ipad|ipod/i.test(agente) || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1)) && !/crios|fxios|edgios|opios/i.test(agente);
   let proposta = null; // l'evento beforeinstallprompt
 
+  // iPhone/iPad: un sito non può aprire il Condividi di Safari, quindi si indica dov'è. Su iPad sta in alto a destra; su iPhone in basso al centro, e da Safari 26
+  // dentro il tasto ••• in basso a destra. Si chiude toccando ovunque (o con Esc).
+  function frecciaCondividi() {
+    const ipad = !/iphone|ipod/i.test(agente);
+    const nuovo = !ipad && Number((/Version\/(\d+)/.exec(agente) || [])[1]) >= 26;
+    const velo = document.createElement('div');
+    velo.className = 'installa-guida ' + (ipad ? 'ig-alto' : nuovo ? 'ig-destra' : 'ig-centro');
+    velo.setAttribute('role', 'dialog');
+    velo.setAttribute('aria-modal', 'true');
+    velo.setAttribute('aria-label', 'Come installare l’app');
+    velo.innerHTML = '<div class="ig-foglio"><strong>Installa l’app</strong><ol><li>'
+      + (nuovo ? 'Tocca <b>•••</b> in basso a destra, poi <b>Condividi</b>' : 'Tocca <b>Condividi</b> (il quadrato con la freccia)')
+      + '</li><li>Scegli <b>Aggiungi alla schermata Home</b></li></ol><button type="button">Ho capito</button></div>'
+      + '<span class="ig-freccia" aria-hidden="true"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v17M5 13l7 7 7-7"/></svg></span>';
+    const esc = function (e) { if (e.key === 'Escape') chiudi(); };
+    function chiudi() { velo.remove(); document.removeEventListener('keydown', esc); }
+    velo.addEventListener('click', chiudi);
+    document.addEventListener('keydown', esc);
+    document.body.appendChild(velo);
+    velo.querySelector('button').focus();
+  }
+
   function mostra() {
     const nascostaFino = Number(leggi(CHIAVE)) || 0;
     schede.forEach(function (scheda) {
@@ -130,21 +152,14 @@
     nascondi();
   });
 
-  if (iosSafari) {
-    schede.forEach(function (scheda) {
-      const testo = scheda.querySelector('[data-installa-testo]');
-      const bottone = scheda.querySelector('[data-installa-btn]');
-      if (testo) testo.textContent = 'Tocca Condividi, poi «Aggiungi alla schermata Home».';
-      if (bottone) bottone.hidden = true;
-    });
-    mostra();
-  }
+  if (iosSafari) mostra();
 
   schede.forEach(function (scheda) {
     const bottone = scheda.querySelector('[data-installa-btn]');
     const chiudi = scheda.querySelector('[data-installa-chiudi]');
     if (bottone) {
       bottone.addEventListener('click', function () {
+        if (iosSafari) { frecciaCondividi(); return; }
         if (!proposta) return;
         const evento = proposta;
         proposta = null; // una proposta si può mostrare una volta sola
@@ -172,3 +187,30 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   });
 }
 
+/* Popup richiesta non confermata (12/12/2026, richiesta esplicita): in home, quando nessuno conferma entro il tempo. Uno alla volta; chiuso o aperto, per quella
+   richiesta non torna più. Le schede della home vengono rimpiazzate senza ricaricare: per questo si guarda il loro contenitore. */
+(function () {
+  'use strict';
+  const slot = document.querySelector('[data-stato-home]');
+  if (!slot) return;
+  const casa = slot.parentNode;
+  const chiave = function (el) { return 'fd.scaduta.' + el.getAttribute('data-scaduta'); };
+  const vista = function (el) { try { return !!window.localStorage.getItem(chiave(el)); } catch (e) { return false; } };
+  function mostra() {
+    let aperto = false;
+    casa.querySelectorAll('[data-scaduta]').forEach(function (el) {
+      const nascosto = aperto || vista(el);
+      if (el.hidden !== nascosto) el.hidden = nascosto;
+      if (!nascosto) aperto = true;
+    });
+  }
+  casa.addEventListener('click', function (e) {
+    const tocco = e.target.closest('[data-scaduta-vista]');
+    if (!tocco) return;
+    const el = tocco.closest('[data-scaduta]');
+    try { window.localStorage.setItem(chiave(el), '1'); } catch (errore) { /* senza archivio torna alla prossima apertura */ }
+    el.hidden = true;
+  });
+  new MutationObserver(mostra).observe(casa, { childList: true });
+  mostra();
+})();

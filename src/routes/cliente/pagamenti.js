@@ -6,6 +6,9 @@ const pricing = require('../../logica/pagamenti/pricing');
 const pagamenti = require('../../logica/pagamenti/pagamenti');
 const stripePagamenti = require('../../logica/pagamenti/stripe_pagamenti');
 const { eLocale, urlBase } = require('../../comune/url_sito');
+const flusso = require('../../logica/ordini/flusso_cliente');
+const { righeCarrello } = require('../../logica/ordini/carrello_sessione');
+const geo = require('../../logica/ordini/geo');
 
 const router = creaRouter();
 
@@ -49,17 +52,46 @@ router.get('/pagamento/esito', requireRole('cliente'), async (req, res) => {
 // cliente della riga; se la carta è già autorizzata, si va avanti.
 router.get('/pagamento/:id', requireRole('cliente'), async (req, res) => {
   if (!stripePagamenti.attivo()) return res.redirect('/carrello');
-  const pagina = await stripePagamenti.preparaPagina(Number(req.params.id), req.session.user.id);
+  const pagina = await stripePagamenti.preparaPagina(Number(req.params.id), req.session.user.id, { dipendente: !!req.session.user.membro });
   if (pagina.esito !== 'pagina') return esitoPagamento(req, res, pagina);
+  // «Cosa paghi e a chi» (spostato qui dal carrello l'11/12/2026): i conti del carrello, che resta pieno finché la richiesta non nasce. Nel reinvio di una
+  // richiesta il carrello non c'entra: il riquadro non c'è.
+  const righe = pagina.tipo === 'reinvio' ? [] : await righeCarrello(req);
+  const vista = righe.length ? (await flusso.riepilogoCarrello(righe)).vista : null;
   res.render('cliente/pagamento', {
     titolo: 'Pagamento',
     ...pagina,
+    vista,
+    righe, // i pezzi scelti, per la tendina sotto il banco in «Riepilogo ordine» (11/12/2026)
+    pagamentoId: Number(req.params.id),
+    // L'indirizzo si chiede qui (11/12/2026), tranne nel reinvio di una richiesta, che ha già il suo.
+    chiediIndirizzo: pagina.tipo !== 'reinvio',
     ritorno: urlBase(req) + '/pagamento/esito',
     minutiTesto: await pricing.getFinestraMinutiTesto(), // il numero scritto sotto il pulsante: 10, anche se il timer è accorciato per le prove
     riprova: req.query.riprova === '1',
     // In sandbox la pagina lo dice (carta di prova, nessun addebito): su un sito pubblico lasciato per sbaglio in prova nessuno deve credere di aver pagato.
     modoProva: pagamenti.modoStripe() === 'test',
   });
+});
+
+// Salva l'indirizzo di consegna scritto nella pagina di pagamento (11/12/2026: non sta più nel carrello). La pagina lo manda prima di confermare la carta:
+// senza un indirizzo completo (indirizzo, civico, interno, CAP, città) risponde 400 col messaggio e la carta non parte. Salva anche la posizione per il
+// tragitto, come faceva l'invio dal carrello.
+router.post('/pagamento/:id/indirizzo', requireRole('cliente'), async (req, res) => {
+  let destinazione;
+  try {
+    destinazione = flusso.destinazioneDaCorpo(req.body, { obbligatoria: true });
+  } catch (e) {
+    if (!(e instanceof flusso.ErroreFlusso)) throw e;
+    return res.status(400).json({ ok: false, errore: e.message, campi: e.campi || [] });
+  }
+  const salvato = await stripePagamenti.salvaDestinazione(Number(req.params.id), req.session.user.id, destinazione,
+    typeof req.body.note === 'string' ? req.body.note : undefined,
+    typeof req.body.note_consegna === 'string' ? req.body.note_consegna : undefined);
+  if (!salvato) return res.status(409).json({ ok: false, errore: 'Questo pagamento non è più aperto: torna al carrello.' });
+  const posizione = await geo.posizioneDellaDestinazione(destinazione, req.body.dest_lat, req.body.dest_lng);
+  if (posizione) await geo.salvaPosizioneCliente(req.session.user.id, posizione.lat, posizione.lng, null);
+  res.json({ ok: true, destinazione });
 });
 
 module.exports = router;

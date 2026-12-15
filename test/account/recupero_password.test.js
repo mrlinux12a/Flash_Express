@@ -297,8 +297,8 @@ test('reimposta: il link di un corriere vale (nuova password scelta, link consum
   assert.ok(scritture.some((x) => /^UPDATE users SET password_hash/.test(x.s)), 'la password è stata scritta');
   assert.ok(scritture.some((x) => /^UPDATE app_tokens/.test(x.s)), 'gli accessi dell\'app sono stati revocati');
 
-  // un distributore non ha mai un link valido, nemmeno se una riga ci fosse
-  prepara([utente(7, { ruolo: 'distributore' })]);
+  // un agente non ha mai un link valido (il distributore sì, dal 12/12/2026), nemmeno se una riga ci fosse
+  prepara([utente(7, { ruolo: 'agente' })]);
   link.push({ id: 99, user_id: 7, token_hash: recupero.hashCodice('x'.repeat(43)), usato: false, scaduto: false });
   assert.equal(await recupero.accountDaCodice('x'.repeat(43)), null);
 });

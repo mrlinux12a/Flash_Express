@@ -1,9 +1,15 @@
 <%
-  // Pagina di pagamento: riepilogo e form di Stripe (Payment Element) dentro il sito. La carta la raccoglie Stripe e non
-  // passa dal nostro server; la carta viene solo bloccata, si incassa quando nasce l'ordine. Lo script
-  // public/pagamento.js monta il form e conferma; al ritorno (/pagamento/esito) la richiesta nasce.
+  // «Riepilogo dell'ordine»: l'ultimo passo prima di pagare (struttura dell'11/12/2026, richiesta esplicita, sul modello delle app di consegna):
+  // «Dettagli dell'ordine» (chi riceve, indirizzo con la mappa, orario, nota per il banco), «Come vuoi pagare?» (il form di Stripe, Payment Element:
+  // la carta la raccoglie Stripe e non passa dal nostro server; viene solo bloccata, si incassa quando nasce l'ordine), «Riepilogo ordine» (chi
+  // prepara, quanti pezzi, i conti) e in fondo, fissa anche scorrendo, la barra col totale da pagare ora e «Paga».
+  // public/pagamento.js salva indirizzo e nota (/pagamento/<id>/indirizzo), poi conferma la carta; al ritorno (/pagamento/esito) la richiesta nasce.
   const importo = euro(importoCent / 100);
-  const riepilogo = tipo === 'reinvio' ? 'Richiesta #' + requestId : pezzi + (pezzi === 1 ? ' pezzo' : ' pezzi');
+  const reinvio = tipo === 'reinvio';
+  const dittaRo = (typeof profiloCliente !== 'undefined' && profiloCliente && profiloCliente.distributore) || '';
+  const nomeDittaRo = fmt.nomeCommerciale(dittaRo) || 'Il banco';
+  const pezziTesto = pezzi === 1 ? '1 pezzo' : pezzi + ' pezzi';
+  const v = locals.vista;
 %>
 <!DOCTYPE html>
 <html lang="it">
@@ -12,40 +18,128 @@
 </head>
 <body data-loggato="1">
   <div class="app app-pagamento">
-    <%- include('../partials/comune/appbar', { titolo, intestazione: 'Pagamento', indietro: '/carrello' }) %>
+    <%- include('../partials/comune/appbar', { titolo, intestazione: 'Riepilogo ordine', indietro: '/carrello' }) %>
 
-    <div class="contenuto pag">
-      <section class="pag-scheda" data-pagamento
-               data-chiave="<%= chiavePubblica %>" data-segreto="<%= clientSecret %>" data-ritorno="<%= ritorno %>"
-               data-email="<%= emailCliente %>" data-telefono="<%= telefonoCliente %>">
-        <div class="pag-testa">
-          <div class="pag-totale">
-            <span class="pag-label">Paghi ora · IVA inclusa</span>
-            <span class="pag-importo">€ <%= importo %></span>
-          </div>
-          <span class="pag-riepilogo"><%= riepilogo %></span>
-        </div>
+    <div class="contenuto pag ro" data-pagamento
+         data-chiave="<%= chiavePubblica %>" data-segreto="<%= clientSecret %>" data-ritorno="<%= ritorno %>"
+         data-sessione-cliente="<%= locals.sessioneCliente || '' %>" data-utente="<%= locals.currentUser ? locals.currentUser.id : '' %>"
+         data-email="<%= emailCliente %>" data-telefono="<%= telefonoCliente %>"
+         data-indirizzo-url="<%= locals.chiediIndirizzo ? '/pagamento/' + pagamentoId + '/indirizzo' : '' %>">
 
-        <% if (riprova) { %>
-          <div class="errore" role="alert">Il pagamento non è andato a buon fine. Riprova o usa un'altra carta.</div>
-        <% } %>
+      <% if (riprova) { %>
+        <div class="errore" role="alert">Il pagamento non è andato a buon fine. Riprova o usa un'altra carta.</div>
+      <% } %>
+      <%# Sandbox di Stripe (STRIPE_MODO=test): nessun addebito vero, e la carta vera non funziona. In reale non compare mai. %>
+      <% if (locals.modoProva) { %>
+        <div class="avviso avviso-attenzione" role="status"><strong>Modalità prova:</strong> nessun addebito reale. Usa la carta di prova 4242 4242 4242 4242, data futura e un CVC qualsiasi.</div>
+      <% } %>
 
-        <%# Sandbox di Stripe (STRIPE_MODO=test): nessun addebito vero, e la carta vera non funziona. In reale non compare mai. %>
-        <% if (locals.modoProva) { %>
-          <div class="avviso avviso-attenzione" role="status"><strong>Modalità prova:</strong> nessun addebito reale. Usa la carta di prova 4242 4242 4242 4242, data futura e un CVC qualsiasi.</div>
-        <% } %>
+      <%# ---------- Dettagli dell'ordine ---------- %>
+      <section class="ro-sezione" aria-labelledby="ro-dettagli">
+        <h2 class="ro-titolo" id="ro-dettagli">Dettagli dell’ordine</h2>
 
-        <div id="elemento-pagamento" class="pag-elemento" aria-live="polite"></div>
-        <div class="errore pag-errore" data-pag-messaggio role="alert" hidden></div>
+        <%# Chi riceve: nome e telefono dell'account (si cambiano dall'Account). %>
+        <a class="ro-riga" href="/account">
+          <span class="ro-ico" aria-hidden="true"><%- iconaPersona %></span>
+          <span class="ro-testi">
+            <span class="ro-princ"><%= nomeCliente || 'Il tuo account' %></span>
+            <% if (telefonoVisibile) { %><span class="ro-sec"><%= telefonoVisibile %></span><% } %>
+          </span>
+          <span class="ro-freccia" aria-hidden="true"><%- iconaAvanti %></span>
+        </a>
 
-        <button class="btn-paga pag-paga" type="button" data-pag-paga disabled>Paga € <%= importo %></button>
-        <p class="barra-paga-nota">
-          <span class="scudo"><%- iconaScudo %></span>
-          <span>I banchi rispondono entro <%= Math.round(minutiTesto) %> min · se nessuno accetta, non ti viene addebitato nulla</span>
-        </p>
+        <%# L'indirizzo di consegna (spostato qui dal carrello l'11/12/2026), già compilato con la posizione presa all'apertura dell'app
+            (assets/js/19_posizione.js), e sotto la mappa col punto. Non è un form che si invia: public/pagamento.js lo manda prima di confermare la carta,
+            insieme alla nota per il banco. %>
+        <form class="pag-indirizzo" data-pag-indirizzo novalidate onsubmit="return false">
+          <% if (locals.chiediIndirizzo) { %>
+            <%- include('../partials/cliente/consegna_indirizzo') %>
+            <div class="ro-mappa" data-mappa-consegna hidden>
+              <div class="ro-mappa-tela" data-mappa-consegna-tela></div>
+              <button type="button" class="ro-mappa-modifica" data-mappa-consegna-modifica aria-label="Modifica l’indirizzo"><%- iconaNota %></button>
+            </div>
+          <% } %>
+
+          <%# Tolte le righe «Orario consegna» e «Note di consegna» (11/12/2026, richiesta esplicita: «elimina questa sezione»). %>
+          <%# «Note ordine»: la nota per il banco, venuta dal carrello; qui si scrive o si corregge. Solo nel primo invio (il reinvio ha già la sua). %>
+          <% if (locals.chiediIndirizzo) { %>
+            <details class="ro-riga ro-nota"<%= note ? ' open' : '' %>>
+              <summary>
+                <span class="ro-ico" aria-hidden="true"><%- iconaMessaggio %></span>
+                <span class="ro-testi"><span class="ro-princ">Note ordine</span><span class="ro-sec">Per il banco · facoltativa</span></span>
+                <span class="ro-piu" aria-hidden="true">+</span>
+              </summary>
+              <textarea name="note" rows="2" maxlength="500" placeholder="Es. chiamatemi prima di partire"><%= note %></textarea>
+            </details>
+          <% } %>
+        </form>
       </section>
 
-      <a class="pag-torna" href="/carrello">Torna al riepilogo</a>
+      <%# ---------- Come vuoi pagare? ---------- %>
+      <section class="ro-sezione" aria-labelledby="ro-pagare">
+        <h2 class="ro-titolo" id="ro-pagare">Come vuoi pagare?</h2>
+        <div id="elemento-pagamento" class="pag-elemento" aria-live="polite"></div>
+        <div class="errore pag-errore" data-pag-messaggio role="alert" hidden></div>
+      </section>
+
+      <%# ---------- Riepilogo ordine ---------- %>
+      <section class="ro-sezione" aria-labelledby="ro-riepilogo">
+        <h2 class="ro-titolo" id="ro-riepilogo">Riepilogo ordine</h2>
+        <% if (!reinvio) { %>
+          <%# Il banco e i pezzi: toccando si apre una tendina coi pezzi scelti (11/12/2026, richiesta esplicita: «non deve portarti alla schermata
+              indietro, ma far scendere un menu a tendina del materiale selezionato»). Prezzi del distributore, IVA esclusa, come nel carrello. %>
+          <details class="ro-pezzi">
+            <summary class="ro-riga">
+              <%- logoOIcona(dittaRo, 'ro-ico ro-ico-ditta') %>
+              <span class="ro-testi"><span class="ro-princ"><%= nomeDittaRo %></span><span class="ro-sec"><%= pezziTesto %></span></span>
+              <span class="ro-freccia ro-freccia-giu" aria-hidden="true"><%- iconaAvanti %></span>
+            </summary>
+            <ul class="ro-pezzi-elenco">
+              <% (locals.righe || []).forEach(function (r) { %>
+                <li>
+                  <span class="ro-pezzo-qta"><%= r.quantita %>×</span>
+                  <% if (r.prodotto.foto_url) { %><img class="art-foto" src="<%= r.prodotto.foto_url %>" alt="" width="44" height="44" loading="lazy" decoding="async"><% } %>
+                  <span class="ro-pezzo-nome"><%= r.prodotto.nome %></span>
+                  <span class="ro-pezzo-prezzo">€ <%= euro(totaleRigaBanco(r.prodotto, r.quantita)) %></span>
+                </li>
+              <% }); %>
+              <li class="ro-pezzi-nota">Prezzi del distributore, IVA esclusa.</li>
+            </ul>
+          </details>
+        <% } else { %>
+          <div class="ro-riga ro-riga-ferma">
+            <%- logoOIcona(dittaRo, 'ro-ico ro-ico-ditta') %>
+            <span class="ro-testi"><span class="ro-princ">Richiesta #<%= requestId %></span><span class="ro-sec">Paghi di nuovo solo la consegna</span></span>
+          </div>
+        <% } %>
+
+        <% if (v) { %>
+          <%# Gli stessi conti del carrello («Quando paghi»): il materiale si paga al banco, servizio e consegna ora in app. %>
+          <dl class="ro-conti">
+            <div><dt>Subtotale materiale <span class="ro-piccolo">(IVA incl.)</span></dt><dd>€ <%= v.banco_totale %></dd></div>
+            <div><dt>Costo di consegna <span class="ro-piccolo">(IVA incl.)</span></dt><dd>€ <%= v.app_corriere %></dd></div>
+            <div><dt>Commissione di servizio <span class="ro-piccolo">(IVA incl.)</span></dt><dd>€ <%= v.app_servizio %></dd></div>
+            <div class="ro-totale"><dt>Totale</dt><dd>€ <%= v.spesa %></dd></div>
+          </dl>
+          <p class="ro-chi">Ora paghi solo <strong>€ <%= importo %></strong>. Il materiale (€ <%= v.banco_totale %>) lo paghi a <%= nomeDittaRo %> con la fatturazione classica.</p>
+        <% } else { %>
+          <dl class="ro-conti">
+            <div class="ro-totale"><dt>Da pagare ora</dt><dd>€ <%= importo %></dd></div>
+          </dl>
+        <% } %>
+
+        <p class="ro-consenso">Toccando <strong>Paga</strong> confermi il contenuto dell’ordine e i dati inseriti, e accetti l’<a href="/privacy?da=/pagamento/<%= pagamentoId %>">informativa sulla privacy</a>.</p>
+        <p class="ro-garanzia"><span class="scudo" aria-hidden="true"><%- iconaScudo %></span>I banchi rispondono entro <%= Math.round(minutiTesto) %> min: se nessuno accetta, non ti viene addebitato nulla.</p>
+      </section>
+
+      <%# In fondo, fissa anche scorrendo (11/12/2026, richiesta esplicita): a sinistra quanto si paga ora, a destra «Paga». %>
+      <div class="pag-barra ro-barra">
+        <div class="ro-barra-tot">
+          <span class="ro-barra-importo">€ <%= importo %></span>
+          <span class="ro-barra-eti">da pagare ora</span>
+        </div>
+        <button class="btn-paga pag-paga ro-paga" type="button" data-pag-paga disabled>Paga</button>
+      </div>
     </div>
   </div>
 
@@ -53,6 +147,7 @@
       dal nostro server. Lo script del sito parte dopo (defer). %>
   <script src="https://js.stripe.com/v3/"></script>
   <script src="<%= asset('/pagamento.js') %>" defer></script>
+  <script src="<%= asset('/mappa.js') %>" defer></script>
   <script src="<%= asset('/app.js') %>" defer></script>
 </body>
 </html>

@@ -3,6 +3,7 @@ const { calcolaOrdine, calcolaDaRigheDb, getFinestraMinuti, getFinestraMinutiTes
 const whatsapp = require('../whatsapp/whatsapp');
 const pagamenti = require('../pagamenti/pagamenti');
 const orari = require('./orari');
+const zoneFiliali = require('./zone_filiali');
 const modalita = require('./modalita_corrieri');
 const format = require('../../comune/format');
 
@@ -29,7 +30,7 @@ async function richiestaConChiave(clienteId, chiaveInvio) {
 async function righeRichiesta(requestId) {
   return db
     .prepare(
-      `SELECT ri.*, p.codice, p.nome, p.categoria, p.prezzo_listino, p.sconto_base_pct, p.raee
+      `SELECT ri.*, p.codice, p.nome, p.categoria, p.prezzo_listino, p.sconto_base_pct, p.raee, p.foto_url
          FROM request_items ri
          JOIN products p ON p.id = ri.product_id
         WHERE ri.request_id = ?
@@ -181,7 +182,7 @@ async function bancoPerInstallatore(quando = new Date()) {
 async function creaRichiesta(
   cliente,
   righeCarrello,
-  { destinazione = null, note = '', importo = null, metodoPagamento = pagamenti.METODO_SIMULATO, chiaveInvio = null, totali = null } = {}
+  { destinazione = null, note = '', noteConsegna = '', importo = null, metodoPagamento = pagamenti.METODO_SIMULATO, chiaveInvio = null, totali = null } = {}
 ) {
   const productIds = righeCarrello.map((r) => r.prodotto.id);
   let candidati = await distributoriCandidati(productIds, cliente.zona, cliente.id);
@@ -195,6 +196,16 @@ async function creaRichiesta(
       candidati = (await distributoriAttivi()).filter((d) => orari.apertoAdesso(d.orari));
       console.log(`[richieste] fallback broadcast: ${candidati.length} distributori per cliente ${cliente.id} zona=${cliente.zona}`);
     } catch (e) { console.error('[richieste] fallback fallito', e.message); }
+  }
+
+  // Zone delle filiali (11/12/2026, richiesta esplicita): dal CAP della consegna la richiesta va SOLO alla filiale di quella zona (Staglieno o Fegino),
+  // src/logica/ordini/zone_filiali.js. Un CAP fuori dalle zone la manda a tutte, come prima.
+  if (candidati.length) {
+    const zona = zoneFiliali.filtraPerZona(candidati, destinazione, { tutti: await distributoriAttivi() });
+    if (zona.filiale) {
+      console.log(`[richieste] CAP ${zona.cap}: solo la filiale ${zona.filiale} (${zona.candidati.length} banchi su ${candidati.length})`);
+      candidati = zona.candidati;
+    }
   }
 
   // Assicura che ogni prodotto della richiesta abbia un listino per ogni distributore
@@ -245,6 +256,9 @@ async function creaRichiesta(
         ...colonneImporti(totali)
       );
     const requestId = Number(info.lastInsertRowid);
+    // La nota per il corriere («Note di consegna», dalla pagina di pagamento, 11/12/2026): solo se c'è, così chi non la usa non tocca la colonna.
+    const notaCorriere = String(noteConsegna || '').trim().slice(0, 300);
+    if (notaCorriere) await db.prepare('UPDATE requests SET note_consegna = ? WHERE id = ?').run(notaCorriere, requestId);
 
     const insItem = db.prepare(
       `INSERT INTO request_items (request_id, product_id, quantita) VALUES (?, ?, ?)`
@@ -355,6 +369,48 @@ async function reinviaRichiesta(requestId, { metodoPagamento = pagamenti.METODO_
   }
 
   return requestId;
+}
+
+// ---------- Promemoria al banco ----------
+
+const DOPO_SEC_PROMEMORIA = 5 * 60;
+const TITOLO_PROMEMORIA = 'Richiesta ancora da confermare';
+
+// Dopo 5 minuti senza risposta il banco riceve di nuovo l'avviso (12/12/2026, richiesta esplicita): una volta sola per richiesta e per persona, con
+// suono, popup e notifica come la prima (tipo 'nuova_richiesta'). Lo chiama il controllo delle scadenze ogni 30 s. Con una finestra di 5 minuti o meno
+// (le prove) non parte niente. Niente colonne nuove: "già mandato" è la notifica stessa, mandata dentro la finestra in corso (vale anche dopo «Rinvia»).
+async function ricordaBanco() {
+  const finestraSec = Math.round((await getFinestraMinuti()) * 60);
+  const restanoAlPiu = finestraSec - DOPO_SEC_PROMEMORIA;
+  if (restanoAlPiu <= 0) return 0;
+  const righe = await db
+    .prepare(
+      `SELECT r.id AS request_id, rr.distributor_id, u.ragione_sociale AS cliente,
+              EXTRACT(EPOCH FROM (r.scade_il - NOW()))::int AS secondi
+         FROM requests r
+         JOIN request_responses rr ON rr.request_id = r.id AND rr.esito = 'in_attesa'
+         JOIN users u ON u.id = r.cliente_id
+        WHERE r.stato = 'in_attesa' AND r.scade_il > NOW()
+          AND r.scade_il <= NOW() + (?::int * INTERVAL '1 second')
+          AND NOT EXISTS (SELECT 1 FROM notifications n JOIN users b ON b.id = n.user_id
+                           WHERE b.distributor_id = rr.distributor_id AND n.request_id = r.id AND n.titolo = ?
+                             AND n.creato_il > NOW() - (?::int * INTERVAL '1 second'))`
+    )
+    .all(restanoAlPiu, TITOLO_PROMEMORIA, finestraSec);
+  const { notificaDistributore } = require('../notifiche/notifiche');
+  for (const x of righe || []) {
+    const minuti = Math.max(1, Math.ceil(Number(x.secondi) / 60));
+    await notificaDistributore(x.distributor_id, {
+      titolo: TITOLO_PROMEMORIA,
+      testo: `${x.cliente} — restano ${minuti} min per confermare.`,
+      link: `/distributore/richieste/${x.request_id}`,
+      categoria: 'richieste',
+      sottostato: 'inviata',
+      tipo: 'nuova_richiesta',
+      request_id: x.request_id,
+    });
+  }
+  return (righe || []).length;
 }
 
 // ---------- Scadenza e ordine ----------
@@ -908,6 +964,8 @@ async function rispondi(
       // Niente messaggio su WhatsApp (docs/piano-corrieri-web.md, «Fase 0»): la richiesta compare ai corrieri disponibili, e a loro arriva una notifica
       // (senza aspettarla: non lancia mai).
       require('../corrieri/avvisi').avvisaNuovaRichiesta(risposta.id).catch(() => {});
+      // MODALITÀ DI PROVA (WHATSAPP_PROVA_NUMERO nel .env): il messaggio «nuova consegna» parte anche su WhatsApp, al numero di prova. Spenta, non fa niente.
+      if (whatsapp.provaAttiva()) whatsapp.accodaRitiroConsegna(requestId, risposta.id).catch((err) => console.error('[richieste] WhatsApp di prova:', err.message));
       return { ok: true, esito, copertura, attesaCorriere: true };
     }
 
@@ -1042,6 +1100,7 @@ async function scontoCliente(distributorId, clienteId) {
 }
 
 module.exports = {
+  ricordaBanco,
   getRichiesta,
   righeRichiesta,
   righeRichieste,

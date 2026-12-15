@@ -27,6 +27,7 @@ const { contestoViste } = require('./middleware/contesto_viste');
 const limiti = require('./middleware/limiti');
 const webhookStripe = require('./routes/webhook_stripe');
 const eventi = require('./routes/eventi');
+const { ambitoSquadra } = require('./middleware/ambito_squadra');
 const { montaRotte } = require('./routes');
 const apiV1 = require('./routes/api_v1');
 
@@ -69,6 +70,8 @@ function creaApp() {
   app.use(controlloOrigine);
   // Riconosce chi è collegato (cookie di sessione salvato nel database).
   app.use(creaSessione());
+  // Un dipendente della squadra vede solo le sue richieste e i suoi ordini.
+  app.use(ambitoSquadra);
   // Canale degli eventi in tempo reale: prima del middleware pesante delle viste, perché non ne ha bisogno.
   app.use(eventi);
   // Prepara i dati comuni a tutte le pagine (utente, carrello, contatori, icone).

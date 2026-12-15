@@ -29,10 +29,10 @@ test('banco: Storico ordini con schede, periodo, righe raggruppate per giorno e 
     assert.deepEqual(
       [...t.matchAll(/<a href="(\/distributore\/storico\?[^"]*)" class="(attivo)?"[^>]*>([^<]*)<\/a>/g)].map((m) => [m[3], m[1], m[2] || '']),
       [
+        ['Tutti', '/distributore/storico?stato=tutti&amp;periodo=tutti', ''],
         ['Oggi', '/distributore/storico?stato=tutti&amp;periodo=oggi', ''],
         ['7 giorni', '/distributore/storico?stato=tutti&amp;periodo=7', 'attivo'],
         ['30 giorni', '/distributore/storico?stato=tutti&amp;periodo=30', ''],
-        ['Tutti', '/distributore/storico?stato=tutti&amp;periodo=tutti', ''],
       ]
     );
 

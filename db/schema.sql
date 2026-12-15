@@ -774,3 +774,52 @@ ALTER TABLE users DROP CONSTRAINT IF EXISTS users_ruolo_check;
 ALTER TABLE users ADD CONSTRAINT users_ruolo_check
   CHECK (ruolo IN ('cliente', 'agente', 'distributore', 'corriere', 'supervisore_corrieri', 'admin'));
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deve_cambiare_password INTEGER NOT NULL DEFAULT 0;
+
+-- Note di consegna per il corriere (11/12/2026)
+-- «Note di consegna» si scrive nella pagina di pagamento (es. «cancello blu, citofono Rossi») ed e' per il corriere, separata dalla nota per il banco (`note`).
+-- Sta sul pagamento finche' la carta non e' autorizzata e poi passa alla richiesta; il corriere la legge dalla richiesta. '' = nessuna nota. Nessun dato
+-- esistente cambia. Il blocco si puo' rilanciare.
+ALTER TABLE stripe_pagamenti ADD COLUMN IF NOT EXISTS note_consegna TEXT NOT NULL DEFAULT '';
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS note_consegna TEXT NOT NULL DEFAULT '';
+
+-- Carta salvata e ultimo metodo di pagamento (12/12/2026)
+-- Richiesta esplicita: la pagina di pagamento ricorda l'ultimo metodo usato e la carta, con il codice OTP (3D Secure) a ogni pagamento con carta.
+-- Ogni installatore ha un «cliente» Stripe per ambiente (test / live): la carta usata si salva lì (setup_future_usage on_session) e il form la
+-- ripropone. I dati della carta restano da Stripe: qui solo l'id del cliente. Nessun dato esistente cambia. Il blocco si puo' rilanciare.
+CREATE TABLE IF NOT EXISTS stripe_clienti (
+  utente_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  modo TEXT NOT NULL,
+  customer_id TEXT NOT NULL,
+  creato_il TIMESTAMP NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (utente_id, modo)
+);
+
+-- Modifiche dell'anagrafica fatte dall'installatore (12/12/2026)
+CREATE TABLE IF NOT EXISTS modifiche_anagrafica (
+  id SERIAL PRIMARY KEY,
+  utente_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  campi TEXT NOT NULL,
+  creato_il TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- Squadra dell'installatore (12/12/2026)
+-- Richiesta esplicita: l'impresa crea da «Account» degli accessi per i suoi dipendenti. Stanno in una tabella a sé (non in `users`), così non compaiono
+-- fra i clienti del banco né nell'area admin: chi entra con uno di questi lavora come l'impresa. Nessun dato esistente cambia. Il blocco si puo' rilanciare.
+CREATE TABLE IF NOT EXISTS membri_squadra (
+  id SERIAL PRIMARY KEY,
+  impresa_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  nome TEXT NOT NULL,
+  cognome TEXT NOT NULL,
+  username TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  creato_il TIMESTAMP NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC')
+);
+-- Chi della squadra ha inviato l'ordine (nome com'era in quel momento; vuoto = il titolare).
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS ordinato_da TEXT;
+ALTER TABLE stripe_pagamenti ADD COLUMN IF NOT EXISTS ordinato_da TEXT;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS ordinato_da_id INTEGER;
+ALTER TABLE stripe_pagamenti ADD COLUMN IF NOT EXISTS ordinato_da_id INTEGER;
+ALTER TABLE IF EXISTS iscrizioni_push ADD COLUMN IF NOT EXISTS membro_id INTEGER;
+
+-- Nome del dipendente nella sua app (12/12/2026): il dipendente può scriversi il nome come vuole; al titolare (e sugli ordini) resta quello di `nome` e `cognome`. Si puo' rilanciare.
+ALTER TABLE membri_squadra ADD COLUMN IF NOT EXISTS nome_mio TEXT;

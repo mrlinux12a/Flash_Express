@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <%- include('../partials/comune/app_head', { titolo }) %>
+</head>
+<body data-loggato="1">
+  <%#
+    «Notifiche» dell'installatore (GET /account/notifiche, 11/12/2026, richiesta esplicita): le impostazioni del telefono in un posto solo, raggiunto dalla scheda Account.
+    Una scheda (dall'11/12/2026 la localizzazione ha la sua pagina, /account/localizzazione):
+      · «Avvisi sul telefono»: l'interruttore che c'era nel Profilo (stesso markup e stesso script, assets/js «Come arrivano le notifiche»). Acceso, gli avvisi arrivano come
+        notifiche del telefono anche con l'app chiusa. La prima volta il permesso si chiede con una finestra in home (data-avvisi-popup) o da qui con un tocco.
+    Un permesso NEGATO non si può riattivare da una pagina (lo decide il telefono, su iPhone come su Android): il riquadro giallo spiega i passi esatti per quel dispositivo.
+    La lingua ha la sua pagina (/account/lingua); paese e cookie non ci sono: il servizio è in Italia e non usa cookie di tracciamento.
+  %>
+  <div class="app">
+    <%- include('../partials/comune/appbar', { titolo, intestazione: 'Notifiche', indietro: '/account' }) %>
+
+    <div class="contenuto">
+      <section class="an-scheda an-telefono" data-telefono>
+        <h2 class="an-titolo">Avvisi sul telefono</h2>
+        <div class="an-riga an-notifiche" data-notifiche-scheda>
+          <span class="an-icona an-icona-blu" aria-hidden="true"><%- iconaNotifiche %></span>
+          <div class="an-testi">
+            <div class="an-valore">Notifiche</div>
+            <div class="an-dettaglio" data-notifiche-stato>Ricevi un avviso quando il tuo ordine è confermato, con l’orario di consegna, o se non può partire.</div>
+          </div>
+          <button type="button" class="ab-switch" role="switch" aria-checked="false" aria-label="Notifiche sul telefono" data-abilita-notifiche data-avvisi-cosa="quando il tuo ordine è confermato o non può partire"><span class="ab-switch-pallino"></span></button>
+        </div>
+        <%# Permesso negato dal telefono: l'interruttore è spento e disabilitato, qui i passi per sbloccarlo (testo scritto da assets/js per iPhone, Android o app installata). %>
+        <div class="an-blocco-notifiche" data-notifiche-blocco hidden role="note">
+          <strong>Le notifiche sono bloccate sul telefono</strong>
+          <span data-notifiche-passi></span>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <%- include('../partials/cliente/nav', { attivo: 'account' }) %>
+  <script src="<%= asset('/app.js') %>" defer></script>
+</body>
+</html>

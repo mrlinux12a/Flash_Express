@@ -30,3 +30,42 @@ Richiesta esplicita ("fai 1 e 2" dopo l'elenco di cosa mancava). Solo **clienti*
 - **Prove**: `test/account/recupero_password.test.js` (modulo e email, DB e posta finti), `test/banco/anagrafica_banco.test.js` (la revoca degli accessi dell'app), e in `test/sito/account.test.js` "login: link …", "recupero password: …", "profilo: scheda
   Accesso…", "elimina account dal sito…". Provato su Postgres locale con il server vero (link con scadenza reale, hash nel DB, sessioni vecchie fuori, account anonimizzato, nuovo recupero per un account eliminato: niente) e a 430px.
   **Non provato**: l'invio con un SMTP vero, l'app Expo su un telefono.
+
+## Anagrafiche importate e primo accesso (11/12/2026)
+
+- `scripts/una_tantum/importa_anagrafiche_excel.js <file.xlsx> [--applica]` crea gli installatori da un Excel (P.IVA, TELEFONO, NOME SOCIETA, NOME RESPONSABILE, SEDE LEGALE, MAIL) con la stessa iscrizione del sito. Lavora **solo su un database locale**; le credenziali vanno in `backup/credenziali_anagrafiche_<data>.json` (fuori da git).
+- Nome utente = ragione sociale compatta (`artikimpiantisrl`); all'accesso si può scrivere anche com'è («ARTIK IMPIANTI S.R.L.»): `utenti.utenteAttivoPerUsername` prova la forma compatta se quella scritta non esiste.
+- Password iniziale «flash» + ultime 4 cifre della P. IVA, con `deve_cambiare_password = 1` (colonna del blocco admin): dopo l'accesso ogni pagina dell'installatore porta a `/profilo?primo=1#accesso` finché non la cambia (`src/middleware/auth.js`). Il blocco di schema admin va applicato al database vero prima di usarlo lì.
+- 11/12/2026: 11 aziende di Genova (`anagrafiche_aziende_genova_v3.xlsx`) create **solo sulla copia `prova_reale`** (id 430-440).
+
+## Registrazione: modifiche dell'11/12/2026
+
+- Codice fiscale facoltativo se uguale alla P. IVA (vuoto = P. IVA); sede legale divisa in via / civico (obbligatorio) / interno (facoltativo), salvata in una riga; tolto «Codice SDI o PEC».
+- «Città» con la ricerca dei comuni (`GET /api/comuni?q=`, `src/logica/account/comuni.js`, `assets/js/21_comuni.js`): legge `db/dati/comuni.json` (formato comuni-json). **Il file non c'è ancora**: senza, la ricerca risponde vuoto e il campo resta di testo.
+- Accesso: tolto «Elimina il tuo account» in fondo (la pagina `/elimina-account` resta); terzo profilo «Distributore» (`/login?profilo=distributore`), stesso modulo con nome utente dell'installatore, senza «Registrati».
+
+## Modificare i dati e password dimenticata dal profilo (12/12/2026)
+
+Richiesta esplicita. In «La mia anagrafica» l'installatore modifica da sé **dati di fatturazione**, **contatti** e **nome utente** (`src/logica/account/modifica_profilo.js`, controlli come in registrazione). Contatti e nome utente chiedono la password.
+- **Password dimenticata?** (scheda Accesso): codice di 6 cifre, 10 minuti, 5 tentativi, 3 invii ogni 15 minuti (`codice_telefono.js`), poi la nuova password senza quella vecchia.
+- **Manca un fornitore di SMS**: il codice parte su WhatsApp solo se collegato (oggi solo in prova, al numero di prova); altrimenti all'email dell'account; in locale finisce nel log. Sul reale oggi arriva quindi **via email**.
+- «Elimina account» è solo in «La mia anagrafica», come scritta piccola con conferma; non sta più nella scheda Account.
+
+### Telefono dedicato ai codici (12/12/2026)
+
+Si collega un telefono dedicato che manda solo il codice «Password dimenticata?». Nel `.env` del server: `WHATSAPP_CODICI=1`, `WHATSAPP_NUMERO=39…` (il numero del telefono dedicato), `WHATSAPP_AUTH_DIR=whatsapp_auth_codici`. Riavvio con pm2, poi nel log compare il codice di collegamento: sul telefono WhatsApp → Dispositivi collegati → Collega un dispositivo → Collega con numero di telefono. La cartella `whatsapp_auth_codici` è la sessione: non va in git, non si copia su un secondo server. Il gruppo dei corrieri resta spento (non serve `WHATSAPP_ATTIVO`). Se il telefono non è collegato o il numero dell'account non ha WhatsApp, il codice parte per email. Il codice usa WhatsApp non ufficiale (baileys): il numero può essere bloccato, per questo è un telefono a parte.
+
+## La mia squadra
+
+`/account/squadra` (12/12/2026): l'impresa crea gli accessi dei dipendenti (tabella `membri_squadra`, `src/logica/account/squadra.js`; nessuno è creato in automatico).
+Il dipendente entra da «Installatore» e nella sessione è l'impresa (`session.user.membro` dice chi è): vede dati e ordini, può ordinare; non entra in `/profilo`,
+non gestisce la squadra, paga con le carte aziendali (non può toglierle, e una carta nuova scritta da lui non si salva;
+per lui il codice della banca (3D Secure) è `automatic`, per il titolare resta sempre richiesto).
+Le carte aziendali si aggiungono e si tolgono in «La mia anagrafica» › «Metodi di pagamento» (pagina di Stripe in modalità `setup`).
+Gli ordini mandati da un dipendente mostrano «Ordinato da …» (richiesta, ordine e Storico; `requests.ordinato_da`). Il banco non lo vede.
+Il titolare vede tutti gli ordini; il dipendente solo i suoi (elenchi, pagine, ricevute, home, notifiche e push): `src/logica/account/ambito.js` e
+`src/middleware/ambito_squadra.js`, sul numero `requests.ordinato_da_id`. Una pagina nuova con ordini dell'installatore deve passare da `ambito.soloMiei`. Niente recupero password (la cambia il titolare) e per ora niente accesso dall'app (`/api/v1`).
+Il titolare può cambiare nome, cognome e nome utente di un profilo (`POST /account/squadra/:id/modifica`): se cambia qualcosa il dipendente deve rientrare.
+- **Richiesta di modifica del dipendente (12/12/2026)**: in «Dati dell’impresa» il dipendente vede i dati dell’impresa **senza codice SDI / PEC** (richiesta esplicita) e il suo accesso (la password non è leggibile), non cambia niente e manda una richiesta al titolare (`POST /account/richiesta-titolare`): è una notifica `richiesta_dati` che il titolare trova in «La mia squadra» e toglie con «Fatto».
+- **Nome del dipendente (12/12/2026, richiesta esplicita)**: il dipendente si cambia nome e cognome nella sua app (`membri_squadra.nome_mio`); il titolare e gli ordini continuano a mostrare quello scritto dal titolare.
+- **Pallino rosso per il titolare (12/12/2026, richiesta esplicita)**: il dipendente sceglie cosa cambiare (password, nome utente, dato dell'impresa, altro); il titolare riceve la notifica, vede l'avviso in home e un pallino rosso su «Account», sulla riga giusta e sul punto da modificare. Sparisce con «Fatto», con «Ignora modifiche» (si toglie senza cambiare niente) o facendo la modifica.

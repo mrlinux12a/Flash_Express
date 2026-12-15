@@ -23,6 +23,7 @@
     <% r.righe.forEach(function (x) { %>
       <div class="sm-riga">
         <span class="sm-qta"><%= x.quantita %>×</span>
+        <% if (x.foto) { %><img class="art-foto" src="<%= x.foto %>" alt="" width="44" height="44" loading="lazy" decoding="async"><% } %>
         <div class="sm-riga-corpo">
           <div class="sm-riga-nome"><%= x.nome %></div>
         </div>

@@ -29,12 +29,14 @@ test('storico: riquadro "Da pagare a BOREA SRL", chip dei mesi, servizio fuori d
     assert.match(t, /<a class="sm-esporta" href="\/storico\/materiale\.csv\?mese=2026-10"><svg[\s\S]*?<\/svg>Esporta elenco<\/a>/);
     assert.doesNotMatch(t, /Ricevute del mese|class="sm-ricevuta"/, 'senza pagamenti incassati non ci sono ricevute (né pulsante né link)');
     // chip: i mesi con attività dal più recente + "Tutto", l'attivo è ottobre
-    const chip = [...t.matchAll(/<a class="sm-chip( attivo)?" href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[3], !!m[1], m[2]]);
-    assert.deepEqual(chip.map((c) => c[0]), ['Ottobre 2026', 'Settembre 2026', 'Tutto']);
-    assert.deepEqual(chip.map((c) => c[1]), [true, false, false]);
-    assert.equal(chip[1][2], '/storico?mese=2026-09&amp;vista=ordine');
-    // b) il selettore: "Per ordine" attivo
-    assert.match(t, /<a class="attiva" href="\/storico\?mese=2026-10&amp;vista=ordine" aria-current="page">Per ordine<\/a>\s*<a class="" href="\/storico\?mese=2026-10&amp;vista=articolo">Per articolo<\/a>/);
+    const chip = [...t.matchAll(/<a class="sm-chip(?: sm-chip-tutto)?( attivo)?" href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[3], !!m[1], m[2]]);
+    assert.deepEqual(chip.map((c) => c[0]), ['Tutto', 'Ottobre 2026', 'Settembre 2026'], '«Tutto» è sempre il primo chip');
+    assert.deepEqual(chip.map((c) => c[1]), [false, true, false]);
+    assert.equal(chip[2][2], '/storico?mese=2026-09');
+    // b) niente più selettore «Per ordine | Per articolo»: c'è solo la vista per ordine
+    assert.doesNotMatch(t, /Per articolo|class="sm-vista"/);
+    // il logo del distributore (BOREA) accanto a ogni ordine, non alle richieste senza ordine
+    assert.equal((t.match(/<img class="sm-logo" src="\/img\/ditte\/borea\.png"/g) || []).length, 3);
     // c) tre schede ordine, tutte chiuse all'arrivo (si aprono al tocco); più la richiesta senza risposta (#4), che ha la stessa scheda
     assert.equal((t.match(/<strong>Ordine #/g) || []).length, 3);
     assert.equal((t.match(/<details class="sm-ordine"/g) || []).length, 4);
@@ -78,7 +80,7 @@ test('storico: riquadro "Da pagare a BOREA SRL", chip dei mesi, servizio fuori d
   }
 });
 
-test('storico: cambio mese, "Tutto", mese non valido e vista per articolo', async () => {
+test('storico: cambio mese, "Tutto", mese non valido e vecchio link per articolo', async () => {
   materialeProva.attivo = true;
   try {
     // settembre: un solo ordine (#30, 3 × 122,00 = 366,00), servizio calcolato (10 × 1,22 + ...), la richiesta annullata #2
@@ -100,27 +102,17 @@ test('storico: cambio mese, "Tutto", mese non valido e vista per articolo', asyn
     t = await pagina('/storico?mese=tutto');
     assert.equal(totaleRiquadro(t), '637,45'); // 271,45 + 366,00
     assert.match(t, /Materiale di 4 ordini/);
-    assert.match(t, /<a class="sm-chip attivo" href="\/storico\?mese=tutto&amp;vista=ordine" aria-current="true">Tutto<\/a>/);
+    assert.match(t, /<a class="sm-chip sm-chip-tutto attivo" href="\/storico\?mese=tutto" aria-current="true">Tutto<\/a>/);
     // un mese senza attività (o scritto male) torna al più recente (o al corrente se ne ha)
     for (const mese of ['2025-01', 'ciao', "2026-10'", '']) {
       const x = await pagina('/storico?mese=' + encodeURIComponent(mese));
       assert.equal(totaleRiquadro(x), '271,45', 'mese=' + mese);
     }
     assert.ok(totaleRiquadro(await pagina('/storico?mese=2026-10&mese=2026-09')), 'parametro ripetuto: nessun errore');
-    // per articolo: righe sommate dal totale più alto, con gli ordini, e in fondo il totale
+    // un vecchio link con ?vista=articolo mostra comunque l'elenco per ordine (la vista per articolo dell'installatore non c'è più, 11/12/2026)
     t = await pagina('/storico?mese=tutto&vista=articolo');
-    assert.match(t, /<a class="attiva" href="\/storico\?mese=tutto&amp;vista=articolo" aria-current="page">Per articolo<\/a>/);
-    assert.doesNotMatch(t, /<details class="sm-ordine"/);
-    const righe = [...t.matchAll(/<span class="sm-qta">(\d+)×<\/span>\s*<div class="sm-art-corpo">\s*<div class="sm-art-nome">([^<]+)<\/div>\s*<div class="sm-art-sotto">€ ([\d,]+) cad\. · ordini ([^<]+)<\/div>\s*<\/div>\s*<span class="sm-art-totale">€ ([\d,]+)<\/span>/g)]
-      .map((m) => [Number(m[1]), m[2].replace(/&#34;/g, '"'), m[3], m[4], m[5]]);
-    assert.deepEqual(righe, [
-      [3, '87 Elemento A "t" 87gr Diam. 100', '122,00', '#30', '366,00'], // settembre: stesso articolo ma altro prezzo (senza RAEE): riga a parte
-      [1, '87 Elemento A "t" 87gr Diam. 100', '124,44', '#97', '124,44'],
-      [2, 'Bocchettone A 90° Sanpress', '36,60', '#91', '73,20'],
-      [1, 'Valvola Deviatrice 3vie Per Easy', '61,00', '#98', '61,00'],
-      [1, 'Raccordo a T', '12,81', '#91', '12,81'],
-    ]);
-    assert.match(t, /<div class="sm-art sm-art-somma">\s*<span class="sm-art-nome">Totale<\/span>\s*<span class="sm-art-totale">€ 637,45<\/span>/);
+    assert.match(t, /<details class="sm-ordine"/);
+    assert.doesNotMatch(t, /sm-art-nome|Per articolo/);
   } finally {
     materialeProva.attivo = false;
   }
@@ -337,9 +329,9 @@ test('banco: "Materiale ordinato" del cliente approvato: tutti gli ordini, IVA e
     assert.doesNotMatch(t, /Servizio (già )?pagat|63,50|18,30|24,40|20,80|Richiesta #|st-riordina/);
     // filtri: i due mesi più recenti con ordini + "Tutto", poi "Per ordine | Per articolo"; senza "Altri mesi" (non ce ne sono)
     const voci = [...t.matchAll(/<a class="mc-seg-voce( attiva)?" href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[3], !!m[1], m[2]]);
-    assert.deepEqual(voci.map((v) => v[0]), ['Ottobre 2026', 'Settembre 2026', 'Tutto', 'Per ordine', 'Per articolo']);
-    assert.deepEqual(voci.map((v) => v[1]), [true, false, false, true, false]);
-    assert.equal(voci[1][2], '/distributore/clienti/32?mese=2026-09&amp;vista=ordine#materiale');
+    assert.deepEqual(voci.map((v) => v[0]), ['Tutto', 'Ottobre 2026', 'Settembre 2026', 'Per ordine', 'Per articolo']);
+    assert.deepEqual(voci.map((v) => v[1]), [false, true, false, true, false]);
+    assert.equal(voci[2][2], '/distributore/clienti/32?mese=2026-09&amp;vista=ordine#materiale');
     assert.equal(voci[4][2], '/distributore/clienti/32?mese=2026-10&amp;vista=articolo#materiale');
     assert.doesNotMatch(t, /mc-altri/);
 
@@ -366,9 +358,9 @@ test('banco: "Materiale ordinato" del cliente approvato: tutti gli ordini, IVA e
     assert.deepEqual([...t.matchAll(/<div class="mc-art">([^<]+)<\/div>/g)].map((m) => m[1]),
       ['87 Elemento A &#34;t&#34; 87gr Diam. 100', 'Bocchettone A 90° Sanpress', 'Valvola Deviatrice 3vie Per Easy', 'Raccordo a T']);
     // l'elemento: 1 (#97, 124,44) + 3 (#30, 122,00 l'uno) = 4 pezzi, 490,44; due prezzi cad. diversi → "prezzi diversi"
-    assert.match(t, /<span class="mc-qta">4×<\/span>[\s\S]*?Cod\. C97 · prezzi diversi<span class="mc-negli-sub"> · #97, #30<\/span>[\s\S]*?<td class="mc-c-ordini">#97, #30<\/td>\s*<td class="mc-c-num mc-c-tot">€ 490,44<\/td>/);
+    assert.match(t, /<span class="mc-qta">4×<\/span>[\s\S]*?Cod\. C97<\/b> · prezzi diversi<span class="mc-negli-sub"> · #97, #30<\/span>[\s\S]*?<td class="mc-c-ordini">#97, #30<\/td>\s*<td class="mc-c-num mc-c-tot">€ 490,44<\/td>/);
     // un articolo con un solo prezzo mostra "€ X cad."
-    assert.match(t, /Cod\. C91A · € 36,60 cad\./);
+    assert.match(t, /Cod\. C91A<\/b> · € 36,60 cad\./);
     assert.match(t, /<th class="mc-c-qta" scope="col">Q\.tà totale<\/th>/);
     assert.match(t, /<th class="mc-c-ordini" scope="col">Negli ordini<\/th>/);
     assert.match(t, /<a class="mc-seg-voce attiva" href="[^"]+"[^>]*>Per articolo<\/a>/);
