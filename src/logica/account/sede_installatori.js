@@ -6,7 +6,8 @@
 // Si applica a chi è già iscritto con scripts/una_tantum/imposta_installatori_puggia.js e a chi si iscrive da
 // ora (anagrafiche.iscriviCliente). La sede legale (indirizzo, CAP, città) resta quella dichiarata:
 // cambiano solo l'indirizzo di consegna e la posizione. Coordinate da OpenStreetMap (civico 22).
-// Quando torneranno gli indirizzi veri basta togliere i due punti d'uso.
+// Quando torneranno gli indirizzi veri basta togliere i due punti d'uso. src/logica/ordini/banco_vicino.js la riconosce per NON usarla nella scelta del
+// banco più vicino al cantiere (chi ha ancora questa posizione non ha mai mandato la sua).
 module.exports = {
   indirizzoConsegna: 'Via Puggia 22/3, 16131 Genova (GE)',
   lat: 44.4019645,

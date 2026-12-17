@@ -263,7 +263,7 @@ git pull
 npm ci
 ```
 
-**3. Schema**, a secco e, solo se dice «gira senza errori», davvero:
+**3. Schema** (dal 16/12/2026 c'è un modo solo per schema, banchi veri e utente `agente` insieme: `scripts/db/aggiorna_database_vps.js`, che fa anche la copia del database. Vedi docs/ambienti.md, «Aggiornare il database della VPS». I passi 3 e 6 qui sotto restano come erano stati preparati), a secco e, solo se dice «gira senza errori», davvero:
 ```bash
 node scripts/db/applica_blocco_schema.js "-- Notifiche push dell'app Android (19/10/2026)"
 node scripts/db/applica_blocco_schema.js "-- Notifiche push dell'app Android (19/10/2026)" --applica

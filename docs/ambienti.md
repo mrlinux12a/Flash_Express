@@ -97,6 +97,37 @@ node scripts/db/copia_reale_in_locale.js --password <una-password-di-prova>
 
 **Dal 10/12/2026 il `.env` del progetto punta a `prova_reale`** (`DATABASE_URL`), quindi `npm start` dentro `APP.2` lavora sulla copia; il vero sta in `REALE_DATABASE_URL`, letto solo da questo script (`--da` lo sostituisce). Finché la prima copia non è fatta, `prova_reale` non esiste e il server locale non parte. Provato il 10/12/2026 copiando un database del PC (`minuteria`, tunnel chiuso): copia, schema, pulizia, accesso di un banco con la password di prova, registrazione di un corriere; e i due rifiuti (destinazione non `prova_`, tunnel chiuso). **Non ancora lanciato sul database vero.**
 
+## Aggiornare il database della VPS
+
+Dal 16/12/2026 (richiesta esplicita: «crea/aggiorna file per modificare/aggiungere nuove cose al db della vps»). **Un solo script porta il database vero al passo col codice, senza toccare i dati**: `scripts/db/aggiorna_database_vps.js`. Il database vero si aggiorna sul posto: la copia del PC non si ricopia mai sulla VPS. `backup/per_vps/carica.sh` (13/12/2026, fuori da git) faceva proprio quello, cioè caricava un database del PC al posto del vero. Il 16/12/2026 sul server non c'era nessun database `flash_…`, quindi non è mai stato lanciato: non usarlo.
+
+In una sola transazione (se un pezzo fallisce non cambia niente):
+1. **schema**: `db/schema.sql` da «Notifiche push dell'app Android (19/10/2026)» fino in fondo. Sono gli stessi blocchi di «Fase 4: passi per andare online» in docs/piano-admin.md, da rilanciare senza danni. Lo script elenca cosa aggiunge;
+2. **banchi Borea**: indirizzo e posizione veri di Fegino e Staglieno, sulla riga del banco e sui punti vendita, cioè la fine del ritiro provvisorio all'enoteca (docs/ditte-e-filiali.md). I valori sono scritti nello script, perché la copia `backup/_tmp_backup_ritiro_provvisorio.json` sta solo sul PC;
+3. **utente demo `agente`**: disattivato, e tolto dalle sessioni.
+
+Senza `--applica` è una prova a secco: fa tutto, stampa cosa cambierebbe e annulla. Con `--applica`:
+- prima fa `pg_dump` dell'intero database in `backup/copie_reale/prima_aggiornamento_<db>_<data>.dump`;
+- salva in `backup/aggiorna_vps_<data>.json` le righe dei banchi e dell'agente com'erano. Il file si scrive solo se qualcosa cambia, così un rilancio non lo copre con le righe già aggiornate;
+- poi conferma.
+
+`--senza-copia` salta il `pg_dump`. Ogni tabella aspetta al massimo 10 s (`lock_timeout`): se il sito la tiene occupata lo script si ferma invece di bloccarlo.
+
+```powershell
+node scripts/db/aggiorna_database_vps.js --vero              # dal PC, col tunnel: prova a secco sul vero (REALE_DATABASE_URL)
+node scripts/db/aggiorna_database_vps.js --vero --applica    # dal PC, col tunnel: copia, poi applica (solo col via)
+```
+Sulla VPS, nella cartella del sito, si usa senza `--vero` (vale il `DATABASE_URL` del suo `.env`), dopo un `git pull` che porti lo script. Sul PC, senza `--vero`, lavora sulla copia `prova_reale`.
+
+- **Il tunnel del 16/12/2026 era su un'altra porta**: `ssh -N -L 15432:localhost:5432 …`, mentre `REALE_DATABASE_URL` del `.env` dice 5433. Lo script legge `REALE_DATABASE_URL`: aprire il tunnel su 5433, oppure cambiare la porta nel `.env`. Nelle prove del 16/12 si è usata la 15432 solo in memoria, senza toccare il `.env`.
+- **Prima il database, poi il codice**: le aggiunte non rompono il codice che gira oggi (colonne con un valore di default, tabelle nuove, un ruolo in più nel vincolo). Il codice nuovo invece senza di loro fallisce (la conferma del banco). Dopo `--applica`, invece, il corriere ritira subito ai due banchi veri anche col codice vecchio, perché l'indirizzo di ritiro si legge da `store_locations`.
+- **Non fa**: gli account dei titolari (`scripts/setup/crea_admin.js`, che stampa le password), `ADMIN_HOST`, nginx, certbot, il codice (commit, push, `git pull`, `npm ci`, riavvio di pm2). Non fa nemmeno la ricerca con i refusi (estensione `pg_trgm`, funzione `ricerca_simili`, tre indici): sul vero manca già da prima e il codice ripiega sulla ricerca lenta (errore 42883, docs/velocita.md). Per crearla servono i permessi di amministratore di Postgres.
+- **Come è stato provato (16/12/2026):**
+  - su un clone locale del dump del vero del 10/12, con tutti gli oggetti di un utente senza permessi di amministratore (come `admin_app` sulla VPS): prova a secco, `--applica` col `pg_dump`, `--applica` di nuovo (risponde «già a posto»). Le righe di utenti, ordini, richieste, prodotti e banchi restano le stesse;
+  - lo schema aggiornato, confrontato con `prova_reale` (che ha tutto `schema.sql`): uguale in tabelle, colonne, indici, vincoli e chiavi di `config`, salvo la ricerca con i refusi;
+  - sul **vero**, solo letture più una prova a secco, poi annullata. Il vero era fermo come la copia del 10/12 (14 utenti, 109 ordini, 254 richieste, ultima richiesta il 10/12). Lo script elencava le stesse aggiunte del clone. Dopo la prova il vero era com'era prima.
+  - **Non applicato al vero**: `--applica` aspetta il via.
+
 ## Mettere in piedi l'ambiente «app» (sulla VPS)
 
 Ogni passo si può rifare. I comandi sono per la VPS (Linux, bash). Dove c'è un percorso tra segnaposto (`/percorso/…`) metti quello vero.
