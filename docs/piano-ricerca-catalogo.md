@@ -318,6 +318,17 @@ Da controllare prima: RAM libera della VPS (il motore tiene l'indice in memoria)
    lanciandolo sulla VPS stessa) e blocco di schema `product_attributi`.
 5. `.env` della VPS: `MOTORE_RICERCA_URL`, `MOTORE_CARTELLA`; riavvio pm2; prova delle 10 frasi dal telefono.
 
+Stato al 17/12/2026 (col via dell'utente):
+- Il sito sulla VPS è `/var/www/APP.2` (pm2 `minuteria`, database **`app_2`**), che ora è una copia di `database_unito` del PC
+  (prima: `backup/copie_reale/prima_sostituzione_app_2_20261217.dump`).
+- Il motore c'era già: `/var/www/Database` (pm2 `Database`, `avvia_web.sh`, porta 8001 su 0.0.0.0 **con WEB_UTENTE/WEB_PASSWORD**).
+  Portato al branch `fede2` (39ee378) e al `db_serio_finale` del PC (il vecchio resta come `db_serio_finale_prima_20261217`,
+  copia anche in `/root/db_serio_finale_prima_20261217.dump`). L'utente `web` ha solo SELECT.
+- Le foto dell'app erano già sulla VPS (`public/img/prodotti/nuovo`, 12.275 file).
+- `.env` della VPS: `MOTORE_RICERCA_URL=http://<utente>:<password>@127.0.0.1:8001` (gli stessi di `/var/www/Database/.env`) e
+  `MOTORE_CARTELLA=/var/www/Database`; copia di prima in `/root/APP.2.env.prima_motore_20261217`. `motore.js` toglie nome e
+  password dall'indirizzo e li manda come autenticazione Basic (`test/catalogo/motore_password.test.js`).
+
 ## Punti aperti
 
 - 7.311 articoli attivi senza foto: si vedono col riquadro grigio; cercarne le foto è un lavoro di db_serio.

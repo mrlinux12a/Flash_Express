@@ -8,13 +8,28 @@ let ultimoAvviso = 0;
 
 const attivo = () => !!process.env.MOTORE_RICERCA_URL;
 
+// L'indirizzo del motore e, se MOTORE_RICERCA_URL ha nome e password (http://utente:password@127.0.0.1:8001, come sulla VPS,
+// dove il motore chiede WEB_UTENTE/WEB_PASSWORD), l'intestazione per entrare. fetch non accetta la password dentro l'indirizzo:
+// la si toglie e la si manda come autenticazione Basic.
+function indirizzoMotore(percorso) {
+  const url = new URL(percorso, process.env.MOTORE_RICERCA_URL);
+  const intestazioni = {};
+  if (url.username || url.password) {
+    const credenziali = decodeURIComponent(url.username) + ':' + decodeURIComponent(url.password);
+    intestazioni.Authorization = 'Basic ' + Buffer.from(credenziali, 'utf8').toString('base64');
+    url.username = '';
+    url.password = '';
+  }
+  return { url, intestazioni };
+}
+
 // Chiede al motore un indirizzo (`percorso` con i `parametri`) e dà il suo JSON; null se è spento, lento (oltre `attesaMs`) o risponde male.
 async function chiedi(percorso, parametri, { attesaMs = 4000 } = {}) {
   if (!attivo()) return null;
   try {
-    const url = new URL(percorso, process.env.MOTORE_RICERCA_URL);
+    const { url, intestazioni } = indirizzoMotore(percorso);
     url.search = new URLSearchParams(parametri).toString();
-    const risposta = await fetch(url, { signal: AbortSignal.timeout(attesaMs) });
+    const risposta = await fetch(url, { headers: intestazioni, signal: AbortSignal.timeout(attesaMs) });
     if (!risposta.ok) throw new Error('risposta ' + risposta.status);
     return await risposta.json();
   } catch (e) {
@@ -41,4 +56,4 @@ async function cerca(q, { pagine = 2 } = {}) {
   };
 }
 
-module.exports = { attivo, cerca, chiedi };
+module.exports = { attivo, cerca, chiedi, indirizzoMotore };
