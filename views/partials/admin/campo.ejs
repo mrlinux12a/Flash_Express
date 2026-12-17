@@ -1,9 +1,12 @@
-<%# Un campo di modulo dell'area admin: etichetta, input e, sotto, l'errore (in rosso) o il suggerimento. `attributi`: altri attributi dell'input. %>
-<% const attr = typeof attributi !== 'undefined' ? attributi : {}; %>
-<div class="adm-campo<%= typeof errore !== 'undefined' && errore ? ' sbagliato' : '' %>">
+<%# Un campo di modulo dell'area admin: etichetta, input e, sotto, l'errore (in rosso) o il suggerimento. `attributi`: altri attributi dell'input.
+    `occhio`: con un pulsante per vedere la password (lo fa funzionare public/admin.js). %>
+<% const attr = typeof attributi !== 'undefined' ? attributi : {}; const conOcchio = typeof occhio !== 'undefined' && occhio; const err = typeof errore !== 'undefined' && errore; %>
+<div class="fld<%= err ? ' sbagliato' : '' %>">
   <label for="<%= id %>"><%= etichetta %></label>
-  <input id="<%= id %>" name="<%= id %>" type="<%= typeof tipo !== 'undefined' ? tipo : 'text' %>" value="<%= typeof valore !== 'undefined' ? valore : '' %>"
+  <% if (conOcchio) { %><span class="pw"><% } %>
+  <input class="in" id="<%= id %>" name="<%= id %>" type="<%= typeof tipo !== 'undefined' ? tipo : 'text' %>" value="<%= typeof valore !== 'undefined' ? valore : '' %>"
     <% Object.keys(attr).forEach(function (k) { if (attr[k] === true) { %> <%= k %><% } else if (attr[k] !== false) { %> <%= k %>="<%= attr[k] %>"<% } }); %>
-    <% if (typeof errore !== 'undefined' && errore) { %> aria-invalid="true" aria-describedby="<%= id %>-nota"<% } %>>
-  <% if (typeof errore !== 'undefined' && errore) { %><p class="adm-nota errore" id="<%= id %>-nota"><%= errore %></p><% } else if (typeof nota !== 'undefined' && nota) { %><p class="adm-nota"><%= nota %></p><% } %>
+    <% if (err) { %> aria-invalid="true" aria-describedby="<%= id %>-nota"<% } else if (typeof nota !== 'undefined' && nota) { %> aria-describedby="<%= id %>-nota"<% } %>>
+  <% if (conOcchio) { %><button type="button" data-occhio aria-label="Mostra la password"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span><% } %>
+  <% if (err) { %><p class="err" id="<%= id %>-nota"><%= errore %></p><% } else if (typeof nota !== 'undefined' && nota) { %><p class="sub" id="<%= id %>-nota"><%= nota %></p><% } %>
 </div>

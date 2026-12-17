@@ -24,7 +24,8 @@
   </div>
 <% } %>
 <%# Barra blu in tutte le pagine dell'installatore (11/12/2026, richiesta esplicita): classe navbar-blu, stili in assets/css/07_stato_ordini_e_home.css. %>
-<nav class="navbar navbar-blu<%= typeof nascondi !== 'undefined' && nascondi ? ' navbar-nascosta' : '' %>">
+<%# data-utente: di chi sono i ricordi delle schede (assets/js/23_schede.js); il dipendente della squadra ha i suoi. %>
+<nav class="navbar navbar-blu<%= typeof nascondi !== 'undefined' && nascondi ? ' navbar-nascosta' : '' %>" data-utente="<%= currentUser.id %><%= currentUser.membro ? '-' + currentUser.membro.id : '' %>">
   <div class="interno">
     <%# La scheda «Catalogo» non c'è più (13/12/2026, richiesta esplicita): il catalogo sta tutto nella Home, che resta accesa anche nelle categorie, nella ricerca e nei marchi. %>
     <a href="/home" data-scheda="home" class="<%= attivo === 'home' ? 'attivo' : '' %>"><span class="ico"><%- iconaHome %></span>Home</a>

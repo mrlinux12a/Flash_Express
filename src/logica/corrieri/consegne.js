@@ -13,6 +13,7 @@
 // La posizione del corriere (rilevata dal telefono, obbligatoria) arriva a ogni chiamata che ne ha bisogno e non si salva da nessuna parte: serve a calcolare il
 // tempo e i km fino al banco, che alla accettazione diventano `corriere_minuti` e `corriere_km`.
 const db = require('../../../db');
+const guadagni = require('./guadagni');
 const format = require('../../comune/format');
 const { conCache } = require('../../comune/memo');
 const geo = require('../ordini/geo');
@@ -450,25 +451,36 @@ async function avvisaRitiro(ordine, corriere) {
   }
 }
 
+// Gli orari dei passi di una consegna completata (accettata, ritirata, consegnata, «HH:MM» in ora italiana o null) e i minuti impiegati dall'accettazione con quelli
+// stimati. Li usano il riepilogo e lo storico. `r`: l'ordine con `stimati_risposta` (i minuti stimati scritti sulla risposta).
+function orariEtempi(r) {
+  const consegnata = format.istanteUtc(r.consegnato_il);
+  const accettata = format.toDate(r.corriere_risposto_il);
+  const ritirata = format.toDate(r.ritirato_il);
+  return {
+    accettata_alle: accettata ? format.oraRoma(accettata) : null,
+    ritirata_alle: ritirata ? format.oraRoma(ritirata) : null,
+    consegnata_alle: consegnata ? format.oraRoma(consegnata) : null,
+    tempo_effettivo_min: consegnata && accettata ? Math.max(1, Math.round((consegnata.getTime() - accettata.getTime()) / 60000)) : null,
+    tempo_stimato_min: Math.max(Number(r.corriere_minuti) || 0, Number(r.stimati_risposta) || 0) || null,
+  };
+}
+
 // Il riepilogo di una consegna completata (schermata «Consegna completata»): gli orari di ritiro e consegna, quanto ci ha messo davvero (dall'accettazione alla
 // consegna) rispetto alla stima, e i km fatti (fino al banco + dal banco al cantiere).
 async function riepilogo(corriereId, ordineId) {
   const ordine = await ordineDelCorriere(ordineId, corriereId);
   if (!ordine) throw new ErroreCorriere(404, 'ordine_non_trovato', 'Consegna non trovata.');
   if (!ordine.consegnato_il) throw new ErroreCorriere(409, 'non_consegnata', 'Questa consegna non è ancora stata completata.');
-  const consegnata = format.istanteUtc(ordine.consegnato_il);
-  const accettata = format.toDate(ordine.corriere_risposto_il);
-  const ritirata = format.toDate(ordine.ritirato_il);
-  const effettivo = consegnata && accettata ? Math.max(1, Math.round((consegnata.getTime() - accettata.getTime()) / 60000)) : null;
-  const stimato = Math.max(Number(ordine.corriere_minuti) || 0, Number(ordine.stimati_risposta) || 0) || null;
+  const t = orariEtempi(ordine);
   const km = (Number(ordine.corriere_km) || 0) + (Number(ordine.consegna_km) || 0);
   return {
     ordine_id: ordine.id,
     codice: '#' + ordine.id,
-    ritirata_alle: ritirata ? format.oraRoma(ritirata) : null,
-    consegnata_alle: consegnata ? format.oraRoma(consegnata) : null,
-    tempo_effettivo_min: effettivo,
-    tempo_stimato_min: stimato,
+    ritirata_alle: t.ritirata_alle,
+    consegnata_alle: t.consegnata_alle,
+    tempo_effettivo_min: t.tempo_effettivo_min,
+    tempo_stimato_min: t.tempo_stimato_min,
     distanza_km: km > 0 ? arrotonda1(km) : null,
   };
 }
@@ -503,14 +515,18 @@ const STORICO_PER_PAGINA = 20;
 
 // Le consegne completate dal corriere, dalla più recente, a pagine di 20 (scheda «Storico», docs/piano-corrieri-web.md «Fase 2»; serve anche all'app, dove oggi è
 // un segnaposto). Per ognuna: il codice dell'ordine, quando è stata consegnata, da quale banco a quale installatore e i km fatti (fino al banco + dal banco al
-// cantiere, come nel riepilogo). { pagina, pagine, totale, consegne: [...] }.
+// cantiere, come nel riepilogo); dal 12/12/2026 anche gli indirizzi, gli orari di ogni passo, il tempo impiegato con la stima, i pezzi, la nota, il compenso e il
+// giorno con quante consegne ha in tutto (`giorno`, per raggruppare l'elenco: il conteggio vale anche se il giorno è a cavallo di due pagine).
+// { pagina, pagine, totale, guadagno_totale, consegne: [...] }.
 async function storico(corriereId, pagina = 1) {
   const p = Math.max(1, Math.floor(Number(pagina)) || 1);
   const righe = await db
     .prepare(
-      `SELECT o.id, o.consegnato_il, o.ritirato_il, o.corriere_risposto_il,
+      `SELECT o.id, o.cliente_id, o.distributor_id, o.destinazione, o.note, o.consegnato_il, o.ritirato_il, o.corriere_risposto_il, o.corriere_minuti,
               d.nome AS banco_nome, d.filiale AS banco_filiale, u.ragione_sociale AS installatore,
-              rr.corriere_km, rr.consegna_km,
+              rr.corriere_km, rr.consegna_km, rr.consegna_minuti_stimati AS stimati_risposta,
+              (SELECT COALESCE(SUM(oi.quantita), 0) FROM order_items oi WHERE oi.order_id = o.id) AS pezzi,
+              COUNT(*) OVER (PARTITION BY ((o.consegnato_il AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Rome')::date) AS del_giorno,
               COUNT(*) OVER () AS totale
          FROM orders o
          JOIN users u ON u.id = o.cliente_id
@@ -522,13 +538,17 @@ async function storico(corriereId, pagina = 1) {
     )
     .all(corriereId, STORICO_PER_PAGINA, (p - 1) * STORICO_PER_PAGINA);
   const totale = righe.length ? Number(righe[0].totale) || 0 : 0;
+  const indirizzi = await Promise.all(righe.map(indirizziDellaConsegna));
   return {
     pagina: p,
     pagine: Math.max(1, Math.ceil(totale / STORICO_PER_PAGINA)),
     totale,
-    consegne: righe.map((r) => {
+    guadagno_totale: guadagni.compenso(totale),
+    consegne: righe.map((r, i) => {
       const km = (Number(r.corriere_km) || 0) + (Number(r.consegna_km) || 0);
       const consegnata = format.istanteUtc(r.consegnato_il);
+      const giorno = format.giornoRoma(r.consegnato_il);
+      const delGiorno = Number(r.del_giorno) || 0;
       return {
         ordine_id: r.id,
         codice: '#' + r.id,
@@ -537,9 +557,26 @@ async function storico(corriereId, pagina = 1) {
         banco: [format.nomeCommerciale(r.banco_nome || ''), r.banco_filiale].filter(Boolean).join(' · '),
         installatore: r.installatore || '',
         distanza_km: km > 0 ? arrotonda1(km) : null,
+        giorno: { chiave: giorno.chiave, etichetta: giorno.etichetta, consegne: delGiorno, euro: guadagni.compenso(delGiorno) },
+        banco_indirizzo: indirizzi[i].banco,
+        cantiere_indirizzo: indirizzi[i].cantiere,
+        zona: zonaDaIndirizzo(indirizzi[i].cantiere),
+        nota: (r.note || '').trim(),
+        pezzi: Number(r.pezzi) || 0,
+        guadagno: guadagni.COMPENSO_CONSEGNA,
+        ...orariEtempi(r),
       };
     }),
   };
+}
+
+// Gli indirizzi di una consegna dello storico: il banco dove si è ritirato e il cantiere. Vuoti se non si trovano (banco tolto): la riga si mostra lo stesso.
+async function indirizziDellaConsegna(r) {
+  const [banco, cantiere] = await Promise.all([
+    r.distributor_id ? ritiroInMemoria(r.distributor_id).catch(() => null) : null,
+    String(r.destinazione || '').trim() ? { indirizzo: String(r.destinazione).trim() } : tappe.datiConsegna(r.cliente_id, r.destinazione).catch(() => null),
+  ]);
+  return { banco: (banco && banco.indirizzo) || '', cantiere: (cantiere && cantiere.indirizzo) || '' };
 }
 
 module.exports = {

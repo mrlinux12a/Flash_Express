@@ -7,7 +7,7 @@ const aiuti = require('./_aiuti/server_finto');
 
 aiuti.avvia(38472);
 const {
-  banchiAttiviProva, biscotti, catalogo, chiedi, erroriServer, form, json, nominatim, posizioniProva, radice, registro, storico,
+  banchiAttiviProva, biscotti, catalogo, chiedi, erroriServer, form, json, nominatim, posizioniProva, radice, registro, storico, utente,
 } = aiuti;
 
 // La pagina del carrello più il riquadro «Cosa paghi e a chi», che dall'11/12/2026 sta nella pagina di pagamento (partials/cliente/cosa_paghi.ejs): si rende
@@ -449,6 +449,23 @@ test('ricerca, "Elementi con foto" e home: righe compatte come nella categoria (
     assert.equal((await (await chiedi('/api/cerca?q=valvola')).json()).troncato, true);
     catalogoModulo.cercaProdotti = async () => [prodotto];
     assert.equal((await (await chiedi('/api/cerca?q=valvola')).json()).troncato, false);
+    // Ogni ricerca si salva per l'area admin (src/logica/catalogo/ricerche.js), con l'utente della sessione, l'ambito della pagina e l'origine «sito»;
+    // sotto le 2 lettere la ricerca live non parte e non si salva niente.
+    const registroRicerche = require(path.join(radice, 'src/logica/catalogo/ricerche'));
+    const registraVero = registroRicerche.registra;
+    const salvate = [];
+    registroRicerche.registra = async (x) => { salvate.push(x); return true; };
+    try {
+      await chiedi('/api/cerca?q=valvola&macro=idraulica&sotto=valvole');
+      await chiedi('/cerca?q=valvola%20sfera');
+      await chiedi('/api/cerca?q=v');
+      assert.deepEqual(salvate.map((x) => [x.utenteId, x.q, x.risultati.length, x.ambito, x.origine]), [
+        [utente.id, 'valvola', 1, { categoria: 'idraulica', sottocategoria: 'valvole', marchio: null }, 'sito'],
+        [utente.id, 'valvola sfera', 1, {}, 'sito'],
+      ]);
+    } finally {
+      registroRicerche.registra = registraVero;
+    }
     const foto = await (await chiedi('/con-foto')).text();
     comuni(foto);
     assert.match(foto, /data-url="\/api\/con-foto\/prodotti"/, 'lo scroll infinito resta');

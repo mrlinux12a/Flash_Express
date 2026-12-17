@@ -35,3 +35,5 @@
 <% } %>
 <link rel="stylesheet" href="<%= asset('/style.css') %>">
 <% if (locals.provaTema) { %><script src="/prova_tema.js"></script><% } %>
+<%# Installa l'app su ogni interfaccia + service worker (public/installa.js). %>
+<script src="<%= asset('/installa.js') %>" defer></script>

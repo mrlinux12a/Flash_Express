@@ -284,7 +284,7 @@
 
 /* ---------- Selettore «Installatore | Corriere» e colori del corriere (docs/piano-corrieri-web.md, «Fase 1») ----------
    Come SelettoreProfilo dell'app: una pillola come «Accedi / Registrati», la voce aperta in bianco con l'icona nel colore del suo tipo (blu per
-   l'installatore, oro per il corriere). Con il profilo corriere (.acc[data-profilo="corriere"]) l'accento della pagina passa al giallo #FFCC00 dell'app. */
+   l'installatore, verde acqua per il corriere). Con il profilo corriere (.acc[data-profilo="corriere"]) l'accento della pagina passa al verde acqua #17B897 dell'area del corriere (dal 12/12/2026, docs/piano-corrieri-web.md). */
 .acc [hidden] { display: none !important; }
 .acc-profili { display: flex; gap: 4px; margin-bottom: 20px; padding: 4px; border-radius: 14px; background: #e6e2d9; }
 .acc-profili a {
@@ -307,21 +307,21 @@
 .acc-profili a:focus-visible { outline: 2px solid var(--blu); outline-offset: 1px; }
 .acc-profili-icona { display: flex; font-size: 20px; }
 .acc-profili a.attiva[data-profilo-scelta="installatore"] .acc-profili-icona { color: #245a8f; }
-.acc-profili a.attiva[data-profilo-scelta="corriere"] .acc-profili-icona { color: #c99a00; }
+.acc-profili a.attiva[data-profilo-scelta="corriere"] .acc-profili-icona { color: #0e7a64; }
 .acc-profili a.attiva[data-profilo-scelta="distributore"] .acc-profili-icona { color: #2f6b3a; }
 
 .acc[data-profilo="corriere"] {
-  --blu: #ffcc00;
-  --blu-scuro: #e6b800;
-  --blu-chiaro: #fff4cc;
-  --su-blu: #1c1917;
+  --blu: #17b897;
+  --blu-scuro: #0e9a7e;
+  --blu-chiaro: #dcf5ef;
+  --su-blu: #04231c;
 }
-.acc[data-profilo="corriere"] .acc-icona { box-shadow: 0 6px 16px rgba(204, 163, 0, 0.35); }
-/* Il giallo come testo non si legge sul fondo chiaro: occhiello e link usano l'oro scuro dell'app (testoAccento). */
+.acc[data-profilo="corriere"] .acc-icona { box-shadow: 0 6px 16px rgba(14, 122, 100, 0.35); }
+/* L'accento come testo non si legge sul fondo chiaro: occhiello e link usano il verde acqua scuro. */
 .acc[data-profilo="corriere"] .acc-occhiello,
 .acc[data-profilo="corriere"] .acc-dimenticata a,
-.acc[data-profilo="corriere"] .acc-fondo a { color: #7a5c00; }
-.acc[data-profilo="corriere"] :focus-visible { outline-color: #7a5c00; }
+.acc[data-profilo="corriere"] .acc-fondo a { color: #0a6b57; }
+.acc[data-profilo="corriere"] :focus-visible { outline-color: #0a6b57; }
 
 /* Pulsante secondario (bianco con il bordo), per «Esci» nella pagina del corriere */
 .acc-btn.acc-btn-secondario { border: 1.5px solid #d6d1c6; background: #fff; color: var(--testo); }

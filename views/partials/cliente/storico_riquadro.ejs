@@ -4,6 +4,7 @@
   // I numeri sono quelli di materialeOrdini: totale = materiale a prezzo del banco IVA inclusa, servizio = quanto già pagato in app per le consegne
   // (fuori dal totale). In fondo due pulsanti affiancati: "Ricevute del mese" (un PDF con le ricevute di pagamento degli ordini del mese; compare
   // solo se ce n'è almeno una, altrimenti il PDF sarebbe vuoto) ed "Esporta elenco" (il CSV).
+  const perChi = diChi ? '&chi=' + diChi.scelta : '';
   const nRicevute = (g.ordini || []).filter(function (o) { return o.ricevuta; }).length;
 %>
 <section class="sm-riquadro" aria-label="Da pagare a <%= g.nome %>">
@@ -24,8 +25,8 @@
   </div>
   <div class="sm-bottoni">
     <% if (nRicevute) { %>
-      <a class="sm-esporta sm-ricevute" href="/storico/ricevute.pdf?mese=<%= encodeURIComponent(m.mese) %>" target="_blank" rel="noopener"><%- iconaScontrino %>Ricevute del mese</a>
+      <a class="sm-esporta sm-ricevute" href="/storico/ricevute.pdf?mese=<%= encodeURIComponent(m.mese) + perChi %>" target="_blank" rel="noopener"><%- iconaScontrino %>Ricevute del mese</a>
     <% } %>
-    <a class="sm-esporta" href="/storico/materiale.csv?mese=<%= encodeURIComponent(m.mese) %>"><%- iconaDownload %>Esporta elenco</a>
+    <a class="sm-esporta" href="/storico/materiale.csv?mese=<%= encodeURIComponent(m.mese) + perChi %>"><%- iconaDownload %>Esporta elenco</a>
   </div>
 </section>

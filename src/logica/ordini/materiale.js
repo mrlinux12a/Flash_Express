@@ -101,26 +101,29 @@ function riepilogoDi(ordini) {
 //  · mese: 'AAAA-MM' o 'tutto'. Default: il mese corrente se ha attività, altrimenti il più recente che ne ha.
 //  · vista: 'ordine' | 'articolo' (cambia solo cosa disegna la vista: i dati ci sono sempre tutti).
 //  · conRicevute: legge quali ordini hanno una ricevuta di pagamento (`ricevuta` su ogni ordine); di default solo per l'installatore.
+//  · ordiniDi: [{ id, nome }], gli account di cui prendere gli ordini al posto del solo `clienteId` (il capo che guarda tutta la ditta): ogni ordine porta in `di` il
+//    nome di chi l'ha fatto e «Riordina» resta solo sui propri. Le richieste senza ordine sono sempre quelle di `clienteId`.
 // Ritorna { mese, vista, mesi, ditte, riepilogo, gruppi: [{ nome, riepilogo, ordini, articoli }], elenco (ordini e richieste chiuse, cronologico), senzaOrdine, vuoto }.
 async function materialeOrdini({
   clienteId, distributorId = null, mese = null, vista = 'ordine',
   hrefOrdine = (id) => '/ordini/' + id, conRichiesteSenzaOrdine = distributorId === null, conRiordina = distributorId === null,
-  conRicevute = distributorId === null, adesso = new Date(),
+  conRicevute = distributorId === null, ordiniDi = null, adesso = new Date(),
 }) {
+  const nomi = ordiniDi ? new Map(ordiniDi.map((p) => [Number(p.id), p.nome])) : null;
   let [ordiniGrezzi, ivaConfig, servizioPct, richiesteSenza, righeRichiesteGrezze] = await Promise.all([
     db
       .prepare(
-        `SELECT o.id, o.creato_il, o.stato, o.consegnato_il, o.distributor_id, o.costo_consegna, o.contributo_raee, o.iva,
+        `SELECT o.id, o.cliente_id, o.creato_il, o.stato, o.consegnato_il, o.distributor_id, o.costo_consegna, o.contributo_raee, o.iva,
                 o.totale_netto, o.totale_finale, o.servizio, o.imponibile_app, o.iva_app, o.da_pagare_app,
                 o.imponibile_banco, o.iva_banco, o.materiale_banco, o.request_id, d.nome AS distributore_nome,
                 r.pagamento_importo, r.pagamento_stato, r.pagamento_metodo, r.pagato_il, r.ordinato_da
            FROM orders o
            LEFT JOIN distributors d ON d.id = o.distributor_id
            LEFT JOIN requests r ON r.id = o.request_id
-          WHERE o.cliente_id = ?${distributorId === null ? '' : ' AND o.distributor_id = ?'}
+          WHERE o.cliente_id = ${nomi ? 'ANY(?::int[])' : '?'}${distributorId === null ? '' : ' AND o.distributor_id = ?'}
           ORDER BY o.id DESC`
       )
-      .all(...(distributorId === null ? [clienteId] : [clienteId, distributorId])),
+      .all(...[nomi ? [...nomi.keys()] : clienteId, ...(distributorId === null ? [] : [distributorId])]),
     pricing.getIvaPct(),
     pricing.getServizioPct(),
     // Le richieste chiuse senza ordine (nessuna risposta, annullate): solo per l'installatore, senza importi, e le loro righe (quantità e nome: le richieste
@@ -190,6 +193,8 @@ async function materialeOrdini({
     const mesePrimo = format.meseRoma(o.creato_il);
     return {
       id: o.id,
+      clienteId: o.cliente_id,
+      di: nomi ? nomi.get(Number(o.cliente_id)) || '' : '',
       meseChiave: mesePrimo.chiave,
       data: dataCompatta(o.creato_il),
       ordinatoDa: o.ordinato_da || '',
@@ -212,7 +217,7 @@ async function materialeOrdini({
       primo: calcolo.righe[0] ? calcolo.righe[0].quantita + '× ' + calcolo.righe[0].nome : '',
       altri: Math.max(0, calcolo.righe.length - 1),
       href: hrefOrdine(o.id),
-      riordinaId: conRiordina && o.consegnato_il ? o.id : null,
+      riordinaId: conRiordina && o.consegnato_il && (!nomi || Number(o.cliente_id) === Number(clienteId)) ? o.id : null,
     };
   });
   const righePerRichiesta = new Map();
@@ -362,20 +367,23 @@ function cella(valore) {
 const numeroCsv = (n) => arrotonda2(n).toFixed(2).replace('.', ',');
 
 // Il CSV del materiale del periodo: ";" come separatore (Excel italiano), BOM UTF-8, una riga per articolo, il servizio pagato sulla
-// prima riga di ogni ordine (così la somma della colonna è giusta), e in fondo i totali. Per il banco e per l'installatore uguale.
+// prima riga di ogni ordine (così la somma della colonna è giusta), e in fondo i totali. Per il banco e per l'installatore uguale; per il capo che
+// guarda tutta la ditta c'è in più, in fondo, la colonna «Ordinato da».
 function csvMateriale(materiale) {
   const colonne = ['Data', 'Ordine', 'Stato', 'Codice', 'Articolo', 'Quantità', 'Prezzo cad. IVA incl.', 'Totale IVA incl.', 'Servizio pagato'];
-  const righe = [colonne.map(cella).join(';')];
   const ordini = materiale.gruppi.flatMap((g) => g.ordini).sort((a, b) => a.id - b.id);
+  const conNomi = ordini.some((o) => o.di);
+  if (conNomi) colonne.push('Ordinato da');
+  const righe = [colonne.map(cella).join(';')];
   for (const o of ordini) {
     o.righe.forEach((r, i) => {
       righe.push([
         o.dataSola, '#' + o.id, o.stato.etichetta, r.codice, r.nome, r.quantita, numeroCsv(r.cad), numeroCsv(r.totale),
-        i === 0 ? numeroCsv(o.servizio) : '',
+        i === 0 ? numeroCsv(o.servizio) : '', ...(conNomi ? [o.di] : []),
       ].map(cella).join(';'));
     });
   }
-  righe.push(['Totale', '', '', '', '', '', '', numeroCsv(materiale.riepilogo.totale), numeroCsv(materiale.riepilogo.servizio)].map(cella).join(';'));
+  righe.push(['Totale', '', '', '', '', '', '', numeroCsv(materiale.riepilogo.totale), numeroCsv(materiale.riepilogo.servizio), ...(conNomi ? [''] : [])].map(cella).join(';'));
   return '﻿' + righe.join('\r\n') + '\r\n';
 }
 

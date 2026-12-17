@@ -48,6 +48,11 @@ async function eliminaAccount(utente) {
       'Hai una richiesta o un ordine ancora in corso. Aspetta che finisca (o che arrivi la consegna) e poi elimina l’account.'
     );
   }
+  // I collaboratori restano senza nessuno che li gestisca: prima il capo li disattiva (docs/account-installatore.md, «Ditte e collaboratori»).
+  const collaboratori = await db.prepare('SELECT COUNT(*) AS n FROM users WHERE account_principale_id = ? AND attivo = 1').get(utente.id);
+  if (Number(collaboratori && collaboratori.n) > 0) {
+    throw new AccountNonEliminabile('La tua ditta ha dei collaboratori attivi. Disattivali dal profilo del sito e poi elimina l’account.');
+  }
 
   // Una password che nessuno può indovinare né digitare: non è un hash bcrypt valido, quindi nessun confronto potrà mai riuscire.
   const passwordInutilizzabile = '!eliminato!' + crypto.randomBytes(24).toString('hex');
@@ -68,6 +73,8 @@ async function eliminaAccount(utente) {
   // Fuori dalla transazione e senza che un guasto la annulli: il telefono non riceve più nulla (il token si cancellerebbe comunque alla prima push).
   await push.rimuoviUtente(utente.id).catch((err) => console.error('[account] telefoni non rimossi:', err.message));
   await require('../notifiche/web_push').rimuoviUtente(utente.id).catch((err) => console.error('[account] browser non rimossi:', err.message));
+  // Le ricerche salvate per l'area admin (fuori dalla transazione: senza la tabella l'eliminazione deve riuscire lo stesso).
+  await require('../catalogo/ricerche').cancellaDiUtente(utente.id);
   return true;
 }
 

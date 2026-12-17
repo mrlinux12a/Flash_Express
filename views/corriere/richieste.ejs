@@ -2,6 +2,7 @@
   // Scheda «Richieste» del corriere (GET /corriere, docs/piano-corrieri-web.md «Fase 2»), come la home dell'app: l'interruttore «Sei disponibile» e le richieste da
   // prendere. La pagina si disegna anche senza la posizione (tempi «—»); lo script (assets/js/16_corriere.js) la chiede al browser e rilegge la parte
   // `data-cor-ricarica` con ?lat=..&lng=.. (`data-cor-con-posizione` dice se questa versione l'aveva già).
+  // Dal 12/12/2026 (stile «Rilievo»): si accetta dalla scheda senza ispezionare, e «Ispeziona» apre i dettagli dentro la scheda (data-cor-dettaglio), non un'altra pagina.
   const nome = String(currentUser.ragione_sociale || '').trim();
   const dataRichiesta = (secondi) => {
     const min = Math.floor((Number(secondi) || 0) / 60);
@@ -9,21 +10,17 @@
   };
 %>
 <%- include('../partials/corriere/inizio', { titolo, scheda }) %>
-  <header class="cor-testa">
-    <div class="cor-occhiello">Ciao <%= nome %></div>
-    <h1 class="cor-titolo">Richieste</h1>
-  </header>
-
-  <section class="cor-scheda-box cor-disponibile" data-cor-disponibile-box>
-    <label class="cor-interruttore">
-      <span class="cor-interruttore-testi">
-        <strong>Sei disponibile</strong>
-        <span data-cor-disponibile-testo><%= elenco.disponibile ? 'Ricevi le richieste di consegna' : 'Sei offline: non ricevi richieste' %></span>
-      </span>
+  <header class="cor-testa cor-testa-riga">
+    <div>
+      <div class="cor-occhiello">Ciao <%= nome %></div>
+      <h1 class="cor-titolo">Richieste</h1>
+    </div>
+    <label class="cor-interruttore" data-cor-disponibile-box>
+      <span data-cor-disponibile-testo><%= elenco.disponibile ? 'Disponibile' : 'Offline' %></span>
       <input type="checkbox" role="switch" data-cor-disponibile <%= elenco.disponibile ? 'checked' : '' %> aria-label="Sei disponibile">
       <span class="cor-interruttore-binario" aria-hidden="true"></span>
     </label>
-  </section>
+  </header>
 
   <div data-cor-ricarica data-cor-con-posizione="<%= conPosizione ? '1' : '0' %>" data-cor-serve-posizione="<%= elenco.disponibile && !elenco.in_corso ? '1' : '0' %>">
     <%# L'avviso della posizione: lo mostra lo script se il browser non la dà (permesso negato, posizione spenta). %>
@@ -63,8 +60,14 @@
         <% elenco.richieste.forEach(function (r) { %>
           <li class="cor-scheda-box cor-richiesta" data-cor-richiesta="<%= r.id %>">
             <div class="cor-richiesta-testa">
-              <span class="cor-etichetta">Nuova · <%= dataRichiesta(r.fa_secondi) %></span>
+              <div>
+                <span class="cor-etichetta">Nuova · <%= dataRichiesta(r.fa_secondi) %></span>
+                <% if (r.tempo_totale_min === null) { %><div class="cor-tempo cor-tempo-ignoto">Tempo da calcolare</div>
+                <% } else { %><div class="cor-tempo"><%= durata(r.tempo_totale_min) %></div><% } %>
+              </div>
+              <% if (r.km_totali !== null) { %><div class="cor-percorso"><strong><%= kmTesto(r.km_totali) %></strong><span>in tutto</span></div><% } %>
             </div>
+            <div class="cor-piega cor-breve"><div>
             <div class="cor-tratta">
               <span class="cor-tratta-icona" aria-hidden="true"><%- iconaNegozio %></span>
               <div>
@@ -73,17 +76,18 @@
               </div>
             </div>
             <div class="cor-tratta">
-              <span class="cor-tratta-icona" aria-hidden="true"><%- iconaDestinazione %></span>
+              <span class="cor-tratta-icona cor-acceso" aria-hidden="true"><%- iconaDestinazione %></span>
               <div>
                 <div class="cor-tratta-titolo"><%= r.consegna.zona || 'Cantiere' %></div>
                 <div class="cor-tratta-sotto">Consegna</div>
               </div>
             </div>
-            <div class="cor-dati">
-              <div class="cor-dato"><span class="cor-dato-icona" aria-hidden="true"><%- iconaTimer %></span><strong><%= durata(r.tempo_totale_min) %></strong><span>tempo totale</span></div>
-              <div class="cor-dato"><span class="cor-dato-icona" aria-hidden="true"><%- iconaMirino %></span><strong><%= kmTesto(r.km_totali) %></strong><span>percorso</span></div>
+            </div></div>
+            <div class="cor-piega cor-esteso"><div id="dettaglio-<%= r.id %>" data-cor-dettaglio></div></div>
+            <div class="cor-azioni">
+              <button type="button" class="cor-btn cor-btn-secondario" data-cor-ispeziona="<%= r.id %>" aria-expanded="false" aria-controls="dettaglio-<%= r.id %>">Ispeziona</button>
+              <button type="button" class="cor-btn" data-cor-accetta="<%= r.id %>">Accetta</button>
             </div>
-            <a class="cor-btn" href="/corriere/richieste/<%= r.id %>">Ispeziona</a>
           </li>
         <% }); %>
       </ul>

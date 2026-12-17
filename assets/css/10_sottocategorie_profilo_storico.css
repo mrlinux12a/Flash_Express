@@ -370,6 +370,13 @@
 .sm-esporta svg { flex: none; font-size: 18px; }
 .sm-esporta:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
+/* Storico del capo di una ditta: di chi sono gli ordini (tutta la ditta, i suoi, un collaboratore). Scorre di lato se i nomi sono tanti. */
+.sm-chi { display: flex; gap: 8px; margin-bottom: 14px; padding: 2px; overflow-x: auto; scrollbar-width: none; }
+.sm-chi a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid #d6d1c6; border-radius: 22px; background: var(--surface); color: var(--testo); font-size: 14px; font-weight: 700; text-decoration: none; }
+.sm-chi a.attiva { border-color: var(--blu); background: var(--blu); color: #fff; }
+.sm-chi a:focus-visible { outline: 2px solid var(--blu); outline-offset: 1px; }
+.sm-di-chi { margin: 0 0 12px; font-size: 15px; }
+
 /* b) selettore Per ordine | Per articolo */
 .sm-vista { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 14px; background: #E7E4DC; border-radius: 14px; }
 .sm-vista a {

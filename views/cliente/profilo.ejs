@@ -162,6 +162,17 @@
           </details>
         </section>
 
+      <%# L'account principale gestisce i suoi collaboratori; un collaboratore vede solo che il suo account è della ditta. %>
+      <section class="an-scheda">
+        <h2 class="an-titolo">Collaboratori</h2>
+        <% if (cliente.account_principale_id) { %>
+          <p class="an-testo">Il tuo account è stato creato da <%= cliente.ragione_sociale %>. Il titolare vede i tuoi ordini; se perdi la password, chiedine una nuova a chi ti ha creato l'account.</p>
+        <% } else { %>
+          <p class="an-testo">Crea un accesso per ogni persona della tua ditta: ognuno fa i suoi ordini, con i dati di fatturazione della ditta, e tu li vedi tutti nello <a href="/storico">Storico ordini</a>.</p>
+          <a class="acc-btn acc-btn-link" href="/profilo/collaboratori">Gestisci i collaboratori</a>
+        <% } %>
+      </section>
+
       <%# Accesso: nome utente e cambio della password (modulo in un <details>: senza JavaScript si apre da sé e con errori resta aperto). Dopo il cambio le altre
           sessioni e l'app dovranno accedere di nuovo (src/logica/account/password_account.js). %>
       <%

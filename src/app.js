@@ -23,6 +23,7 @@ const { leggiCorpo } = require('./middleware/corpo');
 const { dividiHostAdmin } = require('./middleware/admin_host');
 const { controlloOrigine } = require('./middleware/origine');
 const { creaSessione } = require('./middleware/sessione');
+const { primoAccesso } = require('./middleware/primo_accesso');
 const { contestoViste } = require('./middleware/contesto_viste');
 const limiti = require('./middleware/limiti');
 const webhookStripe = require('./routes/webhook_stripe');
@@ -70,6 +71,8 @@ function creaApp() {
   app.use(controlloOrigine);
   // Riconosce chi è collegato (cookie di sessione salvato nel database).
   app.use(creaSessione());
+  // Chi è entrato con una password generata sceglie prima la sua: fino ad allora non si apre altro.
+  app.use(primoAccesso);
   // Un dipendente della squadra vede solo le sue richieste e i suoi ordini.
   app.use(ambitoSquadra);
   // Canale degli eventi in tempo reale: prima del middleware pesante delle viste, perché non ne ha bisogno.

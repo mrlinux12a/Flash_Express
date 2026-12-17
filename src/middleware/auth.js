@@ -26,11 +26,8 @@ function requireRole(ruolo) {
         return rispondiErrore(req, res, 403, { link: '/account', linkTesto: 'Torna all’account' });
       }
     }
-    // L'installatore con la password iniziale (11/12/2026): finché non la cambia, ogni pagina porta al «Profilo», scheda «Accesso». Le chiamate
-    // degli script (POST, /api) passano: la pagina del profilo deve poter funzionare.
-    if (ruolo === 'cliente' && req.session.user.deve_cambiare_password && req.method === 'GET' && !req.path.startsWith('/api') && !/^\/profilo(\/|$)/.test(req.path)) {
-      return res.redirect('/profilo?primo=1#accesso');
-    }
+    // L'installatore con la password iniziale (anagrafiche importate, ditte del pannello admin, collaboratori) lo ferma prima
+    // src/middleware/primo_accesso.js, che lo porta a /primo-accesso: qui non serve un secondo rinvio (al «Profilo» faceva un giro senza fine).
     next();
   };
 }

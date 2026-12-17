@@ -1,0 +1,15 @@
+<%# L'inizio delle pagine dell'area admin per chi non è dentro (accesso, password dimenticata, nuova password): la scheda in rilievo al centro, con due
+    schede «fantasma» dietro e il pulsante del tema. Si chiude con partials/admin/fuori_fine. Le due etichette ai lati sono solo decorazione: niente numeri,
+    perché chi le vede non ha ancora fatto l'accesso. %>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <%- include('testa', { titolo }) %>
+</head>
+<body class="adm adm-fuori">
+<%- include('tema') %>
+<main class="login">
+  <div class="lw">
+    <div class="ghost g1"></div><div class="ghost g2"></div>
+    <div class="lcard">
+      <%- include('marchio', { sotto: 'Area direzione' }) %>

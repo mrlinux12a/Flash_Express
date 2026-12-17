@@ -25,7 +25,7 @@ Richiesta del 10/12/2026: portare sulla web app quello che l'app mobile fa per i
 
 - **La logica non si riscrive**: le pagine web usano `src/logica/corrieri/consegne.js` e `avvisi.js`, le stesse funzioni dell'API `/api/v1/corrieri`.
 - **Si accede con la sessione del sito (cookie), non con il token dell'app.** Le rotte nuove stanno in `src/routes/corriere/` e sono protette da `requireRole('corriere')`. Ci sono le pagine EJS e, sotto `/corriere/api/…`, piccole rotte JSON per le azioni.
-- **I file seguono le convenzioni del progetto**: viste in `views/corriere/`, script in `assets/js/16_corriere.js`, stile in `assets/css/20_corriere.css`, colore giallo `#FFCC00` come nel mobile.
+- **I file seguono le convenzioni del progetto**: viste in `views/corriere/`, script in `assets/js/16_corriere.js`, stile in `assets/css/20_corriere.css`, colore giallo `#FFCC00` come nel mobile (**superato il 12/12/2026**: verde acqua, vedi «Restyling Rilievo»).
 - **Le prove si fanno solo su un database locale `prova_…`**, con un server avviato da una cartella esterna con il suo `.env` ([ambienti.md](ambienti.md), «Prove in locale»). Il `.env` del PC punta alla copia `prova_reale`: per i giri che svuotano il database (`app_corrieri_postgres.test.js`) si usa un altro `prova_…`.
 
 ---
@@ -193,6 +193,22 @@ Fra il deploy e la registrazione del primo corriere, le richieste confermate non
 **Prove:** prova a mano con una posizione simulata nel browser, e un test della rotta di accettazione senza posizione (400 `posizione_mancante`).
 
 **Fatto quando:** senza posizione non si accetta; con la posizione, minuti e km sono giusti e il banco vede l'orario di ritiro.
+
+---
+
+## Restyling Rilievo (12/12/2026)
+
+**Stato: fatto sul PC, solo web app (richiesta esplicita: «fai solo web app, non app mobile»).** L'utente ha scelto fra quattro anteprime lo stile A «Rilievo» in **verde acqua `#17b897`**: schede e pulsanti con spessore, movimento quando succede qualcosa, niente effetti vistosi. Dove le fasi qui sopra dicono altro, vale questa sezione.
+
+- **Si accetta dalla scheda** (`data-cor-accetta`), senza ispezionare (richiesta esplicita).
+- **«Ispeziona» apre i dettagli dentro la scheda, senza cambiare pagina** (richiesta esplicita): il pezzo di HTML arriva da `GET /corriere/api/richieste/:id/dettaglio` (`partials/corriere/dettaglio_richiesta.ejs`). Una scheda aperta alla volta; resta aperta quando l'elenco si rilegge ogni 8 s; si chiude con «Chiudi» o Esc. Se la richiesta sparisce mentre è aperta, un avviso lo dice. La vista `richiesta.ejs` non esiste più: `GET /corriere/richieste/:id` (il link delle notifiche) porta a `/corriere?apri=<id>`, che apre quella scheda; le richieste già prese o scadute danno ancora la pagina 410.
+- **In corso**: la strada col furgone (`partials/corriere/strada.ejs`, solo decorativa) e il cursore «Scorri: materiale ritirato» / «Scorri: consegna fatta». Lo scorrimento completo conferma da solo; a metà torna indietro; col tocco semplice o la tastiera si chiede conferma (`confirm`).
+- **Storico** (richiesta esplicita: più informazioni): consegne raggruppate per giorno con il totale del giorno; toccandone una si vedono orari di accettazione, ritiro e consegna, i due indirizzi, la nota, tempo e stima, km, pezzi, numero dell'ordine e guadagno.
+- **Guadagni** (richiesta esplicita: 2,50 € a consegna): riquadro «Totale guadagnato» nel Profilo con oggi, settimana e mese in ora italiana. Calcolo in `src/logica/corrieri/guadagni.js`, costante `COMPENSO_CONSEGNA`; contano solo le consegne completate. **L'importo non è salvato sull'ordine**: cambiando la costante cambiano anche i totali passati. L'area admin mostra ancora come «compenso» la quota di 5 € (`orders.costo_consegna`): **resta così, scelta esplicita dell'utente del 12/12/2026**, non allinearlo.
+- L'accesso e la registrazione del corriere sul sito usano lo stesso verde acqua (`11_accesso_e_registrazione.css`).
+- **«+1 / +n» sulla voce «Richieste» del menu** (richiesta esplicita, 12/12/2026; la mini card fluttuante fatta prima è stata tolta: «deve comparire semplicemente un +1 sulla card richieste del menu», non rimetterla): un segno rosso (`data-cor-nuove` in `partials/corriere/inizio.ejs`, blocco «Il «+n»» in `16_corriere.js`) su tutte le pagine del corriere tranne l'elenco. Conta le richieste da prendere **non ancora viste nell'elenco**; se un altro ne prende una il numero scende, a zero sparisce, e aprendo «Richieste» si azzera. Si aggiorna con gli eventi (`nuova_richiesta`, `richiesta_presa`) e ogni 8 s da `GET /corriere/api/richieste`; offline o con una consegna in corso il server non dà richieste, quindi non compare. Le richieste già viste stanno in `sessionStorage` (`minuteria.corriere.richieste`). Provato nel browser a 390 e 1200 px col server finto; non su un telefono vero.
+- Movimento spento con `prefers-reduced-motion`.
+- **Prove**: `test/sito/corriere_area.test.js`, `test/corrieri/app_corrieri_postgres.test.js` (storico e guadagni) su `prova_fase0`, e a mano nel browser a 360, 390 e 1200 px col giro completo, posizione simulata. Da provare su un telefono vero.
 
 ---
 

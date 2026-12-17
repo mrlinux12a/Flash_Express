@@ -2,7 +2,8 @@
 // Profilo). Risponde SOLO sull'indirizzo admin (ADMIN_HOST): altrove questo gruppo di rotte non c'è e la richiesta passa al sito (che per /admin risponde 404,
 // vedi src/middleware/admin_host.js). Montato per primo, così sull'indirizzo admin il suo /login vince su quello del sito.
 // Fase 1 (11/12/2026): accesso con il ruolo `admin`, cambio della password obbligatorio al primo accesso, zona utente, scheletro delle pagine.
-// Fase 2 (11/12/2026): i numeri delle quattro zone in JSON su /admin/api/… (src/logica/admin/). Le pagine che li disegnano arrivano con la fase 3.
+// Fase 2 (11/12/2026): i numeri delle quattro zone in JSON su /admin/api/… (src/logica/admin/).
+// Fase 3 (11/12/2026): le pagine col disegno di Claude Design; i numeri li disegna public/admin.js leggendo quei JSON, ogni 30 s.
 const { creaRouter } = require('../base');
 const { requireRole } = require('../../middleware/auth');
 const { eHostAdmin } = require('../../middleware/admin_host');
@@ -14,6 +15,8 @@ const recuperoPassword = require('../../logica/account/recupero_password');
 const { avviaSessione } = require('../../logica/account/sessione_utente');
 const { accessoBloccato, registraAccessoFallito, accessoRiuscito, recuperoBloccato, registraRecupero } = require('../../logica/account/limite_login');
 const accountAdmin = require('../../logica/admin/account');
+const ditte = require('../../logica/account/ditte');
+const anagrafiche = require('../../logica/account/anagrafiche');
 const periodoAdmin = require('../../logica/admin/periodo');
 const ordiniAdmin = require('../../logica/admin/ordini');
 const articoliAdmin = require('../../logica/admin/articoli');
@@ -24,43 +27,14 @@ const corrieriAdmin = require('../../logica/admin/corrieri');
 const router = creaRouter();
 const RUOLI_ADMIN = [accountAdmin.RUOLO_ADMIN];
 
-// Le quattro zone del menu, nell'ordine. `blocchi`: cosa ci sarà, per ora solo il titolo e una riga di spiegazione (i numeri sono già su /admin/api/…, le pagine
-// che li disegnano arrivano con la fase 3).
-const ZONE = {
-  generale: {
-    href: '/admin', titolo: 'Generale', sottotitolo: 'Ordini e articoli di tutto il servizio',
-    blocchi: [
-      ['Ordini inviati', 'Tutti, anche quelli non andati a buon fine, divisi per esito.'],
-      ['Tempo di consegna', 'Per ogni ordine e in media, per giorno e per ora (gli ordini non accettati non contano).'],
-      ['Dove si perde tempo', 'Banco accetta → corriere accetta → ritiro → consegna.'],
-      ['Adesso', 'Gli ordini in corso in questo momento.'],
-      ['Articoli più venduti', 'Per quantità e per fatturato, per marchio e per categoria.'],
-    ],
-  },
-  idraulici: {
-    href: '/admin/idraulici', titolo: 'Idraulici', sottotitolo: 'Le ditte iscritte e i loro account',
-    blocchi: [
-      ['Ditte', 'Raggruppate per partita IVA: ordini, spesa, ultimo ordine, account.'],
-      ['Account', 'Ogni account della ditta con i suoi numeri.'],
-      ['Articoli più ordinati', 'Per ditta e per account.'],
-    ],
-  },
-  banco: {
-    href: '/admin/banco', titolo: 'Banco', sottotitolo: 'Le filiali e chi risponde',
-    blocchi: [
-      ['Tempo medio di accettazione', 'Per ditta, filiale e dipendente.'],
-      ['Rifiuti e scadute', 'Le richieste che il banco non ha preso.'],
-      ['Tempo di preparazione', 'Dalla conferma al ritiro del corriere.'],
-    ],
-  },
-  corrieri: {
-    href: '/admin/corrieri', titolo: 'Corrieri', sottotitolo: 'Chi consegna e quanto ci mette',
-    blocchi: [
-      ['Adesso', 'Corrieri disponibili e consegne in corso.'],
-      ['Per corriere', 'Consegne, tempi di ogni fase, km, compenso.'],
-      ['Stima contro realtà', 'I minuti promessi e quelli effettivi.'],
-    ],
-  },
+// Le pagine del menu, nell'ordine (disegno «Sobrio 3D», docs/design-admin/README.md): `gruppo` è il titoletto sopra le voci, `tasto` il tasto da 1 a 5 che ci porta.
+// La zona «Generale» del piano è divisa in due pagine, Ordini e Articoli; la pagina di una ditta sta sotto Idraulici.
+const PAGINE = {
+  ordini: { href: '/admin', titolo: 'Ordini', gruppo: 'Generale', tasto: 1 },
+  articoli: { href: '/admin/articoli', titolo: 'Articoli', gruppo: 'Generale', tasto: 2 },
+  idraulici: { href: '/admin/idraulici', titolo: 'Idraulici', gruppo: 'Persone', tasto: 3 },
+  banco: { href: '/admin/banco', titolo: 'Banco', gruppo: 'Persone', tasto: 4 },
+  corrieri: { href: '/admin/corrieri', titolo: 'Corrieri', gruppo: 'Persone', tasto: 5 },
 };
 
 // Questo gruppo vale solo sull'indirizzo admin: altrove si salta tutto (next('router')).
@@ -206,9 +180,27 @@ router.get('/admin/api/articoli', datiZona((periodo) => articoliAdmin.riepilogo(
 router.get('/admin/api/idraulici', datiZona((periodo, req) => idrauliciAdmin.riepilogo(periodo, idrauliciAdmin.leggiGiorniFermi(req.query.fermi_giorni))));
 // Idraulici · una ditta (P.IVA pulita, o «privati» per gli account senza): i suoi account e gli articoli più ordinati. 404 se non c'è.
 router.get('/admin/api/idraulici/:ditta', async (req, res) => {
-  const chiave = req.params.ditta === idrauliciAdmin.CHIAVE_PRIVATI ? idrauliciAdmin.CHIAVE_PRIVATI : idrauliciAdmin.pivaPulita(req.params.ditta);
+  const chiave = chiaveDitta(req.params.ditta);
   const dati = chiave ? await idrauliciAdmin.ditta(chiave, periodoAdmin.leggiPeriodo(req.query)) : null;
   if (!dati) return res.status(404).json({ ok: false, errore: 'Ditta non trovata.' });
+  res.json(dati);
+});
+// Idraulici · ricerche nel catalogo: di tutti, di una ditta (?ditta=<P.IVA> o privati) o di un account (?account=<id>), con le parole più cercate, quelle senza
+// risultato e le ultime 500. 404 se la ditta o l'account non ci sono.
+router.get('/admin/api/ricerche', async (req, res) => {
+  const periodo = periodoAdmin.leggiPeriodo(req.query);
+  let filtro = {};
+  if (req.query.account !== undefined) {
+    const id = Number(req.query.account);
+    if (!Number.isInteger(id) || id <= 0) return res.status(404).json({ ok: false, errore: 'Account non trovato.' });
+    filtro = { account: id };
+  } else if (req.query.ditta !== undefined) {
+    const chiave = chiaveDitta(req.query.ditta);
+    if (!chiave) return res.status(404).json({ ok: false, errore: 'Ditta non trovata.' });
+    filtro = { ditta: chiave };
+  }
+  const dati = await idrauliciAdmin.ricerche(periodo, filtro);
+  if (!dati) return res.status(404).json({ ok: false, errore: filtro.account ? 'Account non trovato.' : 'Ditta non trovata.' });
   res.json(dati);
 });
 // Banco: tempi di accettazione e preparazione, rifiuti e scadute, per ditta, filiale, dipendente e fascia oraria.
@@ -228,27 +220,108 @@ router.use('/admin', (req, res, next) => {
   next();
 });
 
-// Disegna una delle quattro zone (per ora lo scheletro: titolo e riquadri di quello che arriverà con la fase 3).
-function paginaZona(chiave) {
-  return (req, res) => res.render('admin/zona', { titolo: ZONE[chiave].titolo + ' · Admin', zone: ZONE, attiva: chiave, zona: ZONE[chiave] });
+// Le briciole sopra il titolo (testo già sicuro: solo nomi fissi).
+const CRUMB = {
+  ordini: 'Generale', articoli: 'Generale', idraulici: 'Persone', banco: 'Persone', corrieri: 'Persone',
+  ditta: '<a href="/admin/idraulici">Idraulici</a> › Ditta', profilo: 'Account',
+};
+
+// Disegna una pagina di dati: la struttura, il menu e il periodo scelto nell'indirizzo; i numeri li carica public/admin.js. `extra`: la chiave della ditta.
+function paginaDati(pagina, extra = {}) {
+  return (req, res) => {
+    const attiva = pagina === 'ditta' ? 'idraulici' : pagina;
+    const titoloPagina = pagina === 'ditta' ? 'Ditta' : PAGINE[pagina].titolo;
+    res.render('admin/zona', {
+      titolo: titoloPagina + ' · Admin', pagine: PAGINE, attiva, pagina, crumb: CRUMB[pagina], titoloPagina,
+      periodo: periodoAdmin.leggiPeriodo(req.query), ditta: extra.ditta ? extra.ditta(req) : null,
+    });
+  };
 }
 
-// Zona «Generale»: ordini e articoli.
-router.get('/admin', paginaZona('generale'));
-// Zona «Idraulici»: le ditte iscritte (per partita IVA) e i loro account.
-router.get('/admin/idraulici', paginaZona('idraulici'));
-// Zona «Banco»: tempi di accettazione e preparazione delle filiali.
-router.get('/admin/banco', paginaZona('banco'));
-// Zona «Corrieri»: chi consegna e i suoi tempi.
-router.get('/admin/corrieri', paginaZona('corrieri'));
+// La chiave di una ditta nell'indirizzo: P.IVA pulita, «privati» per gli account senza, null se non è né l'una né l'altra.
+function chiaveDitta(testo) {
+  return testo === idrauliciAdmin.CHIAVE_PRIVATI ? idrauliciAdmin.CHIAVE_PRIVATI : idrauliciAdmin.pivaPulita(testo);
+}
+
+// Generale · Ordini (la prima pagina): adesso, invii per esito, tempi, grafici, soldi, elenco degli ordini.
+router.get('/admin', paginaDati('ordini'));
+// Generale · Articoli: più venduti, per marchio e categoria, mancanti, comprati insieme.
+router.get('/admin/articoli', paginaDati('articoli'));
+// Idraulici: le ditte iscritte (per partita IVA), nuovi iscritti, chi è fermo, le ricerche nel catalogo.
+router.get('/admin/idraulici', paginaDati('idraulici'));
+// Una ditta: i suoi account, gli articoli e le ricerche. Una chiave che non può essere una ditta dà 404 subito; una che non c'è lo dice la pagina.
+router.get('/admin/idraulici/:ditta', (req, res, next) => {
+  if (!chiaveDitta(req.params.ditta)) return next();
+  paginaDati('ditta', { ditta: (r) => chiaveDitta(r.params.ditta) })(req, res);
+});
+// ---------- Registrare una ditta e ridare una password ----------
+// Le sole pagine admin che scrivono dati degli installatori (src/logica/account/ditte.js). La password generata si vede solo nella risposta al modulo.
+
+// Disegna «Registra ditta»: il modulo (vuoto o con gli errori per campo) oppure, a cose fatte, l'accesso da consegnare.
+function paginaNuovaDitta(res, { stato = 200, dati = {}, errori = [], credenziali = null } = {}) {
+  const perCampo = {};
+  for (const e of errori) for (const c of e.campi) perCampo[c] = perCampo[c] ? perCampo[c] + ' ' + e.testo : e.testo;
+  res.status(stato).render('admin/nuova_ditta', {
+    titolo: 'Registra ditta · Admin', pagine: PAGINE, attiva: 'idraulici', crumb: '<a href="/admin/idraulici">Idraulici</a> › Nuova',
+    titoloPagina: credenziali ? 'Ditta registrata' : 'Registra ditta', tipi: anagrafiche.TIPI_SOGGETTO, dati, errori: perCampo, credenziali,
+  });
+}
+
+// Il modulo per registrare una ditta.
+router.get('/admin/nuova-ditta', (req, res) => paginaNuovaDitta(res));
+
+// Registra la ditta con gli stessi controlli del sito e mostra l'accesso del suo account principale.
+router.post('/admin/nuova-ditta', async (req, res) => {
+  const dati = req.body && typeof req.body === 'object' ? req.body : {};
+  const esito = await ditte.registraDitta(dati);
+  if (esito.errori) return paginaNuovaDitta(res, { stato: 400, dati, errori: esito.errori });
+  console.log(`[admin] ${req.session.user.username} ha registrato la ditta #${esito.cliente.id}`);
+  paginaNuovaDitta(res, { credenziali: { nome: esito.cliente.ragione_sociale, username: esito.cliente.username, password: esito.password } });
+});
+
+// Disegna «Nuova password» di un account installatore: la conferma o, a cose fatte, l'accesso da consegnare.
+function paginaNuovaPassword(res, account, credenziali = null) {
+  res.render('admin/nuova_password', {
+    titolo: 'Nuova password · Admin', pagine: PAGINE, attiva: 'idraulici', crumb: CRUMB.ditta, titoloPagina: 'Nuova password', account, credenziali,
+    ritorno: '/admin/idraulici/' + (idrauliciAdmin.pivaPulita(account.partita_iva) || idrauliciAdmin.CHIAVE_PRIVATI),
+  });
+}
+
+// L'account installatore attivo dell'indirizzo, o null.
+async function installatoreAttivo(id) {
+  const u = await utenti.clientePerId(id);
+  return u && Number(u.attivo) === 1 ? u : null;
+}
+
+// Chiede conferma prima di cambiare la password.
+router.get('/admin/account/:id/password', async (req, res, next) => {
+  const account = await installatoreAttivo(req.params.id);
+  return account ? paginaNuovaPassword(res, account) : next();
+});
+
+// Genera la password nuova e la mostra.
+router.post('/admin/account/:id/password', async (req, res, next) => {
+  const account = await installatoreAttivo(req.params.id);
+  if (!account) return next();
+  const esito = await ditte.nuovaPassword(account);
+  console.log(`[admin] ${req.session.user.username} ha dato una password nuova all'account #${account.id}`);
+  paginaNuovaPassword(res, account, { ...esito, nome: account.referente || account.ragione_sociale });
+});
+
+// Banco: tempi di accettazione e preparazione delle filiali.
+router.get('/admin/banco', paginaDati('banco'));
+// Corrieri: chi consegna e i suoi tempi.
+router.get('/admin/corrieri', paginaDati('corrieri'));
 
 // Disegna il Profilo del titolare: nome utente, email, cambio della password (aperto e obbligatorio se la password è ancora quella iniziale).
 async function paginaProfilo(req, res, extra = {}) {
   const dati = await accountAdmin.profilo(req.session.user.id);
   res.status(extra.stato || 200).render('admin/profilo', {
     titolo: 'Profilo · Admin',
-    zone: ZONE,
+    pagine: PAGINE,
     attiva: 'profilo',
+    crumb: CRUMB.profilo,
+    titoloPagina: 'Profilo',
     profilo: dati || { username: req.session.user.username, email: '' },
     obbligatoria: !!req.session.user.deve_cambiare_password,
     erroriPassword: extra.erroriPassword || {},

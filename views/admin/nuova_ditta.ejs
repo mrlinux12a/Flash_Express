@@ -1,0 +1,48 @@
+<%
+  // «Registra ditta» (GET/POST /admin/nuova-ditta): gli stessi dati della registrazione del sito, la password la genera il programma. Con `credenziali` la ditta è
+  // stata registrata e la pagina mostra l'accesso da consegnare. `errori`: { campo: testo }.
+  const v = (campo) => (typeof dati[campo] === 'string' ? dati[campo] : '');
+  const campo = (id, etichetta, extra) => Object.assign({ id: id, etichetta: etichetta, valore: v(id), errore: errori[id], tipo: 'text', nota: '', attributi: {} }, extra || {});
+%>
+<%- include('../partials/admin/inizio', { titolo, pagine, attiva, crumb, titoloPagina }) %>
+    <div class="pg stack profilo">
+      <div><a class="bk" href="/admin/idraulici">‹ Idraulici</a></div>
+      <% if (credenziali) { %>
+        <%- include('../partials/admin/credenziali', { credenziali }) %>
+        <div><a class="btn" href="/admin/nuova-ditta">Registra un'altra ditta</a></div>
+      <% } else { %>
+        <% if (Object.keys(errori).length) { %><p class="msg bad" role="alert">Controlla i campi segnati in rosso.</p><% } %>
+        <form method="POST" action="/admin/nuova-ditta" novalidate>
+          <div class="row">
+            <section class="card modulo">
+              <h2>La ditta</h2>
+              <div class="fld<%= errori.tipo_soggetto ? ' sbagliato' : '' %>">
+                <label for="tipo_soggetto">Forma giuridica</label>
+                <select class="in" id="tipo_soggetto" name="tipo_soggetto"><% Object.keys(tipi).forEach(function (k) { %><option value="<%= k %>"<%= v('tipo_soggetto') === k ? ' selected' : '' %>><%= tipi[k] %></option><% }); %></select>
+                <% if (errori.tipo_soggetto) { %><p class="err"><%= errori.tipo_soggetto %></p><% } %>
+              </div>
+              <%- include('../partials/admin/campo', campo('ragione_sociale', 'Ragione sociale', { attributi: { maxlength: 200, required: true } })) %>
+              <%- include('../partials/admin/campo', campo('referente', 'Referente', { nota: 'Facoltativo: nome e cognome del capo.', attributi: { maxlength: 200 } })) %>
+              <%- include('../partials/admin/campo', campo('email', 'Email', { tipo: 'email', attributi: { maxlength: 200, required: true } })) %>
+              <%- include('../partials/admin/campo', campo('telefono', 'Telefono', { tipo: 'tel', attributi: { maxlength: 200, required: true } })) %>
+            </section>
+            <section class="card modulo">
+              <h2>Dati di fatturazione</h2>
+              <%- include('../partials/admin/campo', campo('partita_iva', 'Partita IVA', { attributi: { inputmode: 'numeric', maxlength: 20, placeholder: '11 cifre', required: true } })) %>
+              <%- include('../partials/admin/campo', campo('codice_fiscale', 'Codice fiscale', { nota: 'Facoltativo, se diverso dalla partita IVA.', attributi: { maxlength: 20 } })) %>
+              <%- include('../partials/admin/campo', campo('indirizzo', 'Sede legale', { attributi: { maxlength: 200, placeholder: 'Via e numero civico', required: true } })) %>
+              <%- include('../partials/admin/campo', campo('cap', 'CAP', { attributi: { inputmode: 'numeric', maxlength: 5, required: true } })) %>
+              <%- include('../partials/admin/campo', campo('citta', 'Città', { attributi: { maxlength: 200, required: true } })) %>
+              <%- include('../partials/admin/campo', campo('provincia', 'Provincia', { attributi: { maxlength: 2, placeholder: 'GE', required: true } })) %>
+              <%- include('../partials/admin/campo', campo('sdi_pec', 'Codice SDI o PEC', { nota: 'Facoltativo: per la fattura elettronica.', attributi: { maxlength: 200 } })) %>
+            </section>
+          </div>
+          <section class="card modulo">
+            <h2>Account principale</h2>
+            <%- include('../partials/admin/campo', campo('username', 'Nome utente', { nota: 'Tutto attaccato: lettere, numeri, punto o trattino. La password la generiamo noi e la vedi dopo aver registrato.', attributi: { maxlength: 30, autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', required: true } })) %>
+            <button class="btn" type="submit" style="align-self:flex-start">Registra la ditta</button>
+          </section>
+        </form>
+      <% } %>
+    </div>
+<%- include('../partials/admin/fine') %>

@@ -1,0 +1,9 @@
+<%# La strada in prospettiva col furgone (schede «In corso»), solo decorativa. `fase`: 1 verso il banco, 2 verso il cantiere. Stile in assets/css/23_corriere.css. %>
+<div class="cor-strada cor-strada-<%= fase %>" aria-hidden="true">
+  <div class="cor-strada-asfalto"></div>
+  <span class="cor-strada-segno cor-strada-banco"><%- iconaNegozio %></span>
+  <% if (fase === 2) { %><span class="cor-strada-segno cor-strada-cantiere"><%- iconaDestinazione %></span><% } %>
+  <div class="cor-strada-furgone">
+    <svg viewBox="0 0 104 62"><path class="f-tetto" d="M4 12L12 4H68L64 12Z"/><path class="f-cabina" d="M64 12L68 4L88 8L100 28V46H64Z"/><path d="M70 15H84L93 29H70Z" fill="#cfe9f4"/><rect class="f-cassa" x="4" y="12" width="60" height="38" rx="3"/><path d="M4 44H100V50H4Z" fill="#22252a"/><g fill="#15171a"><circle cx="22" cy="50" r="9"/><circle cx="82" cy="50" r="9"/></g><g fill="#c9cdd2"><circle cx="22" cy="50" r="4"/><circle cx="82" cy="50" r="4"/></g></svg>
+  </div>
+</div>

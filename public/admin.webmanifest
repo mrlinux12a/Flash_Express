@@ -1,0 +1,18 @@
+{
+  "id": "/admin",
+  "name": "Flash Delivery · Direzione",
+  "short_name": "FD Direzione",
+  "description": "Area direzione di Flash Delivery.",
+  "lang": "it",
+  "dir": "ltr",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#eaeef4",
+  "theme_color": "#eaeef4",
+  "icons": [
+    { "src": "/icons/icona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icona-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

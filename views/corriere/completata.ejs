@@ -5,9 +5,10 @@
 %>
 <%- include('../partials/corriere/inizio', { titolo, scheda }) %>
   <section class="cor-completata">
-    <span class="cor-completata-icona" aria-hidden="true"><%- iconaSpunta %></span>
+    <div class="cor-cubo" aria-hidden="true"><i><%- iconaSpunta %></i><i></i><i></i></div>
     <h1 class="cor-titolo">Consegna completata</h1>
     <p class="cor-fase-sotto">Ordine <%= r.codice %> consegnato. Ottimo lavoro!</p>
+    <p class="cor-guadagno-fatto">+ € <%= euro(guadagno) %></p>
   </section>
 
   <section class="cor-scheda-box">

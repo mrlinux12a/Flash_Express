@@ -1,0 +1,34 @@
+<%
+  // Il dettaglio di una richiesta dentro la sua scheda (GET /corriere/api/richieste/:id/dettaglio, lo chiede «Ispeziona» in assets/js/16_corriere.js): il viaggio in
+  // due tratti lunghi quanto i loro minuti, poi ritiro e consegna con indirizzo, orari, persona, nota e il link a Maps di ognuno.
+  const b = richiesta.banco;
+  const c = richiesta.cantiere;
+  const ditta = b.filiale ? b.ditta + ' · ' + b.filiale : b.ditta;
+  const m1 = richiesta.alla_sede ? Math.max(1, richiesta.alla_sede.minuti) : null;
+  const m2 = Math.max(1, Number(richiesta.al_cantiere.minuti) || 1);
+%>
+<div class="cor-det">
+  <div class="cor-viaggio" aria-hidden="true">
+    <div class="cor-viaggio-tratto cor-viaggio-a" style="flex-grow:<%= m1 || m2 %>"><span><%= durata(m1) %></span></div>
+    <span class="cor-viaggio-tappa"><%- iconaNegozio %></span>
+    <div class="cor-viaggio-tratto cor-viaggio-b" style="flex-grow:<%= m2 %>"><span><%= durata(richiesta.al_cantiere.minuti) %></span></div>
+    <span class="cor-viaggio-tappa cor-viaggio-fine"><%- iconaDestinazione %></span>
+  </div>
+
+  <section class="cor-det-tappa">
+    <div class="cor-det-testa"><span>Ritiro al banco</span><strong><%= richiesta.alla_sede ? durata(richiesta.alla_sede.minuti) + ' · ' + kmTesto(richiesta.alla_sede.km) : '—' %></strong></div>
+    <h3><%= ditta %></h3>
+    <p><%= b.indirizzo %></p>
+    <% if (b.orari) { %><p class="cor-det-riga"><span aria-hidden="true"><%- iconaOrario %></span><%= b.orari.testo %></p><% } %>
+    <a class="cor-det-mappa" href="<%= richiesta.mappe.al_banco %>" target="_blank" rel="noopener"><span aria-hidden="true"><%- iconaPosizione %></span>Strada fino al banco</a>
+  </section>
+
+  <section class="cor-det-tappa">
+    <div class="cor-det-testa"><span>Consegna in cantiere</span><strong><%= durata(richiesta.al_cantiere.minuti) %> · <%= kmTesto(richiesta.al_cantiere.km) %></strong></div>
+    <h3><%= c.installatore || c.zona || 'Cantiere' %></h3>
+    <p><%= c.indirizzo %></p>
+    <% if (c.note_consegna) { %><p class="cor-det-nota cor-nota-consegna"><span aria-hidden="true"><%- iconaPosizione %></span><span><strong>Note di consegna:</strong> <%= c.note_consegna %></span></p><% } %>
+    <% if (c.note) { %><p class="cor-det-nota"><span aria-hidden="true"><%- iconaNota %></span><%= c.note %></p><% } %>
+    <a class="cor-det-mappa" href="<%= richiesta.mappe.al_cantiere %>" target="_blank" rel="noopener"><span aria-hidden="true"><%- iconaPosizione %></span>Strada dal banco al cantiere</a>
+  </section>
+</div>

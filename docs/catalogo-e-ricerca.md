@@ -59,5 +59,6 @@ Niente colonna "materiale", `misura` vuota: tutto estratto da `nome`.
 - **Ancora lente** (non toccate, stesso costo di prima): ricerche in pollici (`3/4"`) con l'equivalenza in mm, che fanno una regex su tutti i nomi; e "diametro N" / "N mm"
   come due parole separate (non una misura).
 - Marchio e categoria si cercano dallo **slug**, non dalla tabella `brands` (vuota).
+- **Ogni ricerca dell'installatore si salva** (dall'11/12/2026, sito e app) per l'area admin dei titolari: `src/logica/catalogo/ricerche.js`, tabella `ricerche`, una riga per ricerca anche mentre si scrive. Il salvataggio non si aspetta e non può far fallire la ricerca. Vedi «Ricerche degli idraulici» in [piano-admin.md](piano-admin.md).
 - **Niente chip di filtro cliccabili** (rimossi da /cerca e /categoria su richiesta esplicita,
   non riproporli): solo ricerca testuale libera.

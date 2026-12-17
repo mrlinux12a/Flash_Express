@@ -4,6 +4,7 @@ const whatsapp = require('../whatsapp/whatsapp');
 const pagamenti = require('../pagamenti/pagamenti');
 const orari = require('./orari');
 const zoneFiliali = require('./zone_filiali');
+const bancoVicino = require('./banco_vicino');
 const modalita = require('./modalita_corrieri');
 const format = require('../../comune/format');
 
@@ -139,7 +140,8 @@ async function secondiRimasti(richiesta) {
 
 // ---------- Distributori candidati ----------
 
-// Tutti i distributori attivi registrati che stanno ricevendo adesso: ogni richiesta dell'installatore arriva a tutti. Il banco non può più
+// Tutti i distributori attivi registrati che stanno ricevendo adesso (fra le filiali di una ditta, creaRichiesta tiene poi solo la più vicina al
+// cantiere: banco_vicino.js). Il banco non può più
 // mettere in pausa la ricezione (la colonna distributors.ricezione_attiva esiste ancora ma non si legge più), ma può impostare i suoi ORARI
 // (pagina "Anagrafica del banco", src/logica/ordini/orari.js): fuori orario, ora di Roma, le richieste non arrivano. Senza orari è sempre aperto.
 async function distributoriCandidati(productIds, zona, clienteId = null, quando = new Date()) {
@@ -207,6 +209,10 @@ async function creaRichiesta(
       candidati = zona.candidati;
     }
   }
+
+  // Il banco più vicino al cantiere (15/12/2026, docs/ditte-e-filiali.md): delle filiali aperte di una ditta resta solo la più vicina alla posizione
+  // mandata con l'invio. Se le posizioni non bastano a scegliere (nessuna posizione, filiali nello stesso punto) partono tutte, come prima.
+  candidati = await bancoVicino.piuViciniAlCantiere(candidati, cliente);
 
   // Assicura che ogni prodotto della richiesta abbia un listino per ogni distributore
   // candidato: così il calcolo prezzo non sparisce anche se l'import non ha popolato

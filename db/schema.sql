@@ -746,9 +746,11 @@ ALTER TABLE whatsapp_messaggi ADD COLUMN IF NOT EXISTS segreto_sondaggio TEXT;
 -- `distributor_id` per i dipendenti di un banco); NULL = nessun supervisore. `corriere_id` dice QUALE corriere (account dell'app) ha preso la consegna, accanto
 -- a `corriere_nome` (il nome scritto nel gruppo WhatsApp, che resta): sta sulla risposta del banco quando il corriere "prende" e passa all'ordine quando nasce.
 -- NULL = consegna presa su WhatsApp o di prima. Nessun dato esistente cambia. Il blocco si puo' rilanciare.
+-- 'admin' c'e' anche qui (17/12/2026): il blocco si rilancia (scripts/db/aggiorna_database_vps.js) anche su un database che ha gia' gli account admin del
+-- blocco «Area admin dei titolari» qui sotto, e senza 'admin' il vincolo rimesso qui fallirebbe su quelle righe.
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_ruolo_check;
 ALTER TABLE users ADD CONSTRAINT users_ruolo_check
-  CHECK (ruolo IN ('cliente', 'agente', 'distributore', 'corriere', 'supervisore_corrieri'));
+  CHECK (ruolo IN ('cliente', 'agente', 'distributore', 'corriere', 'supervisore_corrieri', 'admin'));
 ALTER TABLE users ADD COLUMN IF NOT EXISTS supervisore_id INTEGER REFERENCES users(id);
 CREATE INDEX IF NOT EXISTS idx_users_supervisore ON users(supervisore_id) WHERE supervisore_id IS NOT NULL;
 ALTER TABLE request_responses ADD COLUMN IF NOT EXISTS corriere_id INTEGER REFERENCES users(id);
@@ -823,3 +825,34 @@ ALTER TABLE IF EXISTS iscrizioni_push ADD COLUMN IF NOT EXISTS membro_id INTEGER
 
 -- Nome del dipendente nella sua app (12/12/2026): il dipendente può scriversi il nome come vuole; al titolare (e sugli ordini) resta quello di `nome` e `cognome`. Si puo' rilanciare.
 ALTER TABLE membri_squadra ADD COLUMN IF NOT EXISTS nome_mio TEXT;
+
+-- Ricerche degli idraulici (11/12/2026, docs/piano-admin.md «Ricerche degli idraulici»)
+-- Ogni ricerca nel catalogo di un installatore (sito: ricerca mentre si scrive, pagina /cerca, ricerca dentro una categoria o un marchio; app: /api/v1/cerca),
+-- perche' i titolari vedano nell'area admin cosa ha cercato ognuno e cosa non si trova. Mentre si scrive il sito chiede i risultati a ogni pausa ("valv",
+-- "valvol", "valvola"): per non avere una riga per lettera, una ricerca che allunga o accorcia l'ULTIMA dello stesso utente (stessa origine e stesso ambito,
+-- entro 60 secondi) aggiorna quella riga invece di aggiungerne una (src/logica/catalogo/ricerche.js). `testo`: quello scritto (al massimo 100 caratteri),
+-- `risultati`: quante schede ha trovato (0 = niente), `troncato` 1 = erano piu' di quelle mostrate, `categoria`/`sottocategoria`/`marchio`: gli slug della
+-- pagina in cui si cercava (NULL = ricerca in tutto il catalogo), `origine`: 'sito' o 'app'. Si cancellano con l'eliminazione dell'account. Senza questa
+-- tabella la ricerca funziona come prima e non si salva niente (il server lo scrive una volta nel log). Il blocco si puo' rilanciare.
+CREATE TABLE IF NOT EXISTS ricerche (
+  id SERIAL PRIMARY KEY,
+  utente_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  testo TEXT NOT NULL,
+  risultati INTEGER NOT NULL DEFAULT 0,
+  troncato INTEGER NOT NULL DEFAULT 0,
+  categoria TEXT,
+  sottocategoria TEXT,
+  marchio TEXT,
+  origine TEXT NOT NULL DEFAULT 'sito' CHECK (origine IN ('sito', 'app')),
+  creato_il TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  aggiornato_il TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_ricerche_utente ON ricerche(utente_id, id);
+CREATE INDEX IF NOT EXISTS idx_ricerche_creato ON ricerche(creato_il);
+
+-- Ditte e collaboratori (12/12/2026, docs/account-installatore.md «Ditte e collaboratori»)
+-- L'account principale di una ditta di idraulici crea gli account dei suoi collaboratori. Un collaboratore e' un `cliente` come gli altri, con i dati fiscali
+-- copiati dalla ditta e `account_principale_id` = l'account di chi l'ha creato; NULL = account principale (tutti quelli che esistono gia'). Chi entra con una
+-- password generata ha `deve_cambiare_password` = 1 (la colonna e' del blocco «Area admin dei titolari»). Nessun dato esistente cambia. Il blocco si puo' rilanciare.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS account_principale_id INTEGER REFERENCES users(id);
+CREATE INDEX IF NOT EXISTS idx_users_account_principale ON users(account_principale_id) WHERE account_principale_id IS NOT NULL;

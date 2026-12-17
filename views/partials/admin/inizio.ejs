@@ -1,7 +1,16 @@
 <%
-  // L'inizio di ogni pagina interna dell'area admin: il menu delle quattro zone più il Profilo (a sinistra sul computer, in alto sul telefono) e l'apertura di
-  // <main>. Si chiude con partials/admin/fine. `zone` e `attiva` arrivano dalla rotta (src/routes/admin/index.js).
-  const icone = { generale: iconaHome, idraulici: iconaClienti, banco: iconaNegozio, corrieri: iconaFurgone };
+  // L'inizio di ogni pagina interna dell'area admin (disegno «Sobrio 3D», docs/design-admin/): il menu staccato dal bordo (a sinistra sul computer, una barra
+  // in alto sul telefono) con «Cerca e vai», le pagine, il tema, il Profilo e Esci; poi la testata della pagina con, se `conFiltro`, il periodo e «Escludi
+  // ordini di prova». Si chiude con partials/admin/fine. `pagine`, `attiva`, `crumb`, `titoloPagina`, `periodo` arrivano dalla rotta (src/routes/admin/index.js).
+  const gruppi = [];
+  Object.keys(pagine).forEach(function (chiave) {
+    const p = pagine[chiave];
+    let g = gruppi.find(function (x) { return x.nome === p.gruppo; });
+    if (!g) { g = { nome: p.gruppo, voci: [] }; gruppi.push(g); }
+    g.voci.push(Object.assign({ chiave: chiave }, p));
+  });
+  const filtro = typeof conFiltro !== 'undefined' && conFiltro;
+  const per = typeof periodo !== 'undefined' && periodo ? periodo : null;
 %>
 <!DOCTYPE html>
 <html lang="it">
@@ -9,22 +18,41 @@
   <%- include('testa', { titolo }) %>
 </head>
 <body class="adm">
-  <nav class="adm-menu" aria-label="Area admin">
-    <a class="adm-marchio" href="/admin"><span class="adm-marchio-segno" aria-hidden="true">F</span><span>Flash Delivery<small>Admin</small></span></a>
-    <div class="adm-voci">
-      <% Object.keys(zone).forEach(function (chiave) { const z = zone[chiave]; %>
-        <a href="<%= z.href %>" class="adm-voce<%= attiva === chiave ? ' attiva' : '' %>"<% if (attiva === chiave) { %> aria-current="page"<% } %>>
-          <span class="adm-voce-icona" aria-hidden="true"><%- icone[chiave] %></span><span><%= z.titolo %></span>
-        </a>
+<div class="app">
+  <aside class="side">
+    <%- include('marchio', { href: '/admin', sotto: 'Direzione' }) %>
+    <button class="cerca" type="button" data-apri-cerca aria-label="Cerca e vai"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Cerca e vai…</span><kbd>Ctrl K</kbd></button>
+    <nav class="voci" id="nav" aria-label="Sezioni">
+      <span class="ind" id="ind"></span>
+      <% gruppi.forEach(function (g) { %>
+        <div class="sec"><%= g.nome %></div>
+        <% g.voci.forEach(function (v) { %>
+          <a class="nv<%= attiva === v.chiave ? ' on' : '' %>" href="<%= v.href %>" data-p="<%= v.chiave %>" data-tasto="<%= v.tasto %>"<% if (attiva === v.chiave) { %> aria-current="page"<% } %>><%= v.titolo %><kbd><%= v.tasto %></kbd></a>
+        <% }); %>
       <% }); %>
-    </div>
-    <div class="adm-utente">
-      <a href="/admin/profilo" class="adm-voce<%= attiva === 'profilo' ? ' attiva' : '' %>"<% if (attiva === 'profilo') { %> aria-current="page"<% } %>>
-        <span class="adm-voce-icona" aria-hidden="true"><%- iconaPersona %></span><span><%= currentUser.username %></span>
-      </a>
-      <form method="POST" action="/logout">
-        <button type="submit" class="adm-voce adm-esci"><span class="adm-voce-icona" aria-hidden="true"><%- iconaEsci %></span><span>Esci</span></button>
+    </nav>
+    <div class="foot">
+      <label class="sw"><input type="checkbox" role="switch" data-tema-interruttore><span class="lb">Tema scuro</span></label>
+      <a class="nv<%= attiva === 'profilo' ? ' on' : '' %>" href="/admin/profilo" data-p="profilo"<% if (attiva === 'profilo') { %> aria-current="page"<% } %>><span class="av"><%= currentUser.username.slice(0, 1) %></span><span class="lb"><%= currentUser.username %> · Profilo</span></a>
+      <form method="POST" action="/logout" data-esci>
+        <button class="nv esci" type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg><span class="lb">Esci</span></button>
       </form>
     </div>
-  </nav>
-  <main class="adm-main">
+  </aside>
+  <main>
+    <div class="top">
+      <div><div class="crumb" id="crumb"><%- crumb %></div><h1 id="tt"><%= titoloPagina %></h1></div>
+      <% if (filtro && per) { %>
+        <div class="filt" id="filt">
+          <div class="seg" data-seg="periodo" role="group" aria-label="Periodo"><span class="th"></span><% [['oggi', 'Oggi'], ['7g', '7 giorni'], ['30g', '30 giorni'], ['intervallo', 'Intervallo']].forEach(function (o) { %><button type="button" aria-pressed="<%= per.chiave === o[0] %>" data-v="<%= o[0] %>"><%= o[1] %></button><% }); %></div>
+          <span class="per" id="per" data-da="<%= per.da %>" data-a="<%= per.a %>"></span>
+          <label class="sw"><input type="checkbox" role="switch" id="prova"<%= per.escludiProva ? ' checked' : '' %>>Escludi ordini di prova</label>
+          <form class="intervallo" id="intervallo" hidden>
+            <label class="fld">Dal<input class="in" type="date" name="da" value="<%= per.da %>" required></label>
+            <label class="fld">Al<input class="in" type="date" name="a" value="<%= per.a %>" required></label>
+            <button class="btn picc" type="submit">Applica</button>
+            <button class="btn sec picc" type="button" data-chiudi-intervallo>Annulla</button>
+          </form>
+        </div>
+      <% } %>
+    </div>

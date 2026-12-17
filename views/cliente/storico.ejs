@@ -9,9 +9,10 @@
   //
   // Filtro nell'URL: ?mese=AAAA-MM|tutto (default il mese corrente, o il più recente con ordini). Dall'11/12/2026 c'è solo la vista «per ordine» (richiesta esplicita:
   // «lascia solo per ordine»): il selettore «Per ordine | Per articolo» non c'è più e la route (GET /storico) ignora ?vista.
+  // Il capo di una ditta con collaboratori ha in più ?chi=tutti|miei|<id> (`diChi`, src/logica/account/ditte.js); per gli altri `diChi` è null.
   const m = materiale;
   const link = function (cambio) {
-    const q = Object.assign({ mese: m.mese }, cambio);
+    const q = Object.assign({ mese: m.mese }, diChi ? { chi: diChi.scelta } : {}, cambio);
     return '/storico?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&');
   };
   const nessunOrdineMai = !m.mesi.length;
@@ -27,6 +28,13 @@
     <%- include('../partials/comune/appbar', { titolo, intestazione: 'Storico ordini', indietro: '/home' }) %>
 
     <div class="contenuto">
+      <% if (diChi) { %>
+        <nav class="sm-chi" aria-label="Ordini di">
+          <% diChi.voci.forEach(function (v) { const scelta = v.valore === diChi.scelta; %>
+            <a class="<%= scelta ? 'attiva' : '' %>" href="<%= link({ chi: v.valore }) %>"<%- scelta ? ' aria-current="page"' : '' %>><%= v.nome %></a>
+          <% }); %>
+        </nav>
+      <% } %>
       <% if (nessunOrdineMai) { %>
         <div class="vuoto">
           <span class="emoji"><%- iconaVuotoScatola %></span>

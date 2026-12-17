@@ -56,6 +56,7 @@ async function main() {
         articoli: 'GET /admin/api/articoli',
         idraulici: 'GET /admin/api/idraulici',
         idraulici_ditta: 'GET /admin/api/idraulici/:piva (o /admin/api/idraulici/privati)',
+        ricerche: 'GET /admin/api/ricerche (di tutti; &ditta=<piva>|privati o &account=<id> per una ditta o un account)',
         banco: 'GET /admin/api/banco',
         corrieri: 'GET /admin/api/corrieri',
       },
@@ -67,6 +68,7 @@ async function main() {
     articoli: await articoli.riepilogo(p),
     idraulici: zonaIdraulici,
     idraulici_ditta: primaDitta ? await idraulici.ditta(primaDitta.chiave, p) : null,
+    ricerche: await idraulici.ricerche(p),
     banco: await banco.riepilogo(p),
     corrieri: await corrieri.riepilogo(p),
   };

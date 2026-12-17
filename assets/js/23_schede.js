@@ -5,17 +5,28 @@
 // lasciata (pagina, altezza, tendine aperte come gli ordini espansi dello Storico); toccando di nuovo la scheda in cui sei si torna al suo inizio.
 // «Stato ordini» per richieste e ordini porta sempre a quello del momento: ricorda solo le pagine fuori dagli ordini.
 // Il ricordo vive in sessionStorage (solo questa finestra, sparisce chiudendo l'app). Nel catalogo dentro il foglio del carrello non si fa niente.
+// Solo la barra dell'installatore (partials/cliente/nav.ejs, link con data-scheda): anche il banco ha una `.navbar .interno`, e prima le sue pagine
+// ereditavano la scheda «Account» e la ricordavano come /distributore; rientrati come installatore nella stessa finestra, «Account» portava lì (403).
+// Il ricordo è di un solo account (data-utente sulla barra): se nella finestra entra qualcun altro, quello di prima si butta (17/12/2026).
 (function () {
   if (document.documentElement.classList.contains('in-foglio')) return;
   const barra = document.querySelector('.navbar .interno');
-  if (!barra) return;
+  if (!barra || !barra.querySelector('a[data-scheda]')) return;
   const CHIAVE = 'fd.scheda.';
   const VAI = 'fd.scheda.vai';
   const ULTIMA = 'fd.scheda.ultima';
+  const UTENTE = 'fd.scheda.utente';
   const INIZIO = { home: '/home', ordini: '/ordini', account: '/account' };
   const leggi = function (k) { try { return JSON.parse(window.sessionStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const scrivi = function (k, v) { try { if (v === null) window.sessionStorage.removeItem(k); else window.sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* niente archivio */ } };
   const qui = function () { return window.location.pathname + window.location.search; };
+  const utente = barra.parentNode.getAttribute('data-utente') || '';
+  if (leggi(UTENTE) !== utente) {
+    try {
+      Object.keys(window.sessionStorage).forEach(function (k) { if (k.indexOf(CHIAVE) === 0) window.sessionStorage.removeItem(k); });
+    } catch (e) { /* niente archivio */ }
+    scrivi(UTENTE, utente);
+  }
   // La scheda di un link della barra: data-scheda, o «ordini» per l'icona di Stato ordini (che si ridisegna da sola).
   const schedaDi = function (a) { return a.getAttribute('data-scheda') || (a.classList.contains('nav-ordini') ? 'ordini' : null); };
   const linkDi = function (s) { return Array.prototype.slice.call(barra.querySelectorAll('a')).find(function (a) { return schedaDi(a) === s; }) || null; };

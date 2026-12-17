@@ -1,6 +1,7 @@
 // "La mia anagrafica" dell'installatore: i suoi dati, il cambio della password e l'eliminazione dell'account.
 const { creaRouter } = require('../base');
 const { requireRole } = require('../../middleware/auth');
+const { rispondiErrore } = require('../../middleware/errori');
 const { passwordValida } = require('../../logica/account/password');
 const format = require('../../comune/format');
 const utenti = require('../../logica/account/utenti');
@@ -12,6 +13,7 @@ const { erroriNuovaPassword } = require('../../logica/account/password');
 const { eLocale } = require('../../comune/url_sito');
 
 const account = require('../../logica/account/account');
+const ditte = require('../../logica/account/ditte');
 const tokenApp = require('../../logica/account/token_app');
 const { accessoBloccato, registraAccessoFallito, accessoRiuscito } = require('../../logica/account/limite_login');
 
@@ -176,6 +178,55 @@ router.post('/profilo/password/nuova', requireRole('cliente'), async (req, res) 
   }
   res.redirect('/profilo?ok=password#accesso');
 });
+
+// ---------- Collaboratori della ditta ----------
+// Solo l'account principale (src/logica/account/ditte.js): un collaboratore non ne crea altri.
+
+const AVVISI_COLLABORATORI = { disattivato: 'Account disattivato: non può più entrare.', riattivato: 'Account riattivato.' };
+
+// Lascia passare solo l'account principale della ditta, riletto dal database (req.capo); per gli altri la pagina non esiste.
+async function soloPrincipale(req, res, next) {
+  const capo = await ditte.principale(req.session.user.id);
+  if (!capo) return rispondiErrore(req, res, 404);
+  req.capo = capo;
+  next();
+}
+router.use('/profilo/collaboratori', requireRole('cliente'), soloPrincipale);
+
+// Disegna la pagina dei collaboratori. `credenziali`: nome utente e password appena generati, che si vedono solo in questa risposta (mai in cache).
+async function paginaCollaboratori(req, res, { stato = 200, errori = {}, valori = {}, credenziali = null } = {}) {
+  const elenco = await ditte.collaboratori(req.capo.id);
+  res.set('Cache-Control', 'no-store');
+  res.status(stato).render('cliente/collaboratori', {
+    titolo: 'Collaboratori', ditta: req.capo.ragione_sociale, elenco, errori, valori, credenziali,
+    avviso: (req.method === 'GET' && Object.hasOwn(AVVISI_COLLABORATORI, req.query.ok || '') && AVVISI_COLLABORATORI[req.query.ok]) || '',
+  });
+}
+
+// Mostra i collaboratori e il modulo per aggiungerne uno.
+router.get('/profilo/collaboratori', (req, res) => paginaCollaboratori(req, res));
+
+// Crea un collaboratore e ne mostra l'accesso, una volta sola.
+router.post('/profilo/collaboratori', async (req, res) => {
+  const esito = await ditte.creaCollaboratore(req.capo, req.body);
+  if (esito.errori) return paginaCollaboratori(req, res, { stato: 400, errori: esito.errori, valori: esito.valori });
+  return paginaCollaboratori(req, res, { credenziali: esito });
+});
+
+// Genera una password nuova per un collaboratore che l'ha persa.
+router.post('/profilo/collaboratori/:id/password', async (req, res) => {
+  const credenziali = await ditte.nuovaPasswordCollaboratore(req.capo.id, req.params.id);
+  if (!credenziali) return rispondiErrore(req, res, 404);
+  return paginaCollaboratori(req, res, { credenziali });
+});
+
+// Spegne o riaccende l'account di un collaboratore.
+for (const [azione, attivo, avviso] of [['disattiva', false, 'disattivato'], ['riattiva', true, 'riattivato']]) {
+  router.post('/profilo/collaboratori/:id/' + azione, async (req, res) => {
+    if (!(await ditte.impostaAttivo(req.capo.id, req.params.id, attivo))) return rispondiErrore(req, res, 404);
+    res.redirect('/profilo/collaboratori?ok=' + avviso);
+  });
+}
 
 // ---------- Eliminare l'account ----------
 

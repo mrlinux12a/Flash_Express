@@ -1,4 +1,5 @@
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 
 // Confronto della password di un accesso, condiviso dal login del sito e da quello dell'app.
 //
@@ -32,4 +33,10 @@ function erroriNuovaPassword(nuova, ripeti) {
   return errori;
 }
 
-module.exports = { passwordValida, erroriNuovaPassword, LUNGHEZZA_MASSIMA_PASSWORD };
+// Una password generata dal programma, facile da leggere e ricopiare: 12 caratteri senza quelli che si confondono (niente 0/O, 1/l/I).
+function passwordCasuale(lunghezza = 12) {
+  const caratteri = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({ length: lunghezza }, () => caratteri[crypto.randomInt(caratteri.length)]).join('');
+}
+
+module.exports = { passwordValida, passwordCasuale, erroriNuovaPassword, LUNGHEZZA_MASSIMA_PASSWORD };
