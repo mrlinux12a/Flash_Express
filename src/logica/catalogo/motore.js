@@ -8,12 +8,13 @@ let ultimoAvviso = 0;
 
 const attivo = () => !!process.env.MOTORE_RICERCA_URL;
 
-async function chiedi(percorso, parametri) {
+// Chiede al motore un indirizzo (`percorso` con i `parametri`) e dà il suo JSON; null se è spento, lento (oltre `attesaMs`) o risponde male.
+async function chiedi(percorso, parametri, { attesaMs = 4000 } = {}) {
   if (!attivo()) return null;
   try {
     const url = new URL(percorso, process.env.MOTORE_RICERCA_URL);
     url.search = new URLSearchParams(parametri).toString();
-    const risposta = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    const risposta = await fetch(url, { signal: AbortSignal.timeout(attesaMs) });
     if (!risposta.ok) throw new Error('risposta ' + risposta.status);
     return await risposta.json();
   } catch (e) {
@@ -40,4 +41,4 @@ async function cerca(q, { pagine = 2 } = {}) {
   };
 }
 
-module.exports = { attivo, cerca };
+module.exports = { attivo, cerca, chiedi };

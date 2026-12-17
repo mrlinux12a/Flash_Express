@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bozza: ricerca col banconista sul telefono</title>
+<!-- Bozza della fase 3 di docs/piano-ricerca-catalogo.md. Si apre col doppio clic: i dati veri stanno in dati.js
+     (rifatto da fai_dati.js), le foto sono quelle dell'app in public/img. La striscia scura in alto NON fa parte
+     del disegno: serve solo a saltare da una schermata all'altra. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+:root {
+  --blu: #245a8f; --blu-scuro: #1a4468; --blu-chiaro: #e3edf7; --su-blu: #fff;
+  --verde: #297c3c; --arancio: #ab4d24; --arancio-chiaro: #fbe6da; --rosso: #bd3a3a;
+  --grigio: #6b6a5f; --sfondo: #f3f1ec; --surface: #fff; --bordo: #e2ded3; --testo: #232019;
+  --raggio: 14px; --nav-alt: 62px; --nav-stacco: 10px; --barra-bassa: calc(var(--nav-alt) + var(--nav-stacco));
+  --titoli: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--sfondo); }
+body { font-family: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--testo); -webkit-text-size-adjust: 100%; overflow-x: clip; }
+button { font-family: inherit; color: inherit; }
+a, button, input, label { touch-action: manipulation; }
+img { max-width: 100%; }
+body.foglio-aperto { overflow: hidden; }
+
+/* ---------- Striscia della bozza (non fa parte del disegno) ---------- */
+.bozza-barra { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #2b2a26; color: #f3f1ec; font-size: 13px; }
+.bozza-barra select { flex: 1; min-width: 0; height: 30px; border-radius: 8px; border: 0; font: inherit; font-size: 14px; padding: 0 6px; }
+.bozza-nota { margin: 16px; padding: 12px 14px; border: 1.5px dashed #b9b4a6; border-radius: 12px; color: var(--grigio); font-size: 14px; line-height: 1.4; }
+.bozza-nota button { border: 0; background: none; padding: 4px 0; color: var(--blu); font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* ---------- Pagina ---------- */
+.app { max-width: 520px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(var(--barra-bassa) + 72px + env(safe-area-inset-bottom, 0px)); }
+
+/* Campo di ricerca fisso in alto: 48 px, testo 16 px (sotto, iPhone ingrandisce la pagina), ✕ per svuotare. */
+.ricerca-fissa { position: sticky; top: 0; z-index: 15; padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 10px; background: var(--sfondo); border-bottom: 1px solid var(--bordo); box-shadow: 0 6px 10px -8px rgba(35, 32, 25, .35); }
+.campo { display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 4px 0 14px; background: var(--surface); border: 1.5px solid var(--bordo); border-radius: 24px; }
+.campo:focus-within { border-color: var(--blu); box-shadow: 0 0 0 3px var(--blu-chiaro); }
+.campo svg { flex: none; }
+.campo input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; color: var(--testo); }
+.campo input::-webkit-search-cancel-button { display: none; }
+.svuota { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--grigio); cursor: pointer; }
+.svuota:active { background: var(--sfondo); }
+
+.contenuto { padding: 12px 16px 0; }
+
+/* Risposte date: una riga di testo con Indietro e Ricomincia, niente chip. */
+.date { display: flex; align-items: center; gap: 4px; margin: 0 -8px 8px; }
+.date-indietro { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--blu); cursor: pointer; }
+.date-indietro:active, .date-ricomincia:active { background: #e9e6de; }
+.date-testo { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.date-testo .sep { color: #a7a498; padding: 0 3px; }
+.date-ricomincia { flex: none; height: 44px; padding: 0 10px; border: 0; border-radius: 22px; background: none; color: var(--blu); font-size: 14px; font-weight: 600; cursor: pointer; }
+.nota { margin: -2px 0 10px; color: var(--grigio); font-size: 13px; line-height: 1.35; }
+
+/* Domanda del banconista */
+.banco { padding: 16px 12px 12px; background: var(--surface); border: 1px solid var(--bordo); border-radius: 18px; box-shadow: 0 1px 2px rgba(35, 32, 25, .05); }
+.banco h2 { margin: 0 4px; font-family: var(--titoli); font-size: 18px; font-weight: 600; line-height: 1.3; }
+.banco .aiuto { margin: 4px 4px 0; color: var(--grigio); font-size: 13px; line-height: 1.35; }
+.risposte { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.risp { border: 1.5px solid var(--bordo); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.risp:has(.risp-btn:active) { border-color: var(--blu); }
+.risp-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 8px 8px 14px; border: 0; background: none; text-align: left; cursor: pointer; }
+.risp-btn:active { background: var(--blu-chiaro); }
+.risp-testo { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; line-height: 1.25; }
+.risp-testo small { display: block; margin-top: 2px; color: var(--grigio); font-size: 13px; font-weight: 400; }
+.risp-n { flex: none; min-width: 28px; color: var(--grigio); font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+.risp-btn svg { flex: none; color: #a7a498; }
+/* Anteprima: fila scorrevole di massimo 8 foto da 64 px, sotto la risposta. */
+.anteprima { display: flex; gap: 6px; padding: 0 10px 10px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.anteprima::-webkit-scrollbar { display: none; }
+.anteprima button { flex: none; width: 64px; height: 64px; padding: 3px; border: 1px solid #ece9e2; border-radius: 10px; background: #fff; cursor: pointer; }
+.anteprima img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.anteprima .vuota { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: #a3a094; background: #f1efea; border-radius: 7px; }
+.banco-fondo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.banco-fondo button { min-height: 48px; padding: 0 12px; border: 1.5px solid var(--bordo); border-radius: 14px; background: var(--sfondo); color: var(--testo); font-size: 15px; font-weight: 600; cursor: pointer; }
+.banco-fondo button:only-child { grid-column: 1 / -1; }
+.banco-fondo button:active { background: #e9e6de; }
+.altre-titolo { margin: 14px 4px 0; color: var(--grigio); font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+
+/* Elenco dei pezzi */
+.sezione { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 20px 2px 8px; }
+.sezione h3 { margin: 0; font-family: var(--titoli); font-size: 16px; font-weight: 600; }
+.sezione span { color: var(--grigio); font-size: 14px; }
+.elenco { margin: 0 -16px; background: var(--surface); border-top: 1px solid var(--bordo); border-bottom: 1px solid var(--bordo); }
+.riga { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid #ece9e2; }
+.riga:last-child { border-bottom: 0; }
+.riga-foto { grid-row: 1 / span 3; align-self: start; width: 72px; height: 72px; padding: 0; border: 1px solid #ece9e2; border-radius: 12px; background: #fff; overflow: hidden; cursor: pointer; }
+.riga-foto img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.riga-foto.vuota { display: flex; align-items: center; justify-content: center; color: #a3a094; background: #f1efea; border-color: transparent; }
+.riga-nome { grid-column: 2 / -1; padding: 0; border: 0; background: none; text-align: left; font-family: var(--titoli); font-size: 15px; font-weight: 600; line-height: 1.28; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; cursor: pointer; }
+.riga-sotto { grid-column: 2 / -1; margin-top: 3px; color: var(--grigio); font-size: 13px; line-height: 1.3; min-width: 0; }
+.riga-variante { display: flex; align-items: center; gap: 4px; max-width: 100%; min-height: 32px; margin: 2px 0 0; padding: 0 10px; border: 1px solid var(--bordo); border-radius: 16px; background: var(--sfondo); color: var(--testo); font-size: 13px; cursor: pointer; }
+.riga-variante span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.riga-variante svg { flex: none; color: var(--grigio); }
+.riga-prezzo { grid-column: 2; margin-top: 6px; font-family: var(--titoli); font-size: 16px; font-weight: 700; }
+.riga-prezzo small { font-family: "Source Sans 3", sans-serif; font-size: 13px; font-weight: 500; color: var(--grigio); }
+.riga .stepper { grid-column: 3; margin-top: 6px; }
+.stepper { display: flex; align-items: center; height: 44px; padding: 0 2px; border: 1.5px solid var(--bordo); border-radius: 22px; background: var(--surface); }
+.stepper.attivo { border-color: var(--blu); }
+.stepper button { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--blu); cursor: pointer; }
+.stepper button:disabled { opacity: .4; cursor: default; }
+.stepper button:active:not(:disabled) { background: var(--blu-chiaro); }
+.stepper span { min-width: 28px; text-align: center; font-family: var(--titoli); font-size: 16px; font-weight: 600; }
+.stepper.attivo span { color: var(--blu); font-weight: 700; }
+.piu { display: block; width: 100%; min-height: 48px; margin-top: 12px; border: 1.5px solid var(--bordo); border-radius: 14px; background: var(--surface); color: var(--blu); font-size: 15px; font-weight: 600; cursor: pointer; }
+.vedi-tutti { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 48px; margin-top: 8px; border: 0; background: none; color: var(--blu); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Vuoto, nessun risultato, caricamento */
+.vuoto { padding: 40px 16px 8px; text-align: center; }
+.vuoto .icona { display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 50%; background: #e9e6de; color: var(--grigio); }
+.vuoto h2 { margin: 14px 0 6px; font-family: var(--titoli); font-size: 18px; font-weight: 600; }
+.vuoto p { margin: 0 auto; max-width: 300px; color: var(--grigio); font-size: 15px; line-height: 1.4; }
+.vuoto .btn { display: inline-flex; align-items: center; min-height: 48px; margin-top: 16px; padding: 0 22px; border: 0; border-radius: 24px; background: var(--blu); color: var(--su-blu); font-size: 15px; font-weight: 600; cursor: pointer; }
+.esempi { margin: 18px 0 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--bordo); border-radius: var(--raggio); overflow: hidden; }
+.esempi li + li { border-top: 1px solid #ece9e2; }
+.esempi button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; background: none; font-size: 16px; text-align: left; cursor: pointer; }
+.esempi button svg { color: #a7a498; flex: none; }
+.esempi button:active { background: var(--sfondo); }
+.esempi-titolo { margin: 26px 2px 8px; color: var(--grigio); font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.cerco { height: 20px; margin: 0 2px 10px; color: var(--grigio); font-size: 14px; }
+.segnaposto { display: grid; grid-template-columns: 72px 1fr; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #ece9e2; }
+.segnaposto i { display: block; border-radius: 8px; background: linear-gradient(90deg, #ece9e2 0, #f5f3ee 40%, #ece9e2 80%); background-size: 300% 100%; animation: luccica 1.2s linear infinite; }
+.segnaposto .f { height: 72px; border-radius: 12px; }
+.segnaposto div { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.segnaposto .l1 { height: 14px; width: 85%; } .segnaposto .l2 { height: 14px; width: 55%; } .segnaposto .l3 { height: 18px; width: 35%; margin-top: 6px; }
+.banco-segnaposto { height: 210px; border-radius: 18px; }
+@keyframes luccica { to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .segnaposto i { animation: none; } }
+
+/* Barra in basso (come nel sito) e «Vai al carrello» */
+.navbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; padding: 0 12px calc(var(--nav-stacco) + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+.navbar .interno { pointer-events: auto; max-width: 496px; margin: 0 auto; display: flex; padding: 3px 6px; background: var(--surface); border: 1px solid var(--bordo); border-radius: 31px; box-shadow: 0 8px 24px rgba(35, 32, 25, .14), 0 1px 3px rgba(35, 32, 25, .08); }
+.navbar a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 26px; color: var(--grigio); font-size: 11.5px; font-weight: 600; text-decoration: none; }
+.navbar a.attiva { color: var(--blu); background: var(--blu-chiaro); }
+.barra-vai { position: fixed; left: 0; right: 0; bottom: calc(var(--barra-bassa) + env(safe-area-inset-bottom, 0px) + 8px); z-index: 24; padding: 0 12px; pointer-events: none; }
+.barra-vai div { pointer-events: auto; max-width: 496px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 6px 0 18px; border-radius: 26px; background: var(--blu); color: var(--su-blu); font-weight: 600; box-shadow: 0 8px 20px rgba(26, 68, 104, .3); }
+.barra-vai span:last-child { display: flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 20px; background: #fff; color: var(--blu); font-size: 15px; }
+
+/* ---------- Scheda del prodotto: foglio dal basso ---------- */
+.velo { position: fixed; inset: 0; z-index: 30; background: rgba(35, 32, 25, .45); opacity: 0; transition: opacity .2s; }
+.velo.su { opacity: 1; }
+.foglio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-width: 520px; max-height: 92vh; margin: 0 auto; display: flex; flex-direction: column; background: var(--surface); border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(35, 32, 25, .2); transform: translateY(100%); transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.foglio.su { transform: none; }
+@media (prefers-reduced-motion: reduce) { .foglio, .velo { transition: none; } }
+.foglio-testa { position: relative; flex: none; height: 24px; }
+.foglio-testa::before { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: #d6d2c6; }
+.foglio-chiudi { position: absolute; top: 6px; right: 8px; z-index: 2; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(243, 241, 236, .92); color: var(--testo); cursor: pointer; }
+.foglio-corpo { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 16px; }
+.scheda-foto { display: flex; align-items: center; justify-content: center; height: min(280px, 70vw); margin: 0 16px; background: #fff; }
+.scheda-foto img { max-height: 100%; object-fit: contain; }
+.scheda-foto.vuota { border-radius: 16px; background: #f1efea; color: #a3a094; }
+.scheda-testa { padding: 12px 16px 4px; }
+.scheda-testa h2 { margin: 0; font-family: var(--titoli); font-size: 19px; font-weight: 600; line-height: 1.3; }
+.scheda-testa p { margin: 4px 0 0; color: var(--grigio); font-size: 13px; }
+.scheda-disp { display: inline-block; margin-top: 8px; padding: 2px 10px; border-radius: 10px; background: #e3f3e6; color: var(--verde); font-size: 13px; font-weight: 600; }
+.blocco { padding: 14px 16px 0; }
+.occhiello { margin: 0 0 6px; color: var(--grigio); font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.tendina { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 12px 6px 14px; border: 1.5px solid var(--bordo); border-radius: 12px; background: var(--surface); font-size: 15px; text-align: left; cursor: pointer; }
+.tendina span { flex: 1; min-width: 0; line-height: 1.3; }
+.tendina[aria-expanded="true"] { border-color: var(--blu); }
+.tendina[aria-expanded="true"] svg { transform: rotate(180deg); }
+.scelte { margin: 6px 0 0; padding: 0; list-style: none; border: 1px solid var(--bordo); border-radius: 12px; overflow: hidden; }
+.scelte li + li { border-top: 1px solid #ece9e2; }
+.scelte button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 12px; border: 0; background: none; font-size: 15px; text-align: left; cursor: pointer; }
+.scelte button span:nth-child(2) { flex: 1; min-width: 0; line-height: 1.3; }
+.scelte b { font-family: var(--titoli); font-size: 15px; font-variant-numeric: tabular-nums; }
+.pallino { flex: none; width: 20px; height: 20px; border: 2px solid #b9b4a6; border-radius: 50%; }
+.scelte [aria-checked="true"] { background: var(--blu-chiaro); }
+.scelte [aria-checked="true"] .pallino { border: 6px solid var(--blu); }
+.dati { display: grid; grid-template-columns: minmax(96px, 38%) 1fr; margin: 0; border: 1px solid var(--bordo); border-radius: 12px; overflow: hidden; }
+.dati dt, .dati dd { margin: 0; padding: 10px 12px; font-size: 15px; line-height: 1.3; border-top: 1px solid #ece9e2; }
+.dati dt { color: var(--grigio); background: #faf9f6; }
+.dati dd { color: var(--testo); overflow-wrap: anywhere; }
+.dati dt:first-of-type, .dati dt:first-of-type + dd { border-top: 0; }
+.foglio-piede { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--bordo); background: var(--surface); }
+.aggiungi { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border: 0; border-radius: 26px; background: var(--blu); color: var(--su-blu); font-size: 16px; font-weight: 700; cursor: pointer; }
+.aggiungi:active { background: var(--blu-scuro); }
+.aggiungi small { font-weight: 600; opacity: .85; }
+
+.avviso { position: fixed; left: 50%; bottom: calc(var(--barra-bassa) + 132px); z-index: 40; max-width: calc(100% - 32px); transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; background: #2b2a26; color: #fff; font-size: 14px; text-align: center; }
+
+:focus-visible { outline: 3px solid var(--blu); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="bozza-barra">
+  <span>Bozza</span>
+  <select id="schermata" aria-label="Schermata della bozza"></select>
+</div>
+
+<div class="app">
+  <div class="ricerca-fissa">
+    <label class="campo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Cerca un pezzo o un codice" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Cerca nel catalogo">
+      <button class="svuota" id="svuota" type="button" aria-label="Svuota la ricerca" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </label>
+  </div>
+  <main class="contenuto" id="vista" aria-live="polite"></main>
+</div>
+
+<div class="barra-vai" id="barra-vai" hidden><div><span id="pezzi">1 pezzo</span><span>Vai al carrello →</span></div></div>
+<nav class="navbar" aria-label="Sezioni"><div class="interno">
+  <a href="#" class="attiva"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Catalogo</a>
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>Carrello</a>
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>Stato ordini</a>
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Account</a>
+</div></nav>
+
+<div class="velo" id="velo" hidden></div>
+<section class="foglio" id="foglio" role="dialog" aria-modal="true" aria-labelledby="scheda-nome" hidden></section>
+
+<script src="dati.js"></script>
+<script>
+'use strict';
+/* =====================================================================================================
+   Bozza della ricerca col banconista. I dati sono le risposte vere di GET /api/ricerca e /api/prodotto/:id
+   (docs/ricerca-dati-esempio.json, copiati in dati.js). Lo stato sta nell'indirizzo (#q=…&r=dim:valore;…):
+   il tasto indietro del telefono toglie l'ultima risposta o chiude la scheda, come nel sito vero.
+   ===================================================================================================== */
+const FOTO = '../../public'; // le foto dell'app: foto_url è "/img/prodotti/nuovo/….webp"
+const D = window.DATI;
+const vista = document.getElementById('vista');
+const campo = document.getElementById('q');
+const svuota = document.getElementById('svuota');
+const carrello = {}; // { id prodotto: quantità } solo per la bozza
+
+const ico = {
+  freccia: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+  giu: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  indietro: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
+  scatola: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>',
+  lente: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  meno: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>',
+  piu: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>',
+  chiudi: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+};
+
+// Testo sicuro dentro l'HTML.
+function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+
+// Le ricerche di esempio, indicizzate per "q|r" come le chiederebbe il sito.
+const ESEMPI = {};
+const PRODOTTI = {}; // ogni prodotto visto nei dati, per aprire la scheda
+D.ricerche.forEach(e => {
+  const p = new URLSearchParams(e.richiesta.split('?')[1]);
+  e.q = p.get('q') || ''; e.r = p.get('r') || '';
+  ESEMPI[norm(e.q) + '|' + e.r] = e;
+  const a = e.risposta;
+  const metti = x => { if (x && !PRODOTTI[x.id]) PRODOTTI[x.id] = x; };
+  (a.prodotti || []).forEach(metti); (a.tutti || []).forEach(metti);
+  if (a.domanda) a.domanda.risposte.concat(a.domanda.altre).forEach(r => r.anteprima.forEach(metti));
+});
+const SCHEDA = D.scheda.risposta.prodotto;
+
+// Stato: quello che c'è nell'indirizzo.
+function statoDaIndirizzo() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  return { q: p.get('q') || '', r: p.get('r') || '', vista: p.get('v') || '', scheda: p.get('p') || '' };
+}
+function indirizzo(s) {
+  const p = new URLSearchParams();
+  if (s.q) p.set('q', s.q); if (s.r) p.set('r', s.r); if (s.vista) p.set('v', s.vista); if (s.scheda) p.set('p', s.scheda);
+  return '#' + p.toString();
+}
+function vai(s, sostituisci) {
+  history[sostituisci ? 'replaceState' : 'pushState'](null, '', indirizzo(s));
+  disegna();
+}
+
+/* ---------------- Pezzi di HTML ---------------- */
+
+function fotoHtml(p, classe) {
+  return p.foto_url
+    ? '<img src="' + FOTO + h(p.foto_url) + '" alt="" loading="lazy">'
+    : '<span class="' + (classe || 'vuota') + '">' + ico.scatola + '</span>';
+}
+
+function stepperHtml(id) {
+  const n = carrello[id] || 0;
+  return '<div class="stepper' + (n ? ' attivo' : '') + '" role="group" aria-label="Quantità nel carrello">'
+    + '<button type="button" data-passo="-1" data-id="' + id + '" aria-label="Togli uno"' + (n ? '' : ' disabled') + '>' + ico.meno + '</button>'
+    + '<span aria-live="polite">' + n + '</span>'
+    + '<button type="button" data-passo="1" data-id="' + id + '" aria-label="Aggiungi uno">' + ico.piu + '</button></div>';
+}
+
+// Riga del prodotto: foto 72 px su bianco, nome su 2 righe, sotto la variante (tendina) o il codice, prezzo e stepper.
+function rigaHtml(p) {
+  const v = p.varianti ? (p.varianti.find(x => x.id === p.id) || p.varianti[0]) : null;
+  const sotto = v
+    ? '<button type="button" class="riga-variante" data-scheda="' + p.id + '" aria-label="Variante: ' + h(v.etichetta) + ', ' + p.varianti.length + ' in tutto"><span>' + h(v.etichetta) + '</span>' + ico.giu + '</button>'
+    : 'Cod. ' + h(p.codice);
+  return '<div class="riga">'
+    + '<button type="button" class="riga-foto' + (p.foto_url ? '' : ' vuota') + '" data-scheda="' + p.id + '" aria-label="Apri la scheda">' + (p.foto_url ? fotoHtml(p) : ico.scatola) + '</button>'
+    + '<button type="button" class="riga-nome" data-scheda="' + p.id + '">' + h(p.nome) + '</button>'
+    + '<div class="riga-sotto">' + sotto + '</div>'
+    + '<div class="riga-prezzo">€ ' + h(p.prezzo) + ' <small>+ IVA</small></div>'
+    + stepperHtml(p.id)
+    + '</div>';
+}
+
+function rispostaHtml(dim, x) {
+  const foto = x.anteprima.slice(0, 8).map(p =>
+    '<button type="button" data-scheda="' + p.id + '" aria-label="' + h(p.nome) + '">' + fotoHtml(p) + '</button>').join('');
+  return '<div class="risp">'
+    + '<button type="button" class="risp-btn" data-risposta="' + h(dim + ':' + x.v) + '">'
+    + '<span class="risp-testo">' + h(x.testo) + (x.spiega ? '<small>' + h(x.spiega) + '</small>' : '') + '</span>'
+    + '<span class="risp-n" aria-label="' + x.n + ' prodotti">' + x.n + '</span>' + ico.freccia + '</button>'
+    + (foto ? '<div class="anteprima">' + foto + '</div>' : '')
+    + '</div>';
+}
+
+// La nota del motore («16» letto come «solo i pezzi con questa misura (62 …)»): proposta, accorciata.
+function notaBreve(nota) {
+  if (!nota) return '';
+  return nota.split(' · ').map(t => {
+    const m = t.match(/^«(.+?)» letto come «(.+)»$/);
+    if (!m) return t;
+    if (/solo i pezzi con questa misura/.test(m[2])) return '«' + m[1] + '» = misura';
+    return '«' + m[1] + '» = ' + m[2].replace(/^impianto: /, '');
+  }).join(' · ');
+}
+
+function dateHtml(a) {
+  if (!a.risposte_date || !a.risposte_date.length) return '';
+  const testo = a.risposte_date.map(x => h(x.testo)).join('<span class="sep">·</span>');
+  return '<div class="date">'
+    + '<button type="button" class="date-indietro" data-indietro aria-label="Togli l\'ultima risposta">' + ico.indietro + '</button>'
+    + '<div class="date-testo">' + testo + '</div>'
+    + '<button type="button" class="date-ricomincia" data-ricomincia>Ricomincia</button></div>';
+}
+
+/* ---------------- Schermate ---------------- */
+
+function disegnaVuota() {
+  const esempi = ['tee 16', 'pompa', 'raccordo gas 3/4 f', '0802N404', 'canapa'];
+  vista.innerHTML = '<div class="esempi-titolo">Prova a cercare</div><ul class="esempi">'
+    + esempi.map(e => '<li><button type="button" data-cerca="' + h(e) + '">' + ico.lente + h(e) + '</button></li>').join('')
+    + '</ul><div class="bozza-nota">Nel sito vero qui restano le categorie della home, come oggi. Questi esempi sono le ricerche che la bozza conosce.</div>';
+}
+
+function disegnaCaricamento(conScritta) {
+  const riga = '<div class="segnaposto"><i class="f"></i><div><i class="l1"></i><i class="l2"></i><i class="l3"></i></div></div>';
+  vista.innerHTML = '<div class="cerco">' + (conScritta ? 'Cerco…' : '') + '</div>'
+    + '<div class="segnaposto" style="display:block;padding:0;border:0"><i class="banco-segnaposto"></i></div>'
+    + '<div class="sezione"><h3>&nbsp;</h3></div><div class="elenco">' + riga + riga + riga + '</div>';
+}
+
+function disegnaRisultato(e, s) {
+  const a = e.risposta;
+  let html = dateHtml(a);
+  const nota = notaBreve(a.nota);
+  if (nota) html += '<p class="nota">' + h(nota) + '</p>';
+
+  if (s.vista === 'tutti' && a.tutti) {
+    html += '<div class="sezione"><h3>Tutti i risultati</h3><span>' + a.tutti.length + '</span></div>'
+      + '<div class="elenco">' + a.tutti.map(rigaHtml).join('') + '</div>'
+      + '<button type="button" class="vedi-tutti" data-torna>Torna alle domande</button>';
+    vista.innerHTML = html; return;
+  }
+
+  if (a.n === 0) {
+    vista.innerHTML = '<div class="vuoto"><span class="icona">' + ico.scatola + '</span>'
+      + '<h2>Nessun pezzo per «' + h(a.q) + '»</h2>'
+      + '<p>Controlla come è scritto, prova con meno parole o con il codice del pezzo.</p>'
+      + '<button type="button" class="btn" data-ricomincia-tutto>Nuova ricerca</button></div>';
+    return;
+  }
+
+  const d = a.domanda;
+  if (d) {
+    const aperte = s.vista === 'altre';
+    html += '<section class="banco" aria-labelledby="dom"><h2 id="dom">' + h(d.testo) + '</h2>'
+      + (d.aiuto ? '<p class="aiuto">' + h(d.aiuto) + '</p>' : '')
+      + '<div class="risposte">' + d.risposte.map(x => rispostaHtml(d.dim, x)).join('') + '</div>'
+      + (aperte && d.altre.length ? '<p class="altre-titolo">Altre</p><div class="risposte">' + d.altre.map(x => rispostaHtml(d.dim, x)).join('') + '</div>' : '')
+      + '<div class="banco-fondo">'
+      + (d.altre.length && !aperte ? '<button type="button" data-altre>Altre… (' + d.altre.length + ')</button>' : '')
+      + '<button type="button" data-risposta="' + h(d.dim + ':*') + '">Non so / tutti</button></div></section>';
+  }
+
+  const titolo = d ? 'Pezzi adatti' : (a.banconista ? 'Ecco i pezzi' : 'Risultati');
+  html += '<div class="sezione"><h3>' + titolo + '</h3><span>' + a.n + '</span></div>'
+    + '<div class="elenco">' + a.prodotti.map(rigaHtml).join('') + '</div>';
+  if (a.n > a.prodotti.length) html += '<button type="button" class="piu" data-piu>Mostra altri ' + Math.min(12, a.n - a.prodotti.length) + '</button>';
+  if (a.banconista && a.tutti) html += '<button type="button" class="vedi-tutti" data-tutti>Vedi tutti i risultati della ricerca</button>';
+  vista.innerHTML = html;
+}
+
+// Motore spento: niente domande, la ricerca interna di sempre (qui i «tutti» di tee 16).
+function disegnaMotoreSpento() {
+  const a = ESEMPI['tee 16|'].risposta;
+  vista.innerHTML = '<div class="sezione" style="margin-top:4px"><h3>Risultati</h3><span>' + a.tutti.length + '</span></div>'
+    + '<div class="elenco">' + a.tutti.map(rigaHtml).join('') + '</div>'
+    + '<div class="bozza-nota">Motore spento o lento (oltre 6 s): la pagina è quella di oggi, senza domande e senza avvisi.</div>';
+}
+
+function disegnaSconosciuta(q) {
+  vista.innerHTML = '<div class="bozza-nota">La bozza conosce solo le ricerche di esempio, non «' + h(q) + '». Prova: '
+    + ['tee 16', 'pompa', 'raccordo gas 3/4 f', '0802N404', 'canapa'].map(e => '<button type="button" data-cerca="' + h(e) + '">' + h(e) + '</button>').join(' · ')
+    + '</div>';
+}
+
+function disegna() {
+  const s = statoDaIndirizzo();
+  if (document.activeElement !== campo) campo.value = s.q;
+  svuota.hidden = !campo.value;
+  if (s.vista === 'spento') { campo.value = 'tee 16'; svuota.hidden = false; disegnaMotoreSpento(); }
+  else if (s.vista === 'carica') { campo.value = 'tee 1'; svuota.hidden = false; disegnaCaricamento(true); }
+  else if (!s.q) disegnaVuota();
+  else {
+    const e = ESEMPI[norm(s.q) + '|' + s.r];
+    if (e) disegnaRisultato(e, s);
+    else if (s.r) { avviso('Questa risposta non è nei dati della bozza'); history.back(); return; }
+    else disegnaSconosciuta(s.q);
+  }
+  if (s.scheda) apriScheda(+s.scheda); else chiudiFoglio();
+  aggiornaBarraVai();
+  sincronizzaMenu(s);
+}
+
+/* ---------------- Scheda del prodotto ---------------- */
+
+const foglio = document.getElementById('foglio');
+const velo = document.getElementById('velo');
+let schedaScelta = null;
+let schedaQta = 1; // pezzi da aggiungere dal foglio: si parte da 1
+
+function apriScheda(id) {
+  // La scheda vera c'è nei dati solo per il Raccordo a T TECEflex: per gli altri si mostra quello che ha l'elenco.
+  const p = (SCHEDA.id === id || (SCHEDA.varianti || []).some(v => v.id === id)) ? SCHEDA : PRODOTTI[id];
+  if (!p) return;
+  const varianti = p.varianti || null;
+  if (schedaScelta == null || !(varianti || []).some(v => v.id === schedaScelta)) schedaScelta = p.scelta || p.id;
+  const v = varianti ? varianti.find(x => x.id === schedaScelta) || varianti[0] : p;
+  const attributi = (v && v.attributi) || p.attributi;
+  let html = '<div class="foglio-testa"></div><button type="button" class="foglio-chiudi" data-chiudi aria-label="Chiudi la scheda">' + ico.chiudi + '</button><div class="foglio-corpo">'
+    + '<div class="scheda-foto' + (p.foto_url ? '' : ' vuota') + '">' + (p.foto_url ? '<img src="' + FOTO + h(p.foto_url) + '" alt="">' : ico.scatola) + '</div>'
+    + '<div class="scheda-testa"><h2 id="scheda-nome">' + h(p.nome) + '</h2><p>Cod. ' + h(v.codice) + (p.macro_nome ? ' · ' + h(p.macro_nome) : '') + '</p>'
+    + (v.disponibilita === 'disponibile' ? '' : '<span class="scheda-disp">' + h(v.disponibilita_testo) + '</span>') + '</div>';
+  if (varianti) {
+    const info = p.varianti_info || { occhiello: 'Variante' };
+    html += '<div class="blocco"><p class="occhiello">' + h(info.occhiello) + ' · ' + varianti.length + '</p>'
+      + '<button type="button" class="tendina" data-tendina aria-expanded="false"><span>' + h(v.etichetta) + '</span>' + ico.giu + '</button>'
+      + '<ul class="scelte" role="radiogroup" hidden>' + varianti.map(x =>
+        '<li><button type="button" role="radio" aria-checked="' + (x.id === v.id) + '" data-variante="' + x.id + '"><span class="pallino"></span><span>' + h(x.etichetta) + '</span><b>€ ' + h(x.prezzo) + '</b></button></li>').join('')
+      + '</ul></div>';
+  }
+  if (attributi && attributi.length) {
+    html += '<div class="blocco"><p class="occhiello">Dati tecnici</p><dl class="dati">'
+      + attributi.map(x => '<dt>' + h(x.etichetta) + '</dt><dd>' + h(x.valore) + '</dd>').join('') + '</dl></div>';
+  } else {
+    html += '<div class="bozza-nota">Nei dati della bozza la scheda completa c\'è solo per «Raccordo a T» TECEflex: qui ci andrebbero i suoi dati tecnici.</div>';
+  }
+  html += '</div><div class="foglio-piede"><div class="stepper attivo" role="group" aria-label="Quanti pezzi">'
+    + '<button type="button" data-sqta="-1" aria-label="Uno in meno"' + (schedaQta > 1 ? '' : ' disabled') + '>' + ico.meno + '</button>'
+    + '<span aria-live="polite">' + schedaQta + '</span><button type="button" data-sqta="1" aria-label="Uno in più">' + ico.piu + '</button></div>'
+    + '<button type="button" class="aggiungi" data-aggiungi="' + v.id + '">Aggiungi <small>€ ' + h(v.prezzo) + ' cad.</small></button></div>';
+  foglio.innerHTML = html;
+  if (foglio.hidden) {
+    foglio.hidden = false; velo.hidden = false; document.body.classList.add('foglio-aperto');
+    requestAnimationFrame(() => { foglio.classList.add('su'); velo.classList.add('su'); });
+    foglio.querySelector('[data-chiudi]').focus({ preventScroll: true });
+  }
+}
+function chiudiFoglio() {
+  if (foglio.hidden) return;
+  foglio.classList.remove('su'); velo.classList.remove('su'); document.body.classList.remove('foglio-aperto');
+  setTimeout(() => { foglio.hidden = true; velo.hidden = true; }, 250);
+  schedaScelta = null; schedaQta = 1;
+}
+
+/* ---------------- Carrello finto e avvisi ---------------- */
+
+function aggiornaBarraVai() {
+  const n = Object.values(carrello).reduce((a, b) => a + b, 0);
+  document.getElementById('barra-vai').hidden = !n;
+  document.getElementById('pezzi').textContent = n + (n === 1 ? ' pezzo' : ' pezzi');
+}
+function cambiaQuantita(id, passo) {
+  carrello[id] = Math.max(0, (carrello[id] || 0) + passo);
+  document.querySelectorAll('[data-passo][data-id="' + id + '"]').forEach(b => {
+    const st = b.parentNode;
+    st.querySelector('span').textContent = carrello[id];
+    st.classList.toggle('attivo', carrello[id] > 0);
+    st.querySelector('[data-passo="-1"]').disabled = !carrello[id];
+  });
+  aggiornaBarraVai();
+}
+let tAvviso;
+function avviso(t) {
+  let el = document.querySelector('.avviso');
+  if (!el) { el = document.createElement('div'); el.className = 'avviso'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.textContent = t; el.hidden = false;
+  clearTimeout(tAvviso); tAvviso = setTimeout(() => { el.hidden = true; }, 2200);
+}
+
+/* ---------------- Tocchi ---------------- */
+
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button, a');
+  if (!b) { if (ev.target === velo) history.back(); return; }
+  const s = statoDaIndirizzo();
+  if (b.matches('.navbar a')) { ev.preventDefault(); return; }
+  if (b.dataset.passo) return cambiaQuantita(+b.dataset.id, +b.dataset.passo);
+  if (b.dataset.risposta) { window.scrollTo(0, 0); return vai({ q: s.q, r: s.r ? s.r + ';' + b.dataset.risposta : b.dataset.risposta }); }
+  if (b.hasAttribute('data-indietro')) return history.back();
+  if (b.hasAttribute('data-ricomincia')) return vai({ q: s.q });
+  if (b.hasAttribute('data-ricomincia-tutto')) { campo.value = ''; campo.focus(); return vai({}); }
+  if (b.hasAttribute('data-altre')) return vai({ q: s.q, r: s.r, vista: 'altre' }, true);
+  if (b.hasAttribute('data-tutti')) { window.scrollTo(0, 0); return vai({ q: s.q, r: s.r, vista: 'tutti' }); }
+  if (b.hasAttribute('data-torna')) return history.back();
+  if (b.hasAttribute('data-piu')) return avviso('Nei dati della bozza ci sono solo i primi 12');
+  if (b.dataset.cerca) { campo.value = b.dataset.cerca; return cercaMentreScrivi(); }
+  if (b.dataset.scheda) return vai({ q: s.q, r: s.r, vista: s.vista, scheda: b.dataset.scheda });
+  if (b.hasAttribute('data-chiudi')) return history.back();
+  if (b.hasAttribute('data-tendina')) {
+    const aperta = b.getAttribute('aria-expanded') === 'true';
+    b.setAttribute('aria-expanded', String(!aperta)); b.nextElementSibling.hidden = aperta; return;
+  }
+  if (b.dataset.sqta) { schedaQta = Math.max(1, schedaQta + +b.dataset.sqta); apriScheda(+s.scheda); return; }
+  if (b.dataset.variante) { schedaScelta = +b.dataset.variante; apriScheda(+s.scheda); return; }
+  if (b.dataset.aggiungi) {
+    const id = +b.dataset.aggiungi; cambiaQuantita(id, schedaQta);
+    avviso('Aggiunto al carrello'); history.back(); return;
+  }
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !foglio.hidden) history.back(); });
+
+// Mentre si scrive: segnaposto subito, «Cerco…» solo dopo 300 ms, risposta finta dopo 700 ms. Mai una navigazione
+// che chiuda la tastiera: si sostituisce l'indirizzo e si ridisegna solo la parte sotto il campo.
+let tCerca, tScritta;
+function cercaMentreScrivi() {
+  const q = campo.value;
+  svuota.hidden = !q;
+  clearTimeout(tCerca); clearTimeout(tScritta);
+  if (!q.trim()) return vai({}, true);
+  disegnaCaricamento(false);
+  tScritta = setTimeout(() => { const c = vista.querySelector('.cerco'); if (c) c.textContent = 'Cerco…'; }, 300);
+  tCerca = setTimeout(() => { clearTimeout(tScritta); vai({ q: q.trim() }, true); }, 700);
+}
+campo.addEventListener('input', cercaMentreScrivi);
+campo.addEventListener('keydown', ev => { if (ev.key === 'Enter') campo.blur(); });
+svuota.addEventListener('click', () => { campo.value = ''; campo.focus(); cercaMentreScrivi(); });
+window.addEventListener('popstate', disegna);
+
+/* ---------------- Menu della bozza ---------------- */
+
+const SCHERMATE = [
+  ['Ricerca vuota', {}],
+  ['Mentre si scrive', { vista: 'carica' }],
+  ['Prima domanda (tee 16)', { q: 'tee 16' }],
+  ['Domanda con «Altre…» (pompa)', { q: 'pompa' }],
+  ['«Altre…» aperte (pompa)', { q: 'pompa', vista: 'altre' }],
+  ['Dopo una risposta', { q: 'tee 16', r: 'impianto:Acqua (sanitario, riscaldamento)' }],
+  ['Dopo due risposte', { q: 'tee 16', r: 'impianto:Acqua (sanitario, riscaldamento);giunzione:A pressare' }],
+  ['Dopo «Non so» (squadretta)', { q: 'squadretta', r: 'misura:*' }],
+  ['Pochi pezzi, niente domande', { q: 'raccordo gas 3/4 f' }],
+  ['Codice scritto (0802N404)', { q: '0802N404' }],
+  ['Nessun risultato (canapa)', { q: 'canapa' }],
+  ['Motore spento', { vista: 'spento' }],
+  ['Vedi tutti i risultati', { q: 'tee 16', vista: 'tutti' }],
+  ['Scheda del prodotto', { q: 'tee 16', scheda: '35830' }],
+];
+const menu = document.getElementById('schermata');
+menu.innerHTML = SCHERMATE.map((x, i) => '<option value="' + i + '">' + h(x[0]) + '</option>').join('');
+menu.addEventListener('change', () => { campo.blur(); window.scrollTo(0, 0); vai(SCHERMATE[+menu.value][1]); });
+function sincronizzaMenu(s) {
+  const i = SCHERMATE.findIndex(x => indirizzo(x[1]) === indirizzo(s));
+  if (i >= 0) menu.value = String(i);
+}
+
+disegna();
+</script>
+</body>
+</html>

@@ -10,6 +10,8 @@ const richieste = require('../../logica/ordini/richieste');
 const flusso = require('../../logica/ordini/flusso_cliente');
 const orari = require('../../logica/ordini/orari');
 const ricerche = require('../../logica/catalogo/ricerche');
+const banconista = require('../../logica/catalogo/banconista');
+const scheda = require('../../logica/catalogo/scheda');
 
 const router = creaRouter();
 
@@ -100,6 +102,24 @@ router.get('/api/cerca', limiti.ricerca, requireRole('cliente'), async (req, res
   const risultati = q.length >= 2 ? await catalogo.cercaProdotti(q, ambito) : [];
   if (q.length >= 2) salvaRicerca(req, q, risultati, { categoria: ambito.macroSlug, sottocategoria: ambito.sotto, marchio: ambito.brandSlug });
   res.json({ risultati: risultati.map((p) => prodottoJson(p)), troncato: !!risultati.troncato });
+});
+
+// La ricerca con le domande del banconista (docs/piano-ricerca-catalogo.md, «Fase 2»): `q` = la frase, `r` = le risposte già date
+// («dim:valore;dim:valore»). Risponde con il JSON unico: domanda, risposte con le foto, pezzi e, sotto, tutti i risultati di sempre. Con il motore spento
+// o lento niente domande: `prodotti` sono i risultati di sempre. Si salva come le altre ricerche.
+router.get('/api/ricerca', limiti.ricerca, requireRole('cliente'), async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 200);
+  if (q.length < 2) return res.json(banconista.jsonRicerca({ q, tutti: [], dom: null }, prodottoJson));
+  const esito = await banconista.ricerca(q, String(req.query.r || ''));
+  salvaRicerca(req, q, esito.tutti);
+  res.json(banconista.jsonRicerca(esito, (p) => prodottoJson(p)));
+});
+
+// La scheda del prodotto in JSON (docs/piano-ricerca-catalogo.md, «Fase 2»): il prodotto con varianti, prezzo e dati tecnici. 404 se non c'è o è spento.
+router.get('/api/prodotto/:id', limiti.ricerca, requireRole('cliente'), async (req, res) => {
+  const trovata = await scheda.schedaProdotto(req.params.id);
+  if (!trovata) return res.status(404).json({ errore: 'Prodotto non trovato.' });
+  res.json({ prodotto: scheda.jsonScheda(trovata, (p) => prodottoJson(p)) });
 });
 
 // Mostra la vetrina "Elementi con foto": trasversale alle categorie, cresce da sola man mano che i prodotti guadagnano una foto (vedi

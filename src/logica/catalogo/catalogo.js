@@ -1010,6 +1010,7 @@ module.exports = {
   infoVarianti,
   raggruppaVarianti,
   cercaProdotti,
+  prodottiPerCodici,
   macroCategorie,
   immagineCategoria,
   categorieHome,

@@ -16,8 +16,8 @@
     <ul class="po-fila" role="list">
       <% po.forEach(function (a) { %>
         <li class="po-voce<%= a.foto ? ' po-con-foto' : '' %>">
-          <%# La foto del prodotto appena c'è (products.foto_url); senza, la scheda resta solo testo. %>
-          <% if (a.foto) { %><img class="po-foto" src="<%= a.foto %>" alt="" loading="lazy" decoding="async"><% } %>
+          <%# La foto del prodotto appena c'è (products.foto_url); senza, la scheda resta solo testo. Sta su un piccolo palco con l'ombra a terra (.po-palco, stile «Rilievo» del 17/12/2026). %>
+          <% if (a.foto) { %><span class="po-palco"><img class="po-foto" src="<%= a.foto %>" alt="" loading="lazy" decoding="async"></span><% } %>
           <span class="po-nome"><%= a.nome %></span>
           <span class="po-pezzi">Ordinati <strong><%= a.pezzi %></strong> pz</span>
           <% if (a.disponibile === false) { %>

@@ -960,6 +960,22 @@
     );
   }
 
+  // Le righe compatte servono anche al banconista (assets/js/26_banconista.js), che disegna le sue schermate da sé: gli si passano
+  // la riga, il ridisegno delle quantità e l'aggiunta di N pezzi dalla scheda del prodotto (passa dalla stessa coda di salvataggio).
+  window.RigheCompatte = {
+    rigaHtml: rigaCompattaHtml,
+    ridisegna: ridisegnaRighe,
+    quantita: qtaRiga,
+    aggiungi: function (id, n) {
+      const dopo = limitaQuantita(qtaRiga(id) + n);
+      if (dopo === qtaRiga(id)) return;
+      righe.volute[id] = dopo;
+      disegnaRiga(id);
+      disegnaTotaliRighe();
+      salvaRighe();
+    },
+  };
+
   // Cambio misura dentro una riga compatta: prezzo, stato e stepper (con la quantità già nel
   // carrello per quella misura) passano alla variante scelta.
   function applicaVarianteRiga(card, v) {
@@ -1209,18 +1225,48 @@
       const q = campoRicerca.value.trim();
       if (q === ultima) return;
       ultima = q;
+      const banco = bancoAttivo();
       if (q.length < 2) {
-        scorrimento.riparti();
-        contenitore.innerHTML = contenutoIniziale;
-        scorrimento.ripristina();
-        mostraPaginazione(true);
-        applicaScelte(contenitore); // l'elenco di partenza ha i campi a 0: si rimettono le quantità scelte
-        ricalcolaBarra();
-        // L'elenco di partenza ha le quantità di quando la pagina è stata caricata: si rimettono quelle di ora.
-        if (righeCompatte) ridisegnaRighe();
+        if (banco) banco.svuotato(); // l'indirizzo perde la ricerca e le risposte
+        tornaAllElenco();
         return;
       }
       scorrimento.ferma();
+      // Home e /cerca: la ricerca la fa il banconista (domande + pezzi; a motore spento la ricerca di sempre, disegnata da lui).
+      if (banco) {
+        mostraPaginazione(false);
+        banco.cerca(q);
+        return;
+      }
+      cercaSemplice(q);
+    }
+
+    // Il banconista c'è solo dove #risultati lo chiede (data-banconista: home e /cerca senza filtri) e se il suo pezzo è partito.
+    function bancoAttivo() {
+      return !ambito && contenitore.hasAttribute('data-banconista') && window.Banconista ? window.Banconista : null;
+    }
+
+    // Rimette l'elenco di partenza della pagina (le categorie in home), come prima di cercare.
+    function tornaAllElenco() {
+      scorrimento.riparti();
+      contenitore.innerHTML = contenutoIniziale;
+      scorrimento.ripristina();
+      mostraPaginazione(true);
+      applicaScelte(contenitore); // l'elenco di partenza ha i campi a 0: si rimettono le quantità scelte
+      ricalcolaBarra();
+      // L'elenco di partenza ha le quantità di quando la pagina è stata caricata: si rimettono quelle di ora.
+      if (righeCompatte) ridisegnaRighe();
+    }
+
+    // Il banconista ridisegna da sé (tasto indietro, risposte): gli si danno l'elenco di partenza e l'ultima frase cercata.
+    window.RicercaLive = {
+      tornaAllElenco: function () { ultima = ''; scorrimento.riparti(); tornaAllElenco(); },
+      cercata: function (q) { ultima = q; scorrimento.ferma(); mostraPaginazione(false); },
+      disegnaRisultati: function (risultati, troncato) { disegnaRisultati(risultati, troncato); },
+    };
+
+    // La ricerca di sempre, senza domande (pagine con un ambito: categoria, marchio…).
+    function cercaSemplice(q) {
       fetch('/api/cerca?q=' + encodeURIComponent(q) + (ambito ? '&' + ambito : ''))
         .then(leggiJson)
         .then(function (dati) {

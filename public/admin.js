@@ -160,6 +160,7 @@
     if (RM) return;
     L.forEach((x) => {
       const a = prima.get(x), b = x.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+      if (!a.width || !b.width) return; // nascosta prima o dopo (oltre le prime righe della lista): niente movimento
       if (dx || dy) x.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 550, easing: 'cubic-bezier(.2,.9,.3,1)' });
     });
   }
@@ -281,7 +282,7 @@
 
   // ---------- stato delle scelte dentro le pagine ----------
 
-  const st = { art: 'quantita', grp: 'filiale', cor: 'consegnate', dacc: 'ditta', ordini: 30, ricerca: '', cercaDitta: '', ordina: {} };
+  const st = { art: 'quantita', grp: 'filiale', cor: 'consegnate', dacc: 'ditta', ricerca: '', cercaDitta: '', ordina: {}, aperte: new Set() };
 
   // Una scelta a segmenti. `ops`: [[valore, testo]] (testi fissi o già resi innocui).
   const seg = (nome, val, ops, lab) => `<div class="seg" data-seg="${nome}" role="group" aria-label="${lab}"><span class="th"></span>${ops.map(([v, t]) => `<button type="button" aria-pressed="${String(v) === String(val)}" data-v="${e(v)}">${t}</button>`).join('')}</div>`;
@@ -313,6 +314,38 @@
     if (nome === 'dacc') { st.dacc = v; return ridisegna(true); }
   }
 
+  // ---------- liste: prime righe e «Mostra tutte» ----------
+
+  // Ogni lista (una tabella con id, o un riquadro con `data-lista`) mostra le prime righe; se ce ne sono di più, sotto c'è «Mostra tutte» (e poi «Mostra meno»).
+  const RIGHE_VISIBILI = 4;
+  const righeDi = (box) => (box.tagName === 'TABLE' ? [...box.tBodies[0].rows] : [...box.children]);
+  const chiaveLista = (box) => box.id || box.dataset.lista;
+  // Mentre si cerca dentro una lista, si vede tutto quello che corrisponde.
+  const cercando = (box) => (box.id === 'tditte' && st.cercaDitta.trim() !== '') || (box.id === 'tricerche' && st.ricerca.trim() !== '');
+  // Mette a posto una lista: nasconde le righe oltre le prime e (ri)disegna il pulsante sotto. Si può richiamare quando vuole: riparte sempre da come sono le righe adesso.
+  function limite(box) {
+    if (!box || (box.tagName === 'TABLE' && !box.tBodies[0])) return;
+    const chiave = chiaveLista(box), dopo = (box.tagName === 'TABLE' && box.closest('.scroll')) || box;
+    const vecchio = dopo.nextElementSibling;
+    if (vecchio && vecchio.classList.contains('piu') && vecchio.dataset.per === chiave) vecchio.remove();
+    const righe = righeDi(box).filter((r) => !r.hidden);
+    const tutte = st.aperte.has(chiave) || cercando(box);
+    righeDi(box).forEach((r) => r.classList.toggle('oltre', !tutte && !r.hidden && righe.indexOf(r) >= RIGHE_VISIBILI));
+    if (righe.length <= RIGHE_VISIBILI || cercando(box)) return;
+    dopo.insertAdjacentHTML('afterend', `<p class="piu" data-per="${e(chiave)}"><button class="btn sec picc" type="button" data-espandi="${e(chiave)}" aria-expanded="${st.aperte.has(chiave)}">${st.aperte.has(chiave) ? 'Mostra meno' : 'Mostra tutte (' + fmt(righe.length) + ')'}</button></p>`);
+  }
+  // Mette a posto tutte le liste di una zona della pagina.
+  const limiti = (radice) => $$('table[id], [data-lista]', radice).forEach(limite);
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-espandi]');
+    if (!b) return;
+    const k = b.dataset.espandi;
+    if (st.aperte.has(k)) st.aperte.delete(k); else st.aperte.add(k);
+    limite(document.getElementById(k) || $(`[data-lista="${k}"]`));
+    const nuovo = $(`[data-espandi="${k}"]`);
+    if (nuovo) nuovo.focus({ preventScroll: true });
+  });
+
   // ---------- tabelle ordinabili ----------
 
   // Intestazione di colonna ordinabile.
@@ -331,7 +364,7 @@
       const o = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'it');
       return dir === 'ascending' ? o : -o;
     });
-    flip(b, () => R.forEach((r) => b.appendChild(r)));
+    flip(b, () => { R.forEach((r) => b.appendChild(r)); limite(tab); });
   }
   // Rimette l'ordine scelto dopo un nuovo disegno.
   function rimettiOrdine(r) {
@@ -415,7 +448,7 @@
     <div class="row">
       <section class="card"><div class="hd"><h2>Adesso</h2>${AGGIORNATO}</div>
         <div class="k" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">${fasiAdesso.map((c) => `<div class="st"><p>${e(c.etichetta)}</p><div class="v">${fmt(c.numero)}</div></div>`).join('')}</div>
-        ${inCorso.length ? `<div style="margin-top:10px">${inCorso.map((x) => `<div class="now"><span class="dot"></span><span><b>${e(x.cliente || 'Cliente')}</b><div class="sub">${e(x.etichetta)}${x.banco ? ' · ' + e(x.banco) : ''}${x.corriere ? ' · ' + e(x.corriere) : ''}</div></span><span class="pl ${x.da_minuti > 15 ? 'warn' : 'ac'}">${e(minuti(x.da_minuti))}</span></div>`).join('')}</div>`
+        ${inCorso.length ? `<div data-lista="incorso" style="margin-top:10px">${inCorso.map((x) => `<div class="now"><span class="dot"></span><span><b>${e(x.cliente || 'Cliente')}</b><div class="sub">${e(x.etichetta)}${x.banco ? ' · ' + e(x.banco) : ''}${x.corriere ? ' · ' + e(x.corriere) : ''}</div></span><span class="pl ${x.da_minuti > 15 ? 'warn' : 'ac'}">${e(minuti(x.da_minuti))}</span></div>`).join('')}</div>`
           : '<p class="sub" style="margin-top:12px">Tutto tranquillo: nessun ordine in corso.</p>'}
       </section>
       <section class="card w2"><div class="hd"><h2>Richieste per ora del giorno</h2><span class="sub">passa sulle barre</span></div>
@@ -432,11 +465,11 @@
     </div>
     <section class="card p0"><div class="hd"><h2>Ordini del periodo</h2><span class="sub">${fmt(d.ordini.totale)} ordini${d.ordini.troncato ? ' · elencati i più recenti' : ''} · clicca una riga</span></div>
       ${elenco.length ? `<div class="scroll" style="margin-top:12px"><table id="tordini"><thead><tr>${th('Ordine')}${th('Inviato')}${th('Cliente')}${th('Banco')}${th('Esito')}${th('Tempo', 1)}${th('Materiale', 1)}</tr></thead>
-        <tbody>${elenco.slice(0, st.ordini).map((o) => {
+        <tbody>${elenco.map((o) => {
           const p = ESITO[o.esito] || ['', 'gr'];
           return `<tr class="cl" data-ordine="${o.ordine_id || ''}" data-richiesta="${o.richiesta_id}" tabindex="0"><td class="mono" style="color:var(--ac);font-weight:700" data-v="${o.ordine_id || 0}">${o.ordine_id ? '#' + o.ordine_id : 'R' + o.richiesta_id}${o.di_prova ? ' <span class="pl gr">prova</span>' : ''}</td><td data-v="${e(o.creata_il)}">${e(quando(o.creata_il))}</td><td>${e(o.cliente)}</td><td class="sub">${e(o.banco)}</td><td><span class="pl ${p[1]}">${e(etichettaEsito[o.esito] || o.esito)}</span></td><td class="r" data-v="${o.tempi && o.tempi.totale != null ? o.tempi.totale : -1}">${e(minuti(o.tempi && o.tempi.totale))}</td><td class="r" data-v="${o.materiale || 0}">${eur(o.materiale)}</td></tr>`;
         }).join('')}</tbody></table></div>
-        ${elenco.length > st.ordini ? `<p style="padding:12px 20px"><button class="btn sec picc" type="button" data-altri-ordini>Mostra tutti (${fmt(elenco.length)})</button></p>` : ''}` : `<div style="padding:0 20px 20px">${vuoto('Nessun ordine', 'in questo periodo')}</div>`}
+        ` : `<div style="padding:0 20px 20px">${vuoto('Nessun ordine', 'in questo periodo')}</div>`}
     </section>`;
   }
 
@@ -471,7 +504,6 @@
   document.addEventListener('click', (ev) => {
     const tr = ev.target.closest('tr[data-richiesta]');
     if (tr) return tr.dataset.ordine ? apriOrdine(+tr.dataset.ordine) : apriOrdine(+tr.dataset.richiesta, true);
-    if (ev.target.closest('[data-altri-ordini]')) { st.ordini = Infinity; ridisegna(true); }
   });
 
   // ---------- Articoli ----------
@@ -495,15 +527,15 @@
     </div>
     <div class="row">
       <section class="card p0 w2"><div class="hd"><h2>Più venduti</h2>${seg('art', st.art, [['quantita', 'Pezzi'], ['fatturato', 'Fatturato']], 'Ordina per')}</div>
-        <div id="alist" class="${st.art === 'fatturato' ? 'byf' : ''}" style="margin-top:14px">${arts.length ? arts.map((a, i) => `<div class="it${i ? '' : ' top'}" data-quantita="${a.quantita}" data-fatturato="${a.fatturato}"><span class="rk">${String(i + 1).padStart(2, '0')}</span><div class="nm"><div style="font-weight:600">${e(a.nome)}</div><div class="sub"><span class="mono">${e(a.codice)}</span>${a.marchio ? ' · ' + e(a.marchio) : ''} · ${fmt(a.ordini)} ordini</div><div class="pr"><i data-w="${(a[st.art] / max) * 100}%"></i></div></div><div class="vals"><b>${fmt(a.quantita)} pz</b><span>${eur(a.fatturato)}</span></div></div>`).join('') : `<div style="padding:0 20px 20px">${vuoto('Nessun articolo', 'in questo periodo')}</div>`}</div>
+        <div id="alist" data-lista="alist" class="${st.art === 'fatturato' ? 'byf' : ''}" style="margin-top:14px">${arts.length ? arts.map((a, i) => `<div class="it${i ? '' : ' top'}" data-quantita="${a.quantita}" data-fatturato="${a.fatturato}"><span class="rk">${String(i + 1).padStart(2, '0')}</span><div class="nm"><div style="font-weight:600">${e(a.nome)}</div><div class="sub"><span class="mono">${e(a.codice)}</span>${a.marchio ? ' · ' + e(a.marchio) : ''} · ${fmt(a.ordini)} ordini</div><div class="pr"><i data-w="${(a[st.art] / max) * 100}%"></i></div></div><div class="vals"><b>${fmt(a.quantita)} pz</b><span>${eur(a.fatturato)}</span></div></div>`).join('') : `<div style="padding:0 20px 20px">${vuoto('Nessun articolo', 'in questo periodo')}</div>`}</div>
       </section>
       <div class="stack">
         <section class="card"><div class="hd"><h2>Per categoria</h2></div>
           ${totCat ? `<div class="stk">${d.per_categoria.map((c, i) => `<i data-w="${Math.max(0.6, pc(c.fatturato, totCat))}%" style="background:${COLORI[i % COLORI.length]}" data-tip="${e(c.nome)}: ${eur(c.fatturato)}"></i>`).join('')}</div>
-          <div style="margin-top:12px">${d.per_categoria.map((c, i) => `<div class="now n0"><span class="sq" style="background:${COLORI[i % COLORI.length]}"></span><span>${e(c.nome)}<div class="sub">${fmt(c.quantita)} pezzi</div></span><b>${eur(c.fatturato)}</b></div>`).join('')}</div>` : vuoto('Nessuna vendita', 'in questo periodo')}
+          <div data-lista="categorie" style="margin-top:12px">${d.per_categoria.map((c, i) => `<div class="now n0"><span class="sq" style="background:${COLORI[i % COLORI.length]}"></span><span>${e(c.nome)}<div class="sub">${fmt(c.quantita)} pezzi</div></span><b>${eur(c.fatturato)}</b></div>`).join('')}</div>` : vuoto('Nessuna vendita', 'in questo periodo')}
         </section>
         <section class="card"><div class="hd"><h2>Per marchio</h2></div>
-          ${d.per_marchio.length ? d.per_marchio.slice(0, 10).map((m) => `<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:6px"><span>${e(m.nome)}</span><b>${eur(m.fatturato)}</b></div><div class="pr"><i data-w="${Math.max(1, pc(m.fatturato, maxMar))}%"></i></div></div>`).join('') : vuoto('Nessun marchio', 'in questo periodo')}
+          ${d.per_marchio.length ? `<div data-lista="marchi">${d.per_marchio.slice(0, 10).map((m) => `<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:6px"><span>${e(m.nome)}</span><b>${eur(m.fatturato)}</b></div><div class="pr"><i data-w="${Math.max(1, pc(m.fatturato, maxMar))}%"></i></div></div>`).join('')}</div>` : vuoto('Nessun marchio', 'in questo periodo')}
         </section>
       </div>
     </div>
@@ -512,10 +544,10 @@
     </section>` : ''}
     <div class="row">
       <section class="card w2"><div class="hd"><h2>Comprati spesso insieme</h2></div>
-        ${d.comprati_insieme.length ? d.comprati_insieme.map((c) => `<div class="pair"><span>${e(c.a.nome)}</span><span class="x">+</span><span>${e(c.b.nome)}</span><b>${fmt(c.ordini)} ordini</b></div>`).join('') : vuoto('Nessuna coppia', 'servono più ordini con più articoli')}
+        ${d.comprati_insieme.length ? `<div data-lista="insieme">${d.comprati_insieme.map((c) => `<div class="pair"><span>${e(c.a.nome)}</span><span class="x">+</span><span>${e(c.b.nome)}</span><b>${fmt(c.ordini)} ordini</b></div>`).join('')}</div>` : vuoto('Nessuna coppia', 'servono più ordini con più articoli')}
       </section>
       <section class="card"><div class="hd"><h2>Mancanti al banco</h2></div>
-        ${d.mancanti.length ? d.mancanti.map((m) => `<div class="now"><span><b>${e(m.nome)}</b><div class="sub mono">${e(m.codice)}</div></span><span class="pl warn">${fmt(m.volte)} volte · ${fmt(m.quantita_mancante)} pz</span></div>`).join('') : vuoto('Nessuna consegna parziale', 'qui compaiono gli articoli richiesti che il banco non aveva')}
+        ${d.mancanti.length ? `<div data-lista="mancanti">${d.mancanti.map((m) => `<div class="now"><span><b>${e(m.nome)}</b><div class="sub mono">${e(m.codice)}</div></span><span class="pl warn">${fmt(m.volte)} volte · ${fmt(m.quantita_mancante)} pz</span></div>`).join('')}</div>` : vuoto('Nessuna consegna parziale', 'qui compaiono gli articoli richiesti che il banco non aveva')}
       </section>
     </div>`;
   }
@@ -533,6 +565,7 @@
         x.classList.toggle('top', !i);
         x.querySelector('.pr i').style.width = (x.dataset[k] / max) * 100 + '%';
       });
+      limite(L);
     });
   }
 
@@ -542,7 +575,7 @@
   function blocchiRicerche(r, { perAccount = true, elenco = null, soloAccount = null } = {}) {
     if (!r || !r.disponibile) return `<section class="card"><div class="hd"><h2>Ricerche nel catalogo</h2></div>${vuoto('Ricerche non ancora registrate', 'su questo database manca la tabella delle ricerche')}</section>`;
     const tot = r.totale;
-    const parole = (lista, vuotoT) => (lista.length ? `<div class="parole">${lista.slice(0, 10).map((p) => `<div class="now"><span><b>${e(p.testo)}</b><div class="sub">${fmt(p.account)} account · ultima ${e(quando(p.ultima_il))}</div></span><span class="pl ${p.senza_risultato ? 'warn' : 'gr'}">${fmt(p.volte)}×${p.senza_risultato ? ' · 0 risultati' : ''}</span></div>`).join('')}</div>` : vuoto(vuotoT, 'in questo periodo'));
+    const parole = (chiave, lista, vuotoT) => (lista.length ? `<div class="parole" data-lista="${chiave}">${lista.slice(0, 10).map((p) => `<div class="now"><span><b>${e(p.testo)}</b><div class="sub">${fmt(p.account)} account · ultima ${e(quando(p.ultima_il))}</div></span><span class="pl ${p.senza_risultato ? 'warn' : 'gr'}">${fmt(p.volte)}×${p.senza_risultato ? ' · 0 risultati' : ''}</span></div>`).join('')}</div>` : vuoto(vuotoT, 'in questo periodo'));
     let righe = elenco ? elenco.filter((x) => !soloAccount || (x.account && String(x.account.id) === String(soloAccount))) : null;
     const q = st.ricerca.trim().toLowerCase();
     if (righe && q) righe = righe.filter((x) => (x.testo + ' ' + (x.account ? x.account.nome + ' ' + x.account.username : '')).toLowerCase().includes(q));
@@ -552,8 +585,8 @@
     </div>
     ${tot.troppe ? '<p class="msg warn">Nel periodo ci sono moltissime ricerche: i conti usano le più recenti. Scegli un periodo più corto per vederle tutte.</p>' : ''}
     <div class="row">
-      <section class="card"><div class="hd"><h2>Le più cercate</h2></div>${parole(r.piu_cercate, 'Nessuna ricerca')}</section>
-      <section class="card"><div class="hd"><h2>Cercate senza trovare niente</h2><span class="sub">cosa manca nel catalogo</span></div>${parole(r.senza_risultato, 'Tutte le ricerche hanno trovato qualcosa')}</section>
+      <section class="card"><div class="hd"><h2>Le più cercate</h2></div>${parole('piu-cercate', r.piu_cercate, 'Nessuna ricerca')}</section>
+      <section class="card"><div class="hd"><h2>Cercate senza trovare niente</h2><span class="sub">cosa manca nel catalogo</span></div>${parole('senza-risultato', r.senza_risultato, 'Tutte le ricerche hanno trovato qualcosa')}</section>
     </div>
     ${perAccount && r.per_account.length ? `<section class="card p0"><div class="hd"><h2>Chi cerca di più</h2></div><div class="scroll" style="margin-top:12px"><table id="tricacc"><thead><tr>${th('Account')}${th('Ricerche', 1)}${th('Senza risultato', 1)}${th('Ultima')}</tr></thead><tbody>
       ${r.per_account.map((a) => `<tr${a.ditta !== undefined ? ` class="cl" data-ditta="${e(a.ditta || 'privati')}" tabindex="0"` : ''}><td data-v="${e(a.nome)}"><b>${e(a.nome)}</b><div class="sub">${e(a.username)}${a.ditta ? ' · P.IVA ' + e(a.ditta) : ' · senza P.IVA'}</div></td><td class="r" data-v="${a.ricerche}">${fmt(a.ricerche)}</td><td class="r" data-v="${a.senza_risultato}">${fmt(a.senza_risultato)}</td><td data-v="${e(a.ultima_il)}">${e(quando(a.ultima_il))}</td></tr>`).join('')}
@@ -587,14 +620,14 @@
     const T = d.totale, tutte = [...d.ditte, d.privati].filter((x) => x && (x.chiave !== 'privati' || x.account));
     const sett = d.nuovi_iscritti;
     return `<div class="k">
-      ${kpi('user', 'Ditte con P.IVA', N(T.ditte), `${fmt(T.account)} account in tutto`)}
+      ${kpi('user', 'Ditte con P.IVA', N(T.ditte), `${fmt(T.collaboratori)} collaboratori in tutto`)}
       ${kpi('user', 'Senza partita IVA', N(T.account_senza_piva), 'account privati')}
       ${kpi('ref', 'Riordinano', N(d.riordinano.percentuale) + '<small> %</small>', `${fmt(d.riordinano.riordinano)} su ${fmt(d.riordinano.con_ordini)} con ordini`, 'ok')}
       ${kpi('alert', `Fermi da ${d.fermi.giorni} giorni`, N(d.fermi.account.length), 'account che ordinavano', d.fermi.account.length ? 'warn' : '')}
     </div>
     <section class="card p0"><div class="hd"><h2>Ditte</h2><label class="srch srch-ditte">${ic('srch', 16)}<input id="cerca-ditta" type="search" placeholder="Cerca ditta o P.IVA" aria-label="Cerca ditta o partita IVA" value="${e(st.cercaDitta)}"></label><a class="btn picc" href="/admin/nuova-ditta">Registra ditta</a></div>
-      <div class="scroll" style="margin-top:14px"><table id="tditte"><thead><tr>${th('Ditta')}${th('Account', 1)}${th('Richieste', 1)}${th('Ordini', 1)}${th('Spesa', 1)}${th('Ricerche', 1)}${th('Ultimo ordine')}</tr></thead><tbody>
-      ${tutte.map((x) => `<tr class="cl" data-ditta="${e(x.chiave)}" tabindex="0" data-q="${e((x.nome + ' ' + x.piva).toLowerCase())}"><td data-v="${x.chiave === 'privati' ? 'zzz' : e(x.nome)}"><b${x.chiave === 'privati' ? ' class="mut"' : ''}>${e(x.nome)}</b><div class="sub mono">${x.piva ? 'P.IVA ' + e(x.piva) : 'account privati'}</div></td><td class="r" data-v="${x.account}">${fmt(x.account)}</td><td class="r" data-v="${x.invii}">${fmt(x.invii)}</td><td class="r" data-v="${x.ordini}"><b>${fmt(x.ordini)}</b></td><td class="r" data-v="${x.spesa}">${eur(x.spesa)}</td><td class="r" data-v="${x.ricerche || 0}">${fmt(x.ricerche || 0)}${x.ricerche_senza_risultato ? ` <span class="sub">(${fmt(x.ricerche_senza_risultato)} a vuoto)</span>` : ''}</td><td data-v="${x.ultimo_ordine_il ? -giorniFa(x.ultimo_ordine_il) : -99999}">${statoOrdini(x.ultimo_ordine_il)}</td></tr>`).join('')}
+      <div class="scroll" style="margin-top:14px"><table id="tditte"><thead><tr>${th('Ditta')}${th('Collaboratori', 1)}${th('Richieste', 1)}${th('Ordini', 1)}${th('Spesa', 1)}${th('Ricerche', 1)}${th('Ultimo ordine')}</tr></thead><tbody>
+      ${tutte.map((x) => `<tr class="cl" data-ditta="${e(x.chiave)}" tabindex="0" data-q="${e((x.nome + ' ' + x.piva).toLowerCase())}"><td data-v="${x.chiave === 'privati' ? 'zzz' : e(x.nome)}"><b${x.chiave === 'privati' ? ' class="mut"' : ''}>${e(x.nome)}</b><div class="sub mono">${x.piva ? 'P.IVA ' + e(x.piva) : 'account privati'}</div></td><td class="r" data-v="${x.collaboratori || 0}">${fmt(x.collaboratori || 0)}</td><td class="r" data-v="${x.invii}">${fmt(x.invii)}</td><td class="r" data-v="${x.ordini}"><b>${fmt(x.ordini)}</b></td><td class="r" data-v="${x.spesa}">${eur(x.spesa)}</td><td class="r" data-v="${x.ricerche || 0}">${fmt(x.ricerche || 0)}${x.ricerche_senza_risultato ? ` <span class="sub">(${fmt(x.ricerche_senza_risultato)} a vuoto)</span>` : ''}</td><td data-v="${x.ultimo_ordine_il ? -giorniFa(x.ultimo_ordine_il) : -99999}">${statoOrdini(x.ultimo_ordine_il)}</td></tr>`).join('')}
       </tbody></table></div>
       <p class="sub" id="nores" hidden style="padding:16px 20px">Nessuna ditta trovata.</p>
     </section>
@@ -603,7 +636,7 @@
         ${barre(sett.map((x) => x.account), sett.map((x) => `settimana del ${giornoCorto(x.settimana)}: ${x.account}`), assiGiorni(sett.map((x) => x.settimana)), { alto: 110 })}
       </section>
       <section class="card"><div class="hd"><h2>Fermi da ${d.fermi.giorni} giorni</h2></div>
-        ${d.fermi.account.length ? d.fermi.account.map((a) => `<div class="now cl" data-ditta="${e(a.ditta || 'privati')}" tabindex="0" style="cursor:pointer"><span class="av">${e((a.username || '?').slice(0, 1))}</span><span><b>${e(a.nome)}</b><div class="sub">${e(a.username)} · ${fmt(a.ordini_sempre)} ordini in tutto</div></span><span class="pl warn">${fmt(a.giorni)} g</span></div>`).join('') : vuoto('Nessuno fermo', 'chi ordinava continua a ordinare')}
+        ${d.fermi.account.length ? `<div data-lista="fermi">${d.fermi.account.map((a) => `<div class="now cl" data-ditta="${e(a.ditta || 'privati')}" tabindex="0" style="cursor:pointer"><span class="av">${e((a.username || '?').slice(0, 1))}</span><span><b>${e(a.nome)}</b><div class="sub">${e(a.username)} · ${fmt(a.ordini_sempre)} ordini in tutto</div></span><span class="pl warn">${fmt(a.giorni)} g</span></div>`).join('')}</div>` : vuoto('Nessuno fermo', 'chi ordinava continua a ordinare')}
       </section>
     </div>
     <h2 style="font-size:20px;margin-top:8px">Ricerche nel catalogo</h2>
@@ -616,6 +649,7 @@
     $$('#tditte tbody tr').forEach((r) => { const ok = !q || r.dataset.q.includes(q); r.hidden = !ok; n += ok; });
     const nr = $('#nores');
     if (nr) nr.hidden = !!n;
+    limite($('#tditte'));
   }
   document.addEventListener('click', (ev) => {
     const r = ev.target.closest('[data-ditta]');
@@ -625,14 +659,14 @@
   // ---------- una ditta ----------
 
   function paginaDitta(d) {
-    const x = d.ditta, acc = d.account;
-    const scelto = st.dacc !== 'ditta' && acc.find((a) => String(a.id) === st.dacc) ? acc.find((a) => String(a.id) === st.dacc) : null;
+    const x = d.ditta, col = d.collaboratori || [], principali = d.account.filter((a) => !a.collaboratore);
+    const scelto = st.dacc !== 'ditta' ? col.find((c) => c.chiave === st.dacc) || null : null;
     const articoli = scelto ? scelto.articoli : d.articoli;
     const g = giorniFa(x.ultimo_ordine_il);
-    const ops = [['ditta', 'Tutta la ditta'], ...acc.map((a) => [a.id, e(a.username)])];
-    const scelta = acc.length > 1 ? (acc.length <= 4 ? seg('dacc', st.dacc, ops, 'Di chi') : `<select class="scelta" data-dacc aria-label="Di chi">${ops.map(([v, t]) => `<option value="${e(v)}"${String(v) === st.dacc ? ' selected' : ''}>${t}</option>`).join('')}</select>`) : '';
+    const ops = [['ditta', 'Tutta la ditta'], ...col.map((c) => [c.chiave, e(c.nome)])];
+    const scelta = col.length ? (col.length <= 3 ? seg('dacc', st.dacc, ops, 'Di chi') : `<select class="scelta" data-dacc aria-label="Di chi">${ops.map(([v, t]) => `<option value="${e(v)}"${String(v) === st.dacc ? ' selected' : ''}>${t}</option>`).join('')}</select>`) : '';
     return `<div><a class="bk" href="/admin/idraulici${e(queryPeriodo())}">${ic('back', 16)} Idraulici</a>
-      <div class="tags">${x.piva ? `<span class="pl gr mono">P.IVA ${e(x.piva)}</span>` : '<span class="pl gr">account senza partita IVA</span>'}${x.iscritta_il ? `<span class="pl gr">iscritta il ${e(giorno(x.iscritta_il))}</span>` : ''}${statoOrdini(x.ultimo_ordine_il)}</div></div>
+      <div class="tags">${x.piva ? `<span class="pl gr mono">P.IVA ${e(x.piva)}</span>` : '<span class="pl gr">account senza partita IVA</span>'}${x.iscritta_il ? `<span class="pl gr">iscritta il ${e(giorno(x.iscritta_il))}</span>` : ''}<span class="pl gr">${fmt(col.length)} ${col.length === 1 ? 'collaboratore' : 'collaboratori'}</span>${statoOrdini(x.ultimo_ordine_il)}</div></div>
     <div class="k">
       ${kpi('box', 'Richieste', N(x.invii), 'inviate nel periodo')}
       ${kpi('ok', 'Ordini', N(x.ordini), `${fmt(x.consegnati)} consegnati · ${fmt(x.ordini_sempre)} da sempre`)}
@@ -641,9 +675,11 @@
       ${kpi('srch', 'Ricerche', N(x.ricerche || 0), `${fmt(x.ricerche_senza_risultato || 0)} senza risultato`)}
     </div>
     <div class="row">
-      <section class="card"><div class="hd"><h2>Account della ditta</h2></div>
-        ${acc.map((a, i) => `<div class="now${i ? '' : ' n0'}"><span class="av">${e((a.username || '?').slice(0, 1))}</span><span><b>${e(a.username)}</b><div class="sub">${a.collaboratore ? 'collaboratore' : 'account principale'}${a.referente ? ' · ' + e(a.referente) : ''} · ${fmt(a.invii)} richieste · ${fmt(a.ordini)} ordini · ${eur(a.spesa)}</div>${a.attivo ? `<a class="sub" href="/admin/account/${Number(a.id)}/password">Nuova password</a>` : ''}</span><span class="pl ${a.attivo ? 'ok' : 'gr'}">${a.attivo ? 'attivo' : 'disattivato'}</span></div>`).join('')}
-        <p class="sub" style="margin-top:8px">Gli account con la stessa partita IVA stanno sotto la stessa ditta.</p>
+      <section class="card"><div class="hd"><h2>Collaboratori</h2><span class="sub">${fmt(col.length)}</span></div>
+        ${principali.map((a) => `<div class="sub" style="margin-bottom:8px">Account principale: <b>${e(a.username)}</b>${a.referente ? ' · ' + e(a.referente) : ''}${a.attivo ? ` · <a href="/admin/account/${Number(a.id)}/password">Nuova password</a>` : ' · disattivato'}</div>`).join('')}
+        ${col.length ? `<div class="parole" data-lista="collab">${col.map((c) => `<div class="now"><span class="av">${e((c.nome || '?').slice(0, 1))}</span><span><b>${e(c.nome)}</b><div class="sub">nome utente <span class="mono">${e(c.username)}</span> · ${fmt(c.ordini)} ${c.ordini === 1 ? 'ordine' : 'ordini'} · ${eur(c.spesa)}${c.attivo ? '' : ' · disattivato'}</div>${c.tipo === 'account' && c.attivo ? `<a class="sub" href="/admin/account/${Number(c.id)}/password">Nuova password</a>` : ''}</span>${statoOrdini(c.ultimo_ordine_il)}</div>`).join('')}</div>`
+          : vuoto('Nessun collaboratore', 'compaiono quando la ditta li aggiunge da «La mia squadra»')}
+        <p class="sub" style="margin-top:8px">Gli ordini dei collaboratori sono già contati nei totali della ditta.</p>
       </section>
       <section class="card p0 w2"><div class="hd"><h2>Cosa compra</h2>${scelta}</div>
         ${articoli.length ? `<div class="scroll" style="margin-top:14px"><table id="tart"><thead><tr>${th('Articolo')}${th('Pezzi', 1)}${th('Ordini', 1)}${th('Fatturato', 1)}</tr></thead><tbody>
@@ -651,8 +687,8 @@
         </tbody></table></div>` : `<div style="padding:0 20px 20px">${vuoto('Nessun articolo', 'in questo periodo')}</div>`}
       </section>
     </div>
-    <h2 style="font-size:20px;margin-top:8px">Ricerche nel catalogo${scelto ? ' di ' + e(scelto.username) : ''}</h2>
-    ${blocchiRicerche(d.ricerche, { perAccount: false, elenco: d.ricerche && d.ricerche.elenco ? d.ricerche.elenco : [], soloAccount: scelto ? scelto.id : null })}`;
+    <h2 style="font-size:20px;margin-top:8px">Ricerche nel catalogo${scelto && scelto.tipo === 'account' ? ' di ' + e(scelto.username) : ''}</h2>
+    ${blocchiRicerche(d.ricerche, { perAccount: false, elenco: d.ricerche && d.ricerche.elenco ? d.ricerche.elenco : [], soloAccount: scelto && scelto.tipo === 'account' ? scelto.id : null })}`;
   }
   document.addEventListener('change', (ev) => { if (ev.target.matches('[data-dacc]')) { st.dacc = ev.target.value; ridisegna(true); } });
 
@@ -716,7 +752,7 @@
     return `<div class="row">
       <section class="card"><div class="hd"><h2>Adesso</h2>${AGGIORNATO}</div>
         <div class="k" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><div class="st"><p>Disponibili</p><div class="v" style="color:var(--ok)">${fmt(A.disponibili)}</div></div><div class="st"><p>Liberi</p><div class="v">${fmt(A.liberi)}</div></div><div class="st"><p>In consegna</p><div class="v">${fmt(A.in_consegna)}</div></div></div>
-        <div style="margin-top:10px">${A.corrieri.length ? A.corrieri.map((c) => `<div class="now">${c.stato === 'non_disponibile' ? '<span class="sq" style="background:var(--gr);border-radius:50%"></span>' : '<span class="dot"></span>'}<span>${e(c.nome)}${c.ordine_id ? `<div class="sub">ordine #${c.ordine_id}${c.arrivo_promesso_il ? ' · arrivo promesso ' + e(quando(c.arrivo_promesso_il).slice(6)) : ''}</div>` : ''}</span><span class="pl ${TONO_CORRIERE[c.stato] || 'gr'}">${e(c.etichetta)}</span></div>`).join('') : '<p class="sub">Nessun corriere registrato.</p>'}</div>
+        <div data-lista="corrieri-adesso" style="margin-top:10px">${A.corrieri.length ? A.corrieri.map((c) => `<div class="now">${c.stato === 'non_disponibile' ? '<span class="sq" style="background:var(--gr);border-radius:50%"></span>' : '<span class="dot"></span>'}<span>${e(c.nome)}${c.ordine_id ? `<div class="sub">ordine #${c.ordine_id}${c.arrivo_promesso_il ? ' · arrivo promesso ' + e(quando(c.arrivo_promesso_il).slice(6)) : ''}</div>` : ''}</span><span class="pl ${TONO_CORRIERE[c.stato] || 'gr'}">${e(c.etichetta)}</span></div>`).join('') : '<p class="sub">Nessun corriere registrato.</p>'}</div>
       </section>
       <div class="w2 stack"><div class="k">
         ${kpi('truck', 'Consegne fatte', N(T.consegnate), `su ${fmt(T.prese)} prese${T.in_corso ? ' · ' + fmt(T.in_corso) + ' in corso' : ''}`)}
@@ -730,7 +766,7 @@
       </section></div>
     </div>
     <section class="card p0"><div class="hd"><h2>La squadra</h2>${seg('cor', st.cor, [['consegnate', 'Per consegne'], ['compenso', 'Per compenso']], 'Ordina la squadra')}</div>
-      ${d.per_corriere.length ? `<div class="team" id="team" style="margin-top:14px">${carteCorrieri(d)}</div>` : `<div style="padding:0 20px 20px">${vuoto('Nessuna consegna', 'in questo periodo')}</div>`}
+      ${d.per_corriere.length ? `<div class="team" id="team" data-lista="team" style="margin-top:14px">${carteCorrieri(d)}</div>` : `<div style="padding:0 20px 20px">${vuoto('Nessuna consegna', 'in questo periodo')}</div>`}
     </section>
     ${sc.numero ? `<section class="card p0"><div class="hd"><h2>Rimaste senza corriere</h2><span class="sub">il banco aveva accettato</span></div><div class="scroll" style="margin-top:12px"><table id="tscoperte"><thead><tr>${th('Richiesta')}${th('Inviata')}${th('Cliente')}${th('Banco')}</tr></thead><tbody>
       ${sc.elenco.map((x) => `<tr><td class="mono" data-v="${x.richiesta_id}">R${x.richiesta_id}${x.di_prova ? ' <span class="pl gr">prova</span>' : ''}</td><td data-v="${e(x.creata_il)}">${e(quando(x.creata_il))}</td><td>${e(x.cliente)}</td><td class="sub">${e(x.banco)}</td></tr>`).join('')}
@@ -743,7 +779,7 @@
     const tmp = document.createElement('div');
     tmp.innerHTML = carteCorrieri(dati.corrieri);
     const ordine = [...tmp.children].map((c) => c.dataset.chiave);
-    flip(box, () => [...box.children].sort((a, b) => ordine.indexOf(a.dataset.chiave) - ordine.indexOf(b.dataset.chiave)).forEach((c) => box.appendChild(c)));
+    flip(box, () => { [...box.children].sort((a, b) => ordine.indexOf(a.dataset.chiave) - ordine.indexOf(b.dataset.chiave)).forEach((c) => box.appendChild(c)); limite(box); });
   }
 
   // ---------- caricamento e aggiornamento ----------
@@ -794,6 +830,7 @@
     [...view.firstChild.children].forEach((c, i) => c.style.setProperty('--i', i));
     anima(view, quieto);
     rimettiOrdine(view);
+    limiti(view);
     if (pagina === 'idraulici') filtraDitte();
     secondi();
     if (quieto) { scrollTo(0, y); if (fuoco && $('#' + fuoco)) $('#' + fuoco).focus(); }

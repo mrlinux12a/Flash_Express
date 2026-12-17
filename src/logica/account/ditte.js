@@ -12,12 +12,8 @@ const anagrafiche = require('./anagrafiche');
 const { passwordValida, passwordCasuale, erroriNuovaPassword } = require('./password');
 const { scriviNuovaPassword, chiudiAltreSessioni, revocaAccessiApp } = require('./password_account');
 
-// Quanti collaboratori attivi può avere una ditta: un tetto largo, perché un account rubato non riempia il database.
-const MAX_COLLABORATORI = 50;
 const NOME_IN_USO = 'Questo nome utente è già in uso.';
 
-// Testo di un campo di modulo: sempre una stringa, senza spazi doppi né ai bordi.
-const testo = (v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '');
 // L'errore di Postgres «valore unico già presente»: il nome utente è stato preso da un altro fra il controllo e la scrittura.
 const giaPreso = (e) => !!e && e.code === '23505';
 
@@ -67,132 +63,6 @@ async function nuovaPassword(cliente) {
     await scriviNuovaPassword(cliente.id, password, '');
   })();
   return { username: cliente.username, password };
-}
-
-// ---------- Collaboratori (account principale della ditta) ----------
-
-// L'account principale con questo id, riletto dal database: un cliente attivo che non è a sua volta un collaboratore. null altrimenti.
-async function principale(id) {
-  const u = await db.prepare(`SELECT * FROM users WHERE id = ? AND ruolo = 'cliente'`).get(id);
-  return u && Number(u.attivo) === 1 && !u.account_principale_id ? u : null;
-}
-
-// I collaboratori di una ditta, prima gli attivi. Chi ha eliminato il suo account (nome utente «eliminato-…») non c'è più.
-async function collaboratori(principaleId) {
-  return db
-    .prepare(
-      `SELECT id, username, referente, telefono, email, attivo, deve_cambiare_password
-         FROM users
-        WHERE account_principale_id = ? AND ruolo = 'cliente' AND username <> 'eliminato-' || id
-        ORDER BY attivo DESC, lower(referente), id`
-    )
-    .all(principaleId);
-}
-
-// Il collaboratore con questo id, solo se è di QUESTA ditta: un id di un'altra ditta vale come inesistente.
-async function collaboratore(principaleId, id) {
-  return (await collaboratori(principaleId)).find((c) => Number(c.id) === Number(id)) || null;
-}
-
-// Un pezzo di nome utente: minuscolo, senza accenti, solo lettere e cifre.
-const pezzo = (v) => anagrafiche.normalizzaUtente(v).replace(/[^a-z0-9]/g, '').slice(0, 13);
-
-// Un nome utente libero per una persona: «marco.bianchi», poi «marco.bianchi2», «marco.bianchi3»…
-async function usernameLibero(nome, cognome) {
-  const base = [pezzo(nome), pezzo(cognome)].filter(Boolean).join('.');
-  const radice = base.length >= 3 ? base : 'utente.' + (base || 'ditta');
-  const presi = new Set((await db.prepare('SELECT username FROM users WHERE left(username, ?) = ?').all(radice.length, radice)).map((r) => r.username));
-  if (!presi.has(radice)) return radice;
-  let n = 2;
-  while (presi.has(radice + n)) n += 1;
-  return radice + n;
-}
-
-// Controlla il modulo del nuovo collaboratore: errori per campo, `{}` se va bene.
-function controllaCollaboratore(v) {
-  const errori = {};
-  if (!v.nome) errori.nome = 'Scrivi il nome.';
-  else if (v.nome.length > 60) errori.nome = 'Al massimo 60 caratteri.';
-  if (!v.cognome) errori.cognome = 'Scrivi il cognome.';
-  else if (v.cognome.length > 60) errori.cognome = 'Al massimo 60 caratteri.';
-  if (v.telefono.length > 40) errori.telefono = 'Al massimo 40 caratteri.';
-  if (v.email && (v.email.length > 200 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email))) errori.email = "L'email non sembra valida.";
-  return errori;
-}
-
-// Crea l'account di un collaboratore, con nome utente e password generati. `capo`: l'account principale (da `principale`). Senza telefono vale quello della
-// ditta (serve al corriere); senza email l'account non ha «Password dimenticata?»: ci pensa il capo. Ritorna { username, password, nome } oppure { errori, valori }.
-async function creaCollaboratore(capo, corpo) {
-  const c = corpo && typeof corpo === 'object' ? corpo : {};
-  const valori = { nome: testo(c.nome), cognome: testo(c.cognome), telefono: testo(c.telefono), email: testo(c.email) };
-  const errori = controllaCollaboratore(valori);
-  if (Object.keys(errori).length) return { errori, valori };
-
-  const nomeCompleto = valori.nome + ' ' + valori.cognome;
-  const attivi = (await collaboratori(capo.id)).filter((x) => Number(x.attivo) === 1);
-  // Ferma anche il modulo inviato due volte (doppio tocco, pagina ricaricata).
-  if (attivi.some((x) => String(x.referente).toLowerCase() === nomeCompleto.toLowerCase())) {
-    return { errori: { nome: `C'è già un account attivo per ${nomeCompleto}.` }, valori };
-  }
-  if (attivi.length >= MAX_COLLABORATORI) return { errori: { nome: `Hai già ${MAX_COLLABORATORI} collaboratori attivi: disattivane uno.` }, valori };
-
-  const password = passwordCasuale();
-  const hash = await bcrypt.hash(password, 10);
-  const inserisci = db.transaction(async (username) => {
-    const info = await db
-      .prepare(
-        `INSERT INTO users
-           (ruolo, username, password_hash, ragione_sociale, email, telefono, zona, partita_iva, codice_fiscale, indirizzo, cap, citta, provincia, sdi_pec,
-            indirizzo_consegna, referente, tipo_soggetto, stato_anagrafica, iscritto_il, geo_consenso, geo_lat, geo_lng, account_principale_id, deve_cambiare_password)
-         SELECT 'cliente', ?, ?, ragione_sociale, ?, COALESCE(NULLIF(?, ''), telefono), zona, partita_iva, codice_fiscale, indirizzo, cap, citta, provincia, sdi_pec,
-                indirizzo_consegna, ?, tipo_soggetto, stato_anagrafica, NOW(), geo_consenso, geo_lat, geo_lng, id, 1
-           FROM users WHERE id = ?`
-      )
-      .run(username, hash, valori.email, valori.telefono, nomeCompleto, capo.id);
-    await db
-      .prepare(
-        `INSERT INTO client_distributors (cliente_id, distributor_id, stato, codice_cliente, deciso_il)
-         SELECT ?::int, distributor_id, stato, codice_cliente, deciso_il FROM client_distributors WHERE cliente_id = ?`
-      )
-      .run(Number(info.lastInsertRowid), capo.id);
-  });
-
-  // Due capi che creano lo stesso nome nello stesso momento: il secondo riprova con il numero dopo.
-  for (let tentativo = 1; ; tentativo += 1) {
-    const username = await usernameLibero(valori.nome, valori.cognome);
-    try {
-      await inserisci(username);
-      return { username, password, nome: nomeCompleto };
-    } catch (e) {
-      if (!giaPreso(e) || tentativo >= 5) throw e;
-    }
-  }
-}
-
-// Password nuova per un collaboratore che l'ha persa: solo il suo capo, solo se è attivo. Ritorna { username, password, nome } o null.
-async function nuovaPasswordCollaboratore(principaleId, id) {
-  const c = await collaboratore(principaleId, id);
-  if (!c) return null;
-  const esito = await nuovaPassword({ ...c, ruolo: 'cliente' });
-  return esito && { ...esito, nome: c.referente };
-}
-
-// Accende o spegne l'account di un collaboratore. Spento non entra più: si chiudono subito sessioni, accessi dell'app e avvisi sul telefono. Gli ordini restano.
-// Ritorna false se non è un collaboratore di questa ditta.
-async function impostaAttivo(principaleId, id, attivo) {
-  const c = await collaboratore(principaleId, id);
-  if (!c) return false;
-  await db.transaction(async () => {
-    await db.prepare(`UPDATE users SET attivo = ? WHERE id = ? AND account_principale_id = ?`).run(attivo ? 1 : 0, c.id, principaleId);
-    if (attivo) return;
-    await chiudiAltreSessioni(c.id, '');
-    await revocaAccessiApp(c.id);
-  })();
-  if (!attivo) {
-    await require('../notifiche/push').rimuoviUtente(c.id).catch((err) => console.error('[collaboratori] telefoni non rimossi:', err.message));
-    await require('../notifiche/web_push').rimuoviUtente(c.id).catch((err) => console.error('[collaboratori] browser non rimossi:', err.message));
-  }
-  return true;
 }
 
 // ---------- Gli ordini della ditta, visti dal capo ----------
@@ -263,6 +133,6 @@ async function passwordScelta(utenteId) {
 }
 
 module.exports = {
-  MAX_COLLABORATORI, deveScegliere, registraDitta, nuovaPassword, principale, collaboratori, creaCollaboratore, nuovaPasswordCollaboratore, impostaAttivo,
+  deveScegliere, registraDitta, nuovaPassword,
   vedeOrdiniDi, ordiniDiChi, primoAccesso, passwordScelta,
 };

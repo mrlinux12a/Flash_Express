@@ -856,3 +856,17 @@ CREATE INDEX IF NOT EXISTS idx_ricerche_creato ON ricerche(creato_il);
 -- password generata ha `deve_cambiare_password` = 1 (la colonna e' del blocco «Area admin dei titolari»). Nessun dato esistente cambia. Il blocco si puo' rilanciare.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS account_principale_id INTEGER REFERENCES users(id);
 CREATE INDEX IF NOT EXISTS idx_users_account_principale ON users(account_principale_id) WHERE account_principale_id IS NOT NULL;
+
+-- Attributi del prodotto (17/12/2026, docs/piano-ricerca-catalogo.md «Fase 2»)
+-- I dati tecnici di ogni articolo del catalogo di db_serio (misure, come si collega, materiale, pressione…), per la scheda del prodotto del sito
+-- (GET /api/prodotto/:id). Li copia scripts/db/importa_catalogo_nuovo.js (anche da solo, con --solo-attributi) da attributo_tutti di db_serio_finale:
+-- una riga per dato, `etichetta` gia' scritta per l'installatore, `ordine` = posto nella scheda (prima le misure, poi come si collega, il materiale…).
+-- Cosi' la scheda funziona anche a motore spento. Senza questa tabella la scheda mostra solo nome, varianti e prezzo. Il blocco si puo' rilanciare.
+CREATE TABLE IF NOT EXISTS product_attributi (
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  chiave TEXT NOT NULL,
+  etichetta TEXT NOT NULL,
+  valore TEXT NOT NULL,
+  ordine INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (product_id, chiave)
+);

@@ -1,0 +1,343 @@
+/* ---------- «Rilievo morbido»: la home e la ricerca dell'installatore in rilievo (proposta A del 17/12/2026, scelta dall'utente) ----------
+   Solo nelle pagine con <body class="rilievo"> (views/cliente/home.ejs e cerca.ejs); le altre pagine non cambiano.
+   Le schede sono bianche con un gradino sotto (--rl-l px) e un'ombra morbida; campi e contatori sono scavati («pozzetti»); i tasti blu e quelli chiari
+   hanno il loro gradino e si abbassano al tocco; le foto stanno su un piccolo palco chiaro con l'ombra a terra e si sollevano al tocco.
+   Animazioni brevi solo dove aiutano (entrata della home, domande, barra della consegna, scheda del pezzo), tutte spente con «riduci movimento».
+   La fascia degli articoli sopra «Flash Delivery» resta FERMA (richiesta esplicita del 17/12/2026: nella proposta scorreva; .hero-articoli non si tocca).
+   Scelte di prima che restano: foto piccola nella fila «I pezzi che ordini di più» e il suo «+ Aggiungi» giallo (24_conferma.css), la barra in basso blu.
+   Il piccolo movimento che il CSS da solo non sa fare (palco delle foto delle righe, salto di «N pezzi») sta in assets/js/27_rilievo.js;
+   le classi del verso delle domande le mette assets/js/26_banconista.js. Racconto in docs/aspetto-grafico.md, «Home e ricerca in rilievo». */
+
+.rilievo {
+  --rl-l: 4px; /* altezza del gradino delle schede */
+  --rl-gradino: #e2ddd1;
+  --rl-ombra: rgba(45, 38, 22, 0.28);
+  --rl-pozzo: #ebe7de;
+  --rl-pozzo-ombra: inset 0 2px 5px rgba(45, 38, 22, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.85), 0 1px 0 #fff;
+  --rl-fuoco: inset 0 2px 5px rgba(45, 38, 22, 0.18), 0 0 0 3px rgba(36, 90, 143, 0.3);
+}
+
+/* ---------- I tre materiali: scheda, tasto chiaro, tasto blu ---------- */
+
+/* Scheda in rilievo: il gradino e l'ombra prendono i colori da --rl-gradino e --rl-ombra (le schede colorate li cambiano). */
+.rilievo :is(.cat, .po-voce, .ph, .avviso-dipendente, .stato-home, .servizio, .bc-banco, .elenco-righe) {
+  border: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 var(--rl-l) 0 var(--rl-gradino), 0 calc(var(--rl-l) + 3px) 16px -6px var(--rl-ombra), 0 1px 2px rgba(45, 38, 22, 0.06);
+  transition: transform 0.16s cubic-bezier(0.3, 0.7, 0.4, 1), box-shadow 0.16s;
+}
+/* Al tocco la scheda scende sul suo gradino. */
+.rilievo :is(a.cat, a.stato-home, a.servizio, a.avviso-dipendente):active,
+.rilievo .stato-consegna:has(.stato-corpo:active) {
+  transform: translateY(calc(var(--rl-l) - 1px));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 0 var(--rl-gradino), 0 2px 6px -2px var(--rl-ombra);
+}
+
+/* Tasto chiaro: bianco, testo blu, gradino azzurro. --k è l'altezza del gradino. */
+.rilievo :is(.ph-btn, .bc-date-indietro, .bc-fondo button, .bc-piu, .bc-foglio-chiudi, .bc-svuota, .riga-passo, .po-qta-btn) {
+  --k: 3px;
+  border: 0;
+  background: linear-gradient(#fff, #f2f5f8);
+  color: var(--blu);
+  box-shadow: inset 0 1px 0 #fff, 0 var(--k) 0 #cfd9e4, 0 calc(var(--k) + 3px) 9px -5px rgba(36, 90, 143, 0.3);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.rilievo :is(.ph-btn, .bc-date-indietro, .bc-fondo button, .bc-piu, .bc-foglio-chiudi, .bc-svuota, .riga-passo, .po-qta-btn):active:not(:disabled) {
+  transform: translateY(calc(var(--k) - 1px));
+  background: linear-gradient(#f6f8fb, #ebf0f5);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 0 #cfd9e4;
+}
+
+/* Tasto blu: azzurro in alto, gradino blu scuro. */
+.rilievo :is(.btn-cerca, .bc-aggiungi, .bc-nuova, .barra-vai-link, .riga-passo:last-child, .po-qta-btn:last-child, .po-btn.po-fatto) {
+  --k: 4px;
+  border: 0;
+  background: linear-gradient(#2f6aa3, #245a8f);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 var(--k) 0 #163b5e, 0 calc(var(--k) + 3px) 10px -4px rgba(22, 59, 94, 0.5);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.rilievo :is(.btn-cerca, .bc-aggiungi, .bc-nuova, .barra-vai-link, .riga-passo:last-child, .po-qta-btn:last-child, .po-btn.po-fatto):active:not(:disabled) {
+  transform: translateY(calc(var(--k) - 1px));
+  background: linear-gradient(#2b6299, #21527f);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 0 #163b5e, 0 2px 4px -2px rgba(22, 59, 94, 0.5);
+}
+/* Tasto spento (il «−» a zero): piatto, dentro il pozzetto. */
+.rilievo .riga-passo:disabled { opacity: 1; background: #efece6; color: #a8a296; box-shadow: inset 0 1px 2px rgba(45, 38, 22, 0.1); transform: none; }
+
+/* ---------- Home: il titolo, le schede in cima, la ricerca ---------- */
+
+/* «Flash Delivery» in Sora, con un filo di luce sotto. La fascia degli articoli (.hero-articoli) resta com'è: ferma. */
+.rilievo .hero-titolo {
+  padding: 2px 14px 4px;
+  font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #1f2b38;
+  text-shadow: 0 1px 0 #fff, 0 3px 8px rgba(45, 38, 22, 0.14);
+}
+
+/* Più aria fra le schede: il gradino e l'ombra occupano qualche pixel sotto. */
+.rilievo .servizio { margin: 6px 0 16px; border-radius: 20px; }
+.rilievo .stato-home { margin-bottom: 16px; padding: 16px 16px 14px; border-radius: 20px; }
+.rilievo .ph { margin: 0 0 16px; padding: 14px 14px 14px 16px; border-radius: 18px; background: #fff; }
+.rilievo .avviso-dipendente { margin: 0 0 16px; border-radius: 18px; }
+
+/* Striscia del servizio: verde in rilievo quando è aperto, blu scuro quando è chiuso. */
+.rilievo .servizio-aperto { --rl-gradino: #bcdcc4; --rl-ombra: rgba(41, 124, 60, 0.3); background: linear-gradient(#eef8f0, #e0f1e4); }
+.rilievo .servizio-aperto .servizio-ico { box-shadow: inset 0 1px 0 #fff, 0 3px 0 #c9e3cf, 0 5px 8px -5px rgba(41, 124, 60, 0.4); }
+.rilievo .servizio-chiuso {
+  --rl-gradino: #0f2c45;
+  --rl-ombra: rgba(15, 44, 69, 0.45);
+  background: linear-gradient(#22547f, #1a4468);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 var(--rl-l) 0 var(--rl-gradino), 0 calc(var(--rl-l) + 3px) 16px -6px var(--rl-ombra);
+}
+
+/* Schede degli ordini in corso: la consegna verde, la richiesta arancio; il furgone sta in un bottone tondo, la barra è scavata e ci passa una luce. */
+.rilievo .stato-consegna { --rl-gradino: #bcdcc4; --rl-ombra: rgba(41, 124, 60, 0.3); background: linear-gradient(#eef8f0, #e0f1e4); }
+.rilievo .stato-richiesta { --rl-gradino: #efc9b3; --rl-ombra: rgba(171, 77, 36, 0.28); background: linear-gradient(#fdf1ea, #fbe4d6); }
+.rilievo .stato-occhiello { font-size: 12px; letter-spacing: 0.08em; }
+.rilievo .stato-consegna .stato-occhiello, .rilievo .stato-consegna .stato-sub { color: #23683a; }
+.rilievo .stato-consegna .stato-titolo { font-size: 21px; font-weight: 800; letter-spacing: -0.01em; }
+.rilievo .stato-sub { font-size: 14px; }
+.rilievo .stato-furgone { box-shadow: inset 0 1px 0 #fff, 0 3px 0 #c9e3cf, 0 6px 10px -6px rgba(41, 124, 60, 0.4); }
+/* Il pallino col nome del corriere «respira»: c'è qualcuno in viaggio adesso. */
+.rilievo .stato-iniziale { position: relative; }
+.rilievo .stato-iniziale::after { content: ""; position: absolute; inset: -4px; border: 2px solid var(--verde); border-radius: 50%; animation: rl-onda 1.8s ease-out infinite; }
+@keyframes rl-onda { from { transform: scale(0.7); opacity: 0.7; } to { transform: scale(1.45); opacity: 0; } }
+.rilievo .stato-barra { height: 12px; margin-top: 14px; border-radius: 99px; background: #cfe5d4; box-shadow: inset 0 2px 3px rgba(20, 70, 35, 0.25), 0 1px 0 rgba(255, 255, 255, 0.8); }
+.rilievo .stato-barra span { position: relative; overflow: hidden; border-radius: 99px; background: linear-gradient(#3c9a55, #297c3c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.rilievo .stato-barra span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.6) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: rl-luce 2.8s ease-in-out infinite;
+}
+@keyframes rl-luce { 55%, 100% { transform: translateX(100%); } }
+.rilievo .stato-tappe { margin-top: 7px; font-size: 13px; color: #4d5a50; }
+
+/* «La tua posizione»: l'icona in un pozzetto, «Attiva»/«Aggiorna» tasti chiari. */
+.rilievo .ph-ico { width: 44px; height: 44px; background: var(--rl-pozzo); box-shadow: var(--rl-pozzo-ombra); color: #5b5a50; }
+.rilievo .ph-titolo { font-size: 12px; letter-spacing: 0.08em; color: #5f5d53; }
+.rilievo .ph-via { font-size: 16px; }
+.rilievo .ph-btn { min-height: 40px; margin-bottom: 3px; padding: 0 16px; border-radius: 999px; font-size: 15px; line-height: 40px; }
+
+/* «Cosa ti serve?» e la ricerca: il campo è un pozzetto, «Cerca» un tasto blu. */
+.rilievo .home-cliente .ricerca-fissa { border-bottom: 0; box-shadow: 0 1px 0 rgba(45, 38, 22, 0.07), 0 10px 16px -14px rgba(45, 38, 22, 0.45); }
+.rilievo .home-cliente .domanda { margin: 6px 2px 10px; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; color: #1f1d17; }
+.rilievo .barra-ricerca { min-height: 52px; padding: 4px 6px 4px 16px; border: 0; background: var(--rl-pozzo); box-shadow: var(--rl-pozzo-ombra); transition: box-shadow 0.2s; }
+.rilievo .barra-ricerca:focus-within { box-shadow: var(--rl-fuoco); }
+.rilievo .barra-ricerca.barra-home { min-height: 58px; padding: 5px 6px 5px 16px; border: 0; }
+.rilievo .barra-ricerca.barra-home .btn-cerca { height: 44px; margin-bottom: 4px; padding: 0 20px; border-radius: 999px; }
+.rilievo .barra-ricerca.barra-home .btn-inquadra,
+.rilievo .barra-ricerca.barra-home .btn-inquadra:disabled { width: 40px; height: 40px; background: #e2e8ef; color: #8a99a8; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12); opacity: 1; }
+/* ✕ per svuotare: un tasto chiaro piccolo dentro il pozzetto. */
+.rilievo .barra-ricerca .bc-svuota { width: 36px; height: 36px; margin: 0 2px 3px 0; color: #4a483f; }
+
+/* ---------- Home: i pezzi che ordini di più e le categorie ---------- */
+
+.rilievo .po-occhiello { font-size: 13px; letter-spacing: 0.1em; color: #5f5d53; }
+.rilievo .po-tutti { font-size: 14px; font-weight: 700; }
+.rilievo .po-fila { gap: 12px; padding: 4px 14px 14px; }
+.rilievo .po-voce { padding: 10px 10px 12px; border-radius: 18px; background: #fff; }
+/* La foto resta piccola (scelta dell'11/12/2026), ma su un palco chiaro con l'ombra a terra; il bianco della foto si fonde col palco. */
+.rilievo .po-palco { position: relative; display: block; flex: none; height: 64px; border-radius: 12px; background: radial-gradient(ellipse 70% 55% at 50% 60%, #fff, #f2efe9); }
+.rilievo .po-palco::after { content: ""; position: absolute; left: 36px; right: 36px; bottom: 5px; height: 8px; border-radius: 50%; background: radial-gradient(closest-side, rgba(45, 38, 22, 0.28), rgba(45, 38, 22, 0)); transition: transform 0.45s, opacity 0.45s; }
+.rilievo .po-palco .po-foto { position: absolute; z-index: 1; left: 50%; top: 3px; width: 80px; height: 54px; margin-left: -40px; border-radius: 0; background: transparent; mix-blend-mode: multiply; transition: transform 0.45s cubic-bezier(0.25, 1.7, 0.45, 1); }
+.rilievo .po-nome { margin-top: 4px; }
+/* «+ Aggiungi» resta giallo (scelta del 12/12/2026), ma in rilievo: gradino ocra, scende al tocco. */
+.rilievo .po-btn { min-height: 38px; margin-bottom: 3px; border: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 3px 0 rgba(176, 146, 0, 0.55), 0 6px 9px -5px rgba(120, 96, 0, 0.4); transition: transform 0.12s, box-shadow 0.12s; }
+.rilievo .po-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 1px 0 rgba(176, 146, 0, 0.55); }
+/* Il contatore «− N +»: un pozzetto con il «−» chiaro e il «+» blu. */
+.rilievo .po-qta { min-height: 42px; padding: 0 3px; background: var(--rl-pozzo); box-shadow: var(--rl-pozzo-ombra); color: var(--testo); }
+.rilievo .po-qta-btn { --k: 3px; width: 34px; height: 34px; margin-bottom: 3px; font-size: 20px; }
+.rilievo .po-qta-num { font-size: 17px; }
+
+/* Categorie: tessere in rilievo, la figura su un palco con l'ombra a terra; al tocco la figura si solleva e l'ombra si stringe. */
+.rilievo .griglia-categorie { gap: 14px; }
+.rilievo .cat { align-items: stretch; gap: 0; min-height: 150px; padding: 8px; border-radius: 18px; background: #fff; }
+.rilievo .cat-img, .rilievo .cat-ico { position: relative; width: auto; height: 88px; border-radius: 12px; background: radial-gradient(ellipse 75% 60% at 50% 62%, #fff, #f3f0ea); overflow: visible; }
+.rilievo .cat-img::after, .rilievo .cat-ico::after { content: ""; position: absolute; left: 34px; right: 34px; bottom: 7px; height: 11px; border-radius: 50%; background: radial-gradient(closest-side, rgba(45, 38, 22, 0.3), rgba(45, 38, 22, 0)); transition: transform 0.45s, opacity 0.45s; }
+.rilievo .cat-img img { position: absolute; z-index: 1; left: 50%; top: 4px; width: 96px; height: 78px; margin-left: -48px; mix-blend-mode: multiply; transition: transform 0.45s cubic-bezier(0.25, 1.7, 0.45, 1); }
+.rilievo .cat-ico svg { position: relative; z-index: 1; margin-bottom: 10px; transition: transform 0.45s cubic-bezier(0.25, 1.7, 0.45, 1); }
+.rilievo .cat .nome { padding: 8px 6px 0; font-size: 14px; }
+.rilievo .cat-lunga .nome { font-size: 13px; }
+@media (max-width: 360px) {
+  .rilievo .cat .nome { font-size: 13px; }
+  .rilievo .cat-lunga .nome { font-size: 12px; }
+}
+@media (min-width: 720px) {
+  .rilievo .cat { min-height: 172px; }
+  .rilievo .cat-img, .rilievo .cat-ico { height: 104px; }
+  .rilievo .cat-img img { width: 120px; height: 94px; margin-left: -60px; }
+  .rilievo .cat .nome, .rilievo .cat-lunga .nome { font-size: 15px; }
+}
+
+/* Ogni palco è un gruppo a sé (isolation): la foto «si fonde» (multiply) solo col fondo chiaro del palco. Senza, dentro il foglio della scheda
+   (fisso e che scorre) Chrome non disegnava proprio la foto. */
+.rilievo :is(.cat-img, .cat-ico, .po-palco, .riga-palco, .bc-anteprima button, .bc-scheda-foto) { isolation: isolate; }
+
+/* La figura che si solleva: col dito (sempre) e col mouse (solo dove c'è il passaggio del mouse, così sul telefono non resta su). */
+.rilievo .cat:active .cat-img img, .rilievo .cat:active .cat-ico svg,
+.rilievo .riga-palco:active img, .rilievo .bc-anteprima button:active img { transform: translateY(-7px) scale(1.07) rotate(-2deg); }
+.rilievo .cat:active :is(.cat-img, .cat-ico)::after, .rilievo .riga-palco:active::after, .rilievo .bc-anteprima button:active::after { transform: scaleX(0.7); opacity: 0.45; }
+@media (hover: hover) {
+  .rilievo .cat:hover .cat-img img, .rilievo .cat:hover .cat-ico svg, .rilievo .po-voce:hover .po-foto,
+  .rilievo .riga-palco:hover img, .rilievo .bc-anteprima button:hover img { transform: translateY(-7px) scale(1.07) rotate(-2deg); }
+  .rilievo .cat:hover :is(.cat-img, .cat-ico)::after, .rilievo .po-voce:hover .po-palco::after,
+  .rilievo .riga-palco:hover::after, .rilievo .bc-anteprima button:hover::after { transform: scaleX(0.7); opacity: 0.45; }
+}
+
+/* ---------- Barra «N pezzi · Vai al carrello»: tasto blu che sale quando compare; il numero fa un saltino quando cambia (27_rilievo.js) ---------- */
+
+.rilievo .barra-vai-link { padding: 0 8px 0 20px; border-radius: 18px; }
+.rilievo .barra-vai:not([hidden]) .barra-vai-link { animation: rl-su 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes rl-su { from { opacity: 0; transform: translateY(24px); } }
+.rilievo .bv-pezzi { display: inline-block; font-size: 17px; }
+.rilievo .bv-pezzi.rl-pop { animation: rl-pop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes rl-pop { 40% { transform: scale(1.22); } }
+.rilievo .bv-pillola { height: 38px; padding: 0 14px; border-radius: 13px; background: rgba(255, 255, 255, 0.16); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+
+/* ---------- Home: entrata. Le parti salgono una dopo l'altra all'apertura (e le categorie di nuovo quando si svuota la ricerca). ---------- */
+
+.rilievo .home-cliente > :is(.servizio-slot, .avviso-dipendente, .stato-home-slot, .ph, .ricerca-fissa),
+.rilievo #risultati > .po-scheda,
+.rilievo .griglia-categorie > .cat { animation: rl-sali 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+@keyframes rl-sali { from { opacity: 0; transform: translateY(16px); } }
+.rilievo .home-cliente > .avviso-dipendente { animation-delay: 40ms; }
+.rilievo .home-cliente > .stato-home-slot { animation-delay: 60ms; }
+.rilievo .home-cliente > .ph { animation-delay: 120ms; }
+.rilievo .home-cliente > .ricerca-fissa { animation-delay: 180ms; }
+.rilievo #risultati > .po-scheda { animation-delay: 240ms; }
+.rilievo .griglia-categorie > .cat:nth-child(1) { animation-delay: 280ms; }
+.rilievo .griglia-categorie > .cat:nth-child(2) { animation-delay: 310ms; }
+.rilievo .griglia-categorie > .cat:nth-child(3) { animation-delay: 340ms; }
+.rilievo .griglia-categorie > .cat:nth-child(4) { animation-delay: 370ms; }
+.rilievo .griglia-categorie > .cat:nth-child(5) { animation-delay: 400ms; }
+.rilievo .griglia-categorie > .cat:nth-child(6) { animation-delay: 430ms; }
+.rilievo .griglia-categorie > .cat:nth-child(7) { animation-delay: 460ms; }
+.rilievo .griglia-categorie > .cat:nth-child(8) { animation-delay: 490ms; }
+.rilievo .griglia-categorie > .cat:nth-child(n + 9) { animation-delay: 520ms; }
+
+/* ---------- La ricerca con le domande (il banconista, 26_banconista.js) in rilievo ---------- */
+
+/* Risposte date: «‹» è un tasto chiaro; l'ultima risposta data si accende un attimo. */
+.rilievo .bc-date { gap: 10px; margin: 0 0 10px; }
+.rilievo .bc-date-indietro { width: 42px; height: 42px; margin-bottom: 4px; }
+.rilievo .bc-date-testo { font-weight: 700; }
+.rilievo .bc-date-ricomincia { font-size: 15px; font-weight: 700; }
+.rilievo .bc-ultima { border-radius: 4px; animation: rl-lampo 1.4s ease-out; }
+@keyframes rl-lampo { from { background: #c9dcf0; } }
+
+/* La domanda: una scheda alta, il titolo grande; ogni risposta è un tasto bianco col suo gradino, il numero dei pezzi in un pozzetto. */
+.rilievo .bc-banco { padding: 18px 14px 16px; border-radius: 22px; background: linear-gradient(#fff, #faf8f4); }
+.rilievo .bc-banco h2 { font-size: 21px; font-weight: 800; letter-spacing: -0.01em; }
+.rilievo .bc-aiuto { font-size: 14px; color: #5f5d53; }
+.rilievo .bc-risposte { gap: 12px; margin-top: 14px; }
+.rilievo .bc-risp { border: 0; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px #eeeae2, 0 4px 0 #e3ded3, 0 7px 12px -6px rgba(45, 38, 22, 0.25); transition: transform 0.14s, box-shadow 0.14s; }
+.rilievo .bc-risp:has(> .bc-risp-btn:active) { transform: translateY(3px); box-shadow: inset 0 0 0 1px #eeeae2, 0 1px 0 #e3ded3, 0 2px 4px -2px rgba(45, 38, 22, 0.2); }
+.rilievo .bc-risp-btn { min-height: 54px; padding: 8px 12px 8px 16px; }
+.rilievo .bc-risp-btn:active { background: #f6f8fb; }
+.rilievo .bc-risp-testo { font-weight: 700; }
+.rilievo .bc-risp-n { display: flex; align-items: center; justify-content: center; min-width: 36px; height: 28px; padding: 0 9px; border-radius: 999px; background: var(--rl-pozzo); box-shadow: var(--rl-pozzo-ombra); color: #4a483f; font-size: 14px; }
+.rilievo .bc-risp-btn svg { color: #5f5d53; }
+/* Le foto sotto la risposta: piccoli palchi; al tocco la foto si solleva. */
+.rilievo .bc-anteprima { gap: 8px; padding: 6px 12px 14px; }
+.rilievo .bc-anteprima button { position: relative; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 12px; background: radial-gradient(ellipse 70% 60% at 50% 58%, #fff, #f1eee8); box-shadow: inset 0 0 0 1px #ebe7df; }
+.rilievo .bc-anteprima button::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 5px; height: 7px; border-radius: 50%; background: radial-gradient(closest-side, rgba(45, 38, 22, 0.3), rgba(45, 38, 22, 0)); transition: transform 0.45s, opacity 0.45s; }
+.rilievo .bc-anteprima img { position: absolute; z-index: 1; left: 7px; top: 4px; width: 50px; height: 50px; mix-blend-mode: multiply; transition: transform 0.45s cubic-bezier(0.25, 1.7, 0.45, 1); }
+.rilievo .bc-anteprima .bc-foto-vuota { position: relative; z-index: 1; background: transparent; }
+.rilievo .bc-fondo { gap: 10px; margin-top: 16px; }
+.rilievo .bc-fondo button { min-height: 48px; margin-bottom: 3px; border-radius: 999px; color: #4a483f; }
+
+/* «Pezzi adatti · N» e le righe, in una scheda. */
+.rilievo .bc-sezione { align-items: center; margin: 22px 2px 0; }
+.rilievo .bc-sezione h2 { font-size: 19px; font-weight: 800; }
+.rilievo .bc-sezione span { display: flex; align-items: center; justify-content: center; min-width: 38px; height: 30px; padding: 0 10px; border-radius: 999px; background: var(--rl-pozzo); box-shadow: var(--rl-pozzo-ombra); color: #4a483f; font-size: 15px; font-weight: 700; }
+.rilievo .elenco-righe { margin: 12px 0 0; padding: 2px 0; border-radius: 20px; background: #fff; }
+.rilievo .bc-piu { min-height: 48px; margin-top: 16px; border-radius: 999px; }
+
+/* Le righe dei pezzi (anche l'elenco di sempre, a motore spento): foto da 72 px sul palco, contatore scavato con «−» chiaro e «+» blu. */
+.rilievo #risultati .riga-prod { padding: 12px 14px; border-bottom: 1px solid #eeeae2; }
+.rilievo #risultati .riga-prod:last-child { border-bottom: 0; }
+.rilievo .riga-prod[data-varianti] { grid-template-columns: 72px minmax(0, 1fr) auto; }
+.rilievo .riga-palco { position: relative; flex: none; display: block; width: 72px; height: 72px; border-radius: 14px; background: radial-gradient(ellipse 70% 60% at 50% 58%, #fff, #f1eee8); box-shadow: inset 0 0 0 1px #ebe7df; cursor: pointer; }
+.rilievo .riga-prod[data-varianti] .riga-palco { grid-column: 1; grid-row: 1 / span 4; }
+.rilievo .riga-palco::after { content: ""; position: absolute; left: 18px; right: 18px; bottom: 6px; height: 8px; border-radius: 50%; background: radial-gradient(closest-side, rgba(45, 38, 22, 0.3), rgba(45, 38, 22, 0)); transition: transform 0.45s, opacity 0.45s; }
+.rilievo .riga-palco img.riga-foto { position: absolute; z-index: 1; left: 8px; top: 5px; width: 56px; height: 56px; border: 0; border-radius: 0; background: transparent; mix-blend-mode: multiply; transition: transform 0.45s cubic-bezier(0.25, 1.7, 0.45, 1); }
+/* Prima che lo script la metta sul palco (un istante), e senza foto: lo stesso riquadro. */
+.rilievo #risultati .riga-prod > .riga-foto { width: 72px; height: 72px; border: 0; border-radius: 14px; background: radial-gradient(ellipse 70% 60% at 50% 58%, #fff, #f1eee8); box-shadow: inset 0 0 0 1px #ebe7df; }
+.rilievo .riga-stepper { gap: 2px; height: 44px; padding: 0 4px; border: 0; border-radius: 999px; background: var(--rl-pozzo); box-shadow: var(--rl-pozzo-ombra); }
+.rilievo .riga-stepper.attivo { background: #d9e6f3; }
+.rilievo .riga-passo { width: 34px; height: 34px; margin-bottom: 3px; }
+.rilievo .riga-passo::after { inset: -5px -2px; } /* area di tocco da 44 px */
+.rilievo .riga-qta { min-width: 28px; }
+/* La misura nella riga: un tasto col suo gradino. */
+.rilievo #risultati .misura-apri { box-shadow: 0 2px 0 #b9cde2; }
+.rilievo #risultati .misura-opz { box-shadow: 0 2px 0 #e2ddd1; }
+.rilievo #risultati .misura-apri:active, .rilievo #risultati .misura-opz:active { transform: translateY(1px); box-shadow: 0 1px 0 #d6d1c6; }
+
+/* Mentre cerca e nessun risultato. */
+.rilievo .bc-banco-segnaposto { border-radius: 22px; }
+.rilievo .bc-vuoto-icona { background: var(--rl-pozzo); box-shadow: var(--rl-pozzo-ombra); }
+.rilievo .bc-nuova { min-height: 48px; border-radius: 999px; }
+
+/* Come arriva la schermata nuova (classi messe da 26_banconista.js): una risposta in più entra da destra, una in meno da sinistra, una frase nuova sfuma.
+   Le risposte e i pezzi salgono uno dopo l'altro. «Altre…» e «Vedi tutti» ridisegnano senza movimento. */
+.rilievo .bc-verso-avanti .bc-banco { animation: rl-da-destra 0.45s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.rilievo .bc-verso-indietro .bc-banco { animation: rl-da-sinistra 0.45s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes rl-da-destra { from { opacity: 0; transform: translateX(48px); } }
+@keyframes rl-da-sinistra { from { opacity: 0; transform: translateX(-48px); } }
+.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) :is(.bc-risp, .bc-sezione, .bc-elenco) { animation: rl-sali 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) .bc-risp:nth-child(1) { animation-delay: 80ms; }
+.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) .bc-risp:nth-child(2) { animation-delay: 130ms; }
+.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) .bc-risp:nth-child(3) { animation-delay: 180ms; }
+.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) .bc-risp:nth-child(n + 4) { animation-delay: 230ms; }
+.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) :is(.bc-sezione, .bc-elenco) { animation-delay: 260ms; }
+.rilievo .bc-verso-nuova { animation: rl-sfuma 0.25s ease-out; }
+@keyframes rl-sfuma { from { opacity: 0; } }
+
+/* ---------- La scheda del pezzo: il foglio sale con un piccolo rimbalzo, la foto sorge sul suo palco ---------- */
+
+.rilievo .bc-foglio { border-radius: 26px 26px 0 0; box-shadow: 0 -14px 30px -10px rgba(0, 0, 0, 0.35); transition: transform 0.22s cubic-bezier(0.4, 0, 1, 1); }
+.rilievo .bc-foglio.su { transition: transform 0.5s cubic-bezier(0.2, 1.1, 0.35, 1); }
+/* Il rimbalzo porta il foglio un filo più su del fondo: sotto c'è altro bianco, così non si vede la pagina. */
+.rilievo .bc-foglio::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 60px; background: #fff; }
+.rilievo .bc-foglio-testa::before { background: #dcd7cc; }
+.rilievo .bc-foglio .bc-foglio-chiudi { top: 12px; right: 12px; border-radius: 50%; color: #4a483f; }
+.rilievo .bc-scheda-foto { position: relative; height: min(240px, 64vw); margin: 8px 16px 0; border-radius: 22px; background: radial-gradient(ellipse 62% 55% at 50% 58%, #fff, #f3f0ea 70%, #ece8e0); }
+.rilievo .bc-scheda-foto::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 20px; height: 16px; border-radius: 50%; background: radial-gradient(closest-side, rgba(45, 38, 22, 0.32), rgba(45, 38, 22, 0)); }
+.rilievo .bc-scheda-foto img { position: relative; z-index: 1; max-width: 72%; max-height: 80%; margin-top: -14px; mix-blend-mode: multiply; }
+.rilievo .bc-scheda-foto.sorge img { animation: rl-sorgi 0.7s 0.15s cubic-bezier(0.25, 1.6, 0.45, 1) backwards; }
+@keyframes rl-sorgi { from { opacity: 0; transform: translateY(26px) scale(0.9); } }
+.rilievo .bc-scheda-foto.vuota::after { content: none; }
+.rilievo .bc-scheda-testa { padding: 16px 16px 4px; }
+.rilievo .bc-scheda-testa h2 { font-size: 23px; font-weight: 800; letter-spacing: -0.01em; }
+.rilievo .bc-scheda-testa p { font-size: 14px; }
+.rilievo .bc-occhiello { margin-bottom: 8px; letter-spacing: 0.08em; color: #5f5d53; }
+/* La variante: una tendina in rilievo; le scelte scendono sotto, una per riga. */
+.rilievo .bc-tendina { min-height: 52px; padding: 6px 14px 6px 16px; border: 0; border-radius: 18px; background: #fff; font-size: 16px; font-weight: 600; box-shadow: inset 0 0 0 1px #e8e3d9, 0 4px 0 #e2ddd1, 0 7px 12px -6px rgba(45, 38, 22, 0.25); transition: transform 0.14s, box-shadow 0.14s; }
+.rilievo .bc-tendina:active { transform: translateY(3px); box-shadow: inset 0 0 0 1px #e8e3d9, 0 1px 0 #e2ddd1; }
+.rilievo .bc-tendina[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--blu), 0 4px 0 #c9d8e8, 0 7px 12px -6px rgba(36, 90, 143, 0.3); }
+.rilievo .bc-tendina svg { flex: none; transition: transform 0.25s; }
+.rilievo .bc-scelte { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; border: 0; border-radius: 0; overflow: visible; }
+.rilievo .bc-scelte:not([hidden]) { animation: rl-giu 0.3s ease-out; }
+@keyframes rl-giu { from { opacity: 0; transform: translateY(-8px); } }
+.rilievo .bc-scelte button { min-height: 48px; padding: 8px 14px; border: 0; border-radius: 14px; background: #f8f6f1; }
+.rilievo .bc-scelte [aria-checked="true"] { background: var(--blu-chiaro); }
+.rilievo .bc-dati { border-color: #ebe7df; border-radius: 16px; }
+.rilievo .bc-dati dt { background: #f8f6f1; }
+.rilievo .bc-dati dt, .rilievo .bc-dati dd { border-top-color: #eeeae2; }
+/* In fondo: il contatore (parte da 1) e «Aggiungi», alti 52 px. */
+.rilievo .bc-foglio-piede { gap: 12px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); border-top-color: #eeeae2; }
+.rilievo .bc-foglio-piede .riga-stepper { height: 52px; padding: 0 5px; background: #dce8f4; }
+.rilievo .bc-foglio-piede .riga-passo { width: 40px; height: 40px; }
+.rilievo .bc-foglio-piede .riga-qta { min-width: 30px; font-size: 18px; }
+.rilievo .bc-aggiungi { height: 52px; margin-bottom: 4px; border-radius: 16px; font-size: 17px; }
+
+/* ---------- Riduci movimento: niente animazioni né passaggi ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .rilievo *, .rilievo *::before, .rilievo *::after { animation: none !important; transition: none !important; }
+}

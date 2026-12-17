@@ -209,6 +209,9 @@ tbody.fx tr{animation:en .35s var(--ease) both}
 .bk{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 8px;margin-bottom:8px;border:0;border-radius:10px;background:var(--card);box-shadow:0 1px 2px var(--sa),0 0 0 1px var(--line) inset;color:var(--ac);font-weight:600;font-size:13.5px;cursor:pointer;text-decoration:none}
 .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .parole{display:flex;flex-direction:column}
+/* Liste: le righe oltre le prime restano nascoste finché non si tocca «Mostra tutte» (public/admin.js, «liste») */
+.oltre{display:none!important}
+.piu{margin:12px 0 0}.card.p0 .piu{margin:0;padding:12px 20px 18px}
 .parole .now:first-child{border-top:0}
 .parole .now b{font-weight:650}
 .spin{animation:sp .8s var(--ease)}@keyframes sp{to{transform:rotate(360deg)}}

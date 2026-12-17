@@ -1,5 +1,5 @@
 // Ditte e collaboratori (src/logica/account/ditte.js, docs/account-installatore.md «Ditte e collaboratori»), dall'inizio alla fine sul server vero e su un
-// Postgres VERO: il titolare registra la ditta dal pannello admin, il capo entra e sceglie la password, crea un collaboratore, il collaboratore fa lo stesso.
+// Postgres VERO: il titolare registra la ditta dal pannello admin, il capo entra e sceglie la password, (i collaboratori non si creano più: c'è «La mia squadra») lo stesso.
 //
 // Parte SOLO se TEST_DATABASE_URL punta a un database sul computer stesso il cui nome comincia per «prova_» (con lo schema applicato). Non svuota niente: crea
 // righe sue, con un suffisso casuale, e alla fine le cancella per id.
@@ -62,8 +62,7 @@ function eseguiProve() {
 
   const admin = browser('admin.localhost');
   const capo = browser('localhost');
-  const marco = browser('localhost');
-  let accessoCapo, accessoMarco;
+  let accessoCapo;
 
   test.before(async () => {
     banco = (await db.prepare(`INSERT INTO distributors (nome, filiale, zona) VALUES (?, 'Prova', 'Genova')`).run('Banco prova ' + s)).lastInsertRowid;
@@ -79,8 +78,10 @@ function eseguiProve() {
     const ids = (await db.prepare('SELECT id FROM users WHERE username = ? OR ragione_sociale = ? ORDER BY id DESC').all('tit' + s, DITTA.ragione_sociale)).map((r) => r.id);
     await db.prepare('DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE cliente_id = ANY(?::int[]))').run(ids);
     await db.prepare('DELETE FROM orders WHERE cliente_id = ANY(?::int[])').run(ids);
+    await db.prepare('DELETE FROM requests WHERE cliente_id = ANY(?::int[])').run(ids);
     for (const id of ids) {
       await db.prepare('DELETE FROM session WHERE (sess::jsonb #>> \'{user,id}\') = ?').run(String(id));
+      await db.prepare('DELETE FROM membri_squadra WHERE impresa_id = ?').run(id);
       for (const t of ['app_tokens', 'notifications', 'recupero_password']) await db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(id);
       await db.prepare('DELETE FROM client_distributors WHERE cliente_id = ?').run(id);
       await db.prepare('DELETE FROM users WHERE id = ?').run(id);
@@ -127,9 +128,8 @@ function eseguiProve() {
     assert.equal((await app.json()).codice, 'primo_accesso');
 
     assert.equal((await capo('POST', '/login', accessoCapo)).vai, '/');
-    for (const p of ['/', '/home', '/profilo', '/profilo/collaboratori', '/carrello']) assert.equal((await capo('GET', p)).vai, '/primo-accesso', p);
+    for (const p of ['/', '/home', '/profilo', '/carrello']) assert.equal((await capo('GET', p)).vai, '/primo-accesso', p);
     assert.equal((await capo('GET', '/api/cerca?q=valvola')).stato, 403);
-    assert.equal((await capo('POST', '/profilo/collaboratori', { nome: 'A', cognome: 'B' })).vai, '/primo-accesso');
     assert.match((await capo('GET', '/primo-accesso')).testo, /Scegli la tua password/);
 
     const uguale = await capo('POST', '/primo-accesso', { username: DITTA.username, nuova: accessoCapo.password, ripeti: accessoCapo.password });
@@ -143,107 +143,30 @@ function eseguiProve() {
     assert.equal((await api('/login', { username: DITTA.username, password: 'password-capo' })).status, 200);
   });
 
-  test('il capo crea un collaboratore: nome utente e password generati, dati della ditta copiati', async () => {
-    assert.match((await capo('GET', '/profilo')).testo, /Gestisci i collaboratori/);
-    assert.match((await capo('POST', '/profilo/collaboratori', { nome: 'Marco', cognome: '' })).testo, /Scrivi il cognome/);
-    const cognome = 'Dè Prova' + s;
-    const r = await capo('POST', '/profilo/collaboratori', { nome: 'Marco', cognome });
-    assert.equal(r.stato, 200);
-    assert.match(r.cache, /no-store/);
-    accessoMarco = accesso(r.testo);
-    assert.match(accessoMarco.username, /^marco\.deprova\d+$/);
-
-    const [c, m] = [await utente(DITTA.username), await utente(accessoMarco.username)];
-    assert.equal(m.account_principale_id, c.id);
-    assert.equal(m.deve_cambiare_password, 1);
-    assert.equal(m.referente, 'Marco ' + cognome);
-    for (const k of ['ragione_sociale', 'partita_iva', 'indirizzo', 'cap', 'citta', 'provincia', 'telefono', 'stato_anagrafica']) assert.equal(m[k], c[k], k);
-    assert.equal((await db.prepare('SELECT stato FROM client_distributors WHERE cliente_id = ?').get(m.id)).stato, 'approvato');
-    // Lo stesso modulo inviato due volte non crea due account; la pagina riaperta non mostra più la password.
-    assert.equal((await capo('POST', '/profilo/collaboratori', { nome: 'Marco', cognome })).stato, 400);
-    assert.ok(!(await capo('GET', '/profilo/collaboratori')).testo.includes(accessoMarco.password));
-  });
-
-  test('il collaboratore cambia nome utente e password al primo accesso, e non può creare altri account', async () => {
-    assert.equal((await marco('POST', '/login', accessoMarco)).vai, '/');
-    const nuovo = 'marco' + s;
-    assert.equal((await marco('POST', '/primo-accesso', { username: nuovo, nuova: 'password-marco', ripeti: 'password-marco' })).vai, '/');
-    assert.equal((await marco('GET', '/')).vai, '/home');
-    assert.equal(await utente(accessoMarco.username), null);
-    accessoMarco = { username: nuovo, password: 'password-marco' };
-    assert.equal((await marco('GET', '/profilo/collaboratori')).stato, 404);
-    assert.equal((await marco('POST', '/profilo/collaboratori', { nome: 'X', cognome: 'Y' })).stato, 404);
-    assert.doesNotMatch((await marco('GET', '/profilo')).testo, /Gestisci i collaboratori/);
-  });
-
-  test('il capo vede gli ordini dei collaboratori in sola lettura; il collaboratore solo i suoi; un\'altra ditta niente', async () => {
-    // Un ordine consegnato per `clienteId`, con un articolo riconoscibile dal nome.
-    const ordine = async (clienteId, articolo) => {
-      const id = (await db.prepare(
-        `INSERT INTO orders (cliente_id, stato, modalita, totale_netto, totale_finale, distributor_id, consegnato_il) VALUES (?, 'evaso', 'consegna_esterna', 10, 11, ?, NOW())`
-      ).run(clienteId, banco)).lastInsertRowid;
-      await db.prepare(
-        `INSERT INTO order_items (order_id, codice_snapshot, nome_snapshot, quantita, prezzo_listino_snapshot, sconto_pct_snapshot, prezzo_netto_unitario, subtotale) VALUES (?, 'X1', ?, 1, 10, 0, 10, 10)`
-      ).run(id, articolo);
-      return Number(id);
-    };
-    const idMarco = (await utente(accessoMarco.username)).id;
-    const oCapo = await ordine((await utente(DITTA.username)).id, 'Articolo del capo');
-    const oMarco = await ordine(idMarco, 'Articolo di Marco');
-    const oEstraneo = await ordine((await utente('tit' + s)).id, 'Articolo estraneo');
-    const vede = (testo) => [oCapo, oMarco, oEstraneo].filter((id) => testo.includes('Ordine #' + id + '<'));
-
-    const tutti = (await capo('GET', '/storico')).testo;
-    assert.deepEqual(vede(tutti), [oCapo, oMarco]);
-    assert.ok(tutti.includes(`/storico/${oCapo}/riordina`) && !tutti.includes(`/storico/${oMarco}/riordina`), 'riordina solo i propri');
-    assert.deepEqual(vede((await capo('GET', '/storico?chi=miei')).testo), [oCapo]);
-    assert.deepEqual(vede((await capo('GET', '/storico?chi=' + idMarco)).testo), [oMarco]);
-    // Un id che non è della ditta non apre gli ordini di nessun altro.
-    assert.deepEqual(vede((await capo('GET', '/storico?chi=' + (await utente('tit' + s)).id)).testo), [oCapo, oMarco]);
-    const csv = (await capo('GET', '/storico/materiale.csv')).testo;
-    assert.match(csv, /Ordinato da/);
-    assert.match(csv, /Articolo di Marco.*Marco Dè Prova/);
-
-    const pagina = await capo('GET', '/ordini/' + oMarco);
-    assert.equal(pagina.stato, 200);
-    assert.match(pagina.testo, /Ordine di <strong>Marco/);
-    assert.doesNotMatch(pagina.testo, /riordina/i);
-    assert.equal((await capo('GET', '/api/ordini/' + oMarco + '/consegnato')).stato, 200);
-    assert.equal((await capo('POST', `/storico/${oMarco}/riordina`, {})).stato, 403);
-    assert.equal((await capo('POST', `/ordini/${oMarco}/elimina`, {})).stato, 404);
-    assert.equal((await capo('GET', '/ordini/' + oEstraneo)).stato, 403);
-    assert.equal((await capo('GET', `/api/ordini/${oEstraneo}/consegnato`)).stato, 404);
-
-    const suoi = (await marco('GET', '/storico?chi=tutti')).testo;
-    assert.deepEqual(vede(suoi), [oMarco]);
-    assert.ok(!suoi.includes('class="sm-chi"'));
-    assert.equal((await marco('GET', '/ordini/' + oCapo)).stato, 403);
-    assert.equal((await marco('GET', `/ordini/${oCapo}/ricevuta.pdf`)).stato, 404);
-    assert.match((await marco('GET', '/ordini/' + oMarco)).testo, /Riordina/);
-  });
-
-  test('il capo dà una password nuova, disattiva e riattiva; non tocca gli account che non sono suoi', async () => {
-    const id = (await utente(accessoMarco.username)).id;
-    const titolare = (await utente('tit' + s)).id;
-    for (const azione of ['password', 'disattiva', 'riattiva']) assert.equal((await capo('POST', `/profilo/collaboratori/${titolare}/${azione}`, {})).stato, 404, azione);
-
-    const token = (await (await api('/login', accessoMarco)).json()).token;
-    const nuovo = accesso((await capo('POST', `/profilo/collaboratori/${id}/password`, {})).testo);
-    assert.equal(nuovo.username, accessoMarco.username);
-    assert.equal((await marco('GET', '/home')).vai, '/login', 'la sessione di prima è chiusa');
-    const conToken = await fetch(`http://127.0.0.1:${porta}/api/v1/me`, { headers: { Authorization: 'Bearer ' + token } });
-    assert.equal(conToken.status, 401);
-    assert.equal((await marco('POST', '/login', accessoMarco)).stato, 401);
-    await marco('POST', '/login', nuovo);
-    assert.equal((await marco('GET', '/home')).vai, '/primo-accesso');
-
-    // Con un collaboratore attivo il capo non può eliminare il suo account.
-    assert.equal((await capo('POST', '/profilo/elimina', { password: 'password-capo' })).stato, 409);
-    assert.equal((await capo('POST', `/profilo/collaboratori/${id}/disattiva`, {})).vai, '/profilo/collaboratori?ok=disattivato');
-    assert.equal((await marco('GET', '/home')).vai, '/login');
-    assert.equal((await marco('POST', '/login', nuovo)).stato, 401);
-    await capo('POST', `/profilo/collaboratori/${id}/riattiva`, {});
-    assert.equal((await marco('POST', '/login', nuovo)).vai, '/');
+  test('i profili della squadra si vedono nella pagina della ditta, e gli ordini che mandano contano nella ditta e nei totali (le letture dell\'admin stanno in cache: l\'ordine va scritto prima)', async () => {
+    const squadra = require('../../src/logica/account/squadra');
+    const capoId = (await utente(DITTA.username)).id;
+    assert.deepEqual((await squadra.crea(capoId, { nome: 'Marco', cognome: 'Prova', username: 'marco' + s, password: 'password-marco', ripeti: 'password-marco' })), { ok: true });
+    const membro = await db.prepare('SELECT id FROM membri_squadra WHERE impresa_id = ?').get(capoId);
+    const richiesta = (await db.prepare(
+      `INSERT INTO requests (cliente_id, zona, stato, creato_il, scade_il, ordinato_da, ordinato_da_id)
+       VALUES (?, 'Genova', 'ordinata', NOW() AT TIME ZONE 'UTC', (NOW() AT TIME ZONE 'UTC') + INTERVAL '10 minutes', 'Marco Prova', ?)`
+    ).run(capoId, membro.id)).lastInsertRowid;
+    await db.prepare(
+      `INSERT INTO orders (cliente_id, modalita, totale_netto, totale_finale, creato_il, request_id, distributor_id) VALUES (?, 'consegna_esterna', 40, 44, NOW() AT TIME ZONE 'UTC', ?, ?)`
+    ).run(capoId, richiesta, banco);
+    const dati = JSON.parse((await admin('GET', '/admin/api/idraulici/' + PIVA)).testo);
+    const sua = dati.account.find((x) => x.username === DITTA.username);
+    assert.deepEqual(sua.squadra.map((m) => [m.nome, m.username]), [['Marco Prova', 'marco' + s]]);
+    assert.deepEqual(dati.collaboratori.map((m) => [m.tipo, m.nome, m.username, m.ordini]), [['squadra', 'Marco Prova', 'marco' + s, 1]]);
+    assert.equal(dati.ditta.collaboratori, 1);
+    assert.equal(dati.ditta.ordini, 1, "l'ordine di Marco è nei totali della ditta");
+    assert.equal(dati.account.find((x) => x.username === DITTA.username).ordini, 1);
+    assert.deepEqual(dati.collaboratori.map((m) => [m.nome, m.ordini, m.invii]), [['Marco Prova', 1, 1]]);
+    const tutti = JSON.parse((await admin('GET', '/admin/api/idraulici')).testo);
+    const riga = tutti.ditte.find((x) => x.chiave === PIVA);
+    assert.deepEqual([riga.ordini, riga.collaboratori], [1, 1]);
+    assert.ok(tutti.totale.collaboratori >= 1);
   });
 
   test('il titolare dà una password nuova al capo e vede chi è il principale; altri ruoli no', async () => {
@@ -257,6 +180,6 @@ function eseguiProve() {
     await capo('POST', '/login', nuovo);
     assert.equal((await capo('GET', '/home')).vai, '/primo-accesso');
     const dati = JSON.parse((await admin('GET', '/admin/api/idraulici/' + PIVA)).testo);
-    assert.deepEqual(dati.account.map((a) => a.collaboratore).sort(), [false, true]);
+    assert.equal(dati.account.length, 1);
   });
 }

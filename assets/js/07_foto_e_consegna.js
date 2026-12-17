@@ -31,9 +31,11 @@
     document.body.style.overflow = '';
   }
 
+  // Nella ricerca con le domande (.bc, assets/js/26_banconista.js) la foto di una riga apre la scheda del pezzo, che ha già la foto grande: lì niente ingrandimento,
+  // altrimenti si aprivano tutte e due insieme.
   document.addEventListener('click', function (e) {
     const foto = e.target.closest('.prodotto-foto:not(.prodotto-foto-vuota)');
-    if (!foto) return;
+    if (!foto || foto.closest('.bc')) return;
     apri(foto.src);
   });
 

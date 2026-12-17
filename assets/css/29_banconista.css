@@ -1,0 +1,120 @@
+/* ---------- Il banconista: la ricerca con le domande (assets/js/26_banconista.js; disegno approvato in docs/design-ricerca/) ----------
+   Misure del piano (docs/piano-ricerca-catalogo.md, fase 3): risposte alte almeno 48 px con testo 16 px, foto sotto la risposta da 64 px,
+   righe dei pezzi con la foto da 72 px, scheda in un foglio dal basso con «Aggiungi» alto 52 px. Solo tema chiaro, come il resto del sito. */
+
+/* ✕ per svuotare il campo (lo aggiunge lo script accanto al campo, solo col testo) */
+.barra-ricerca .bc-svuota, .bc-svuota { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0 -6px 0 -4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--grigio); cursor: pointer; }
+.barra-ricerca .bc-svuota:active { background: var(--sfondo); }
+.barra-ricerca input[type="search"]::-webkit-search-cancel-button { display: none; }
+
+.bc { padding-top: 2px; }
+
+/* Risposte date: una riga di testo con «‹» e «Ricomincia», niente chip */
+.bc-date { display: flex; align-items: center; gap: 4px; margin: 0 -8px 8px; }
+.bc-date-indietro { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--blu); cursor: pointer; }
+.bc-date-testo { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.bc-sep { color: #a7a498; }
+.bc-date-ricomincia { flex: none; height: 44px; padding: 0 10px; border: 0; border-radius: 22px; background: none; color: var(--blu); font-size: 14px; font-weight: 600; cursor: pointer; }
+.bc-date-indietro:active, .bc-date-ricomincia:active { background: #e9e6de; }
+.bc-nota { margin: -2px 2px 10px; color: var(--grigio); font-size: 13px; line-height: 1.35; }
+
+/* La domanda */
+.bc-banco { padding: 16px 12px 12px; background: var(--surface); border: 1px solid var(--bordo); border-radius: 18px; box-shadow: 0 1px 2px rgba(35, 32, 25, 0.05); }
+.bc-banco h2 { margin: 0 4px; font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 18px; font-weight: 600; line-height: 1.3; }
+.bc-aiuto { margin: 4px 4px 0; color: var(--grigio); font-size: 13px; line-height: 1.35; }
+.bc-risposte { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.bc-risp { border: 1.5px solid var(--bordo); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.bc-risp-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 8px 8px 14px; border: 0; background: none; color: var(--testo); text-align: left; cursor: pointer; }
+.bc-risp-btn:active { background: var(--blu-chiaro); }
+.bc-risp-testo { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.bc-risp-testo small { display: block; margin-top: 2px; color: var(--grigio); font-size: 13px; font-weight: 400; }
+.bc-risp-n { flex: none; min-width: 28px; color: var(--grigio); font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+.bc-risp-btn svg { flex: none; color: #a7a498; }
+.bc-anteprima { display: flex; gap: 6px; padding: 0 10px 10px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.bc-anteprima::-webkit-scrollbar { display: none; }
+.bc-anteprima button { flex: none; width: 64px; height: 64px; padding: 3px; border: 1px solid #ece9e2; border-radius: 10px; background: #fff; cursor: pointer; }
+.bc-anteprima img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.bc-foto-vuota { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 7px; background: #f1efea; color: #a3a094; font-size: 24px; }
+.bc-foto-vuota svg { width: 26px; height: 26px; }
+.bc-fondo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.bc-fondo button { min-height: 48px; padding: 0 12px; border: 1.5px solid var(--bordo); border-radius: 14px; background: var(--sfondo); color: var(--testo); font-size: 15px; font-weight: 600; cursor: pointer; }
+.bc-fondo button:only-child { grid-column: 1 / -1; }
+.bc-fondo button:active { background: #e9e6de; }
+.bc-altre-titolo { margin: 14px 4px 0; color: var(--grigio); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* I pezzi: le righe compatte del sito, con la foto da 72 px e il nome su 2 righe; foto e nome aprono la scheda */
+.bc-sezione { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 20px 2px 0; }
+.bc-sezione h2 { margin: 0; font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; font-weight: 600; }
+.bc-sezione span { color: var(--grigio); font-size: 14px; }
+.bc-elenco .riga-prod { padding: 12px 14px; }
+.bc-elenco .riga-prod .riga-foto { width: 72px; height: 72px; border: 1px solid #ece9e2; cursor: pointer; }
+.bc-elenco .riga-prod .riga-foto-vuota { border-color: transparent; }
+.bc-elenco .riga-prod[data-varianti] { grid-template-columns: 72px minmax(0, 1fr) auto; }
+.bc-elenco .riga-nome { font-size: 15px; -webkit-line-clamp: 2; line-clamp: 2; cursor: pointer; }
+.bc-piu { display: block; width: 100%; min-height: 48px; margin-top: 12px; border: 1.5px solid var(--bordo); border-radius: 14px; background: var(--surface); color: var(--blu); font-size: 15px; font-weight: 600; cursor: pointer; }
+.bc-link { display: block; width: 100%; min-height: 48px; margin-top: 8px; border: 0; background: none; color: var(--blu); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Mentre cerca: segnaposto grigi subito, «Cerco…» dopo 300 ms */
+.bc-cerco { height: 20px; margin: 0 2px 8px; color: var(--grigio); font-size: 14px; }
+.bc-segnaposto { display: grid; grid-template-columns: 72px 1fr; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #ece9e2; }
+.bc-segnaposto:last-child { border-bottom: 0; }
+.bc-segnaposto > div { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.bc-segnaposto i, .bc-banco-segnaposto, .bc-scheda-segnaposto { display: block; border-radius: 8px; background: linear-gradient(90deg, #ece9e2 0, #f5f3ee 40%, #ece9e2 80%); background-size: 300% 100%; animation: bc-luccica 1.2s linear infinite; }
+.bc-segnaposto .f { height: 72px; border-radius: 12px; }
+.bc-segnaposto .l1 { height: 14px; width: 85%; }
+.bc-segnaposto .l2 { height: 14px; width: 55%; }
+.bc-segnaposto .l3 { height: 18px; width: 35%; margin-top: 6px; }
+.bc-banco-segnaposto { height: 200px; border-radius: 18px; }
+.bc-scheda-segnaposto { height: min(280px, 70vw); margin: 0 16px 12px; border-radius: 16px; }
+@keyframes bc-luccica { to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .bc-segnaposto i, .bc-banco-segnaposto, .bc-scheda-segnaposto { animation: none; } }
+
+/* La scheda del prodotto: foglio dal basso sopra la barra in basso (navbar 25, velo 30, foglio 31) */
+html.bc-scheda-aperta, html.bc-scheda-aperta body { overflow: hidden; }
+.bc-velo { position: fixed; inset: 0; z-index: 30; background: rgba(35, 32, 25, 0.45); opacity: 0; transition: opacity 0.2s; }
+.bc-velo.su { opacity: 1; }
+.bc-foglio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; display: flex; flex-direction: column; max-width: 520px; max-height: 92vh; max-height: 92dvh; margin: 0 auto; background: var(--surface); border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(35, 32, 25, 0.2); transform: translateY(100%); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.bc-foglio.su { transform: none; }
+@media (prefers-reduced-motion: reduce) { .bc-foglio, .bc-velo { transition: none; } }
+.bc-foglio-testa { position: relative; flex: none; height: 24px; }
+.bc-foglio-testa::before { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: #d6d2c6; }
+.bc-foglio-chiudi { position: absolute; top: 6px; right: 8px; z-index: 2; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(243, 241, 236, 0.92); color: var(--testo); cursor: pointer; }
+.bc-foglio-corpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 16px; }
+.bc-scheda-foto { display: flex; align-items: center; justify-content: center; height: min(280px, 70vw); margin: 0 16px; background: #fff; }
+.bc-scheda-foto img { max-height: 100%; object-fit: contain; }
+.bc-scheda-foto.vuota { border-radius: 16px; background: #f1efea; color: #a3a094; font-size: 48px; }
+.bc-scheda-testa { padding: 12px 16px 4px; }
+.bc-scheda-testa h2 { margin: 0; font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 19px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.bc-scheda-testa p { margin: 4px 0 0; color: var(--grigio); font-size: 13px; }
+.bc-scheda-testa .badge { margin-top: 8px; }
+.bc-blocco { padding: 14px 16px 0; }
+.bc-occhiello { margin: 0 0 6px; color: var(--grigio); font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.bc-tendina { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 12px 6px 14px; border: 1.5px solid var(--bordo); border-radius: 12px; background: var(--surface); color: var(--testo); font-size: 15px; text-align: left; cursor: pointer; }
+.bc-tendina span { flex: 1; min-width: 0; line-height: 1.3; }
+.bc-tendina[aria-expanded="true"] { border-color: var(--blu); }
+.bc-tendina[aria-expanded="true"] svg { transform: rotate(180deg); }
+.bc-scelte { margin-top: 6px; border: 1px solid var(--bordo); border-radius: 12px; overflow: hidden; }
+.bc-scelte button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 12px; border: 0; border-top: 1px solid #ece9e2; background: none; color: var(--testo); font-size: 15px; text-align: left; cursor: pointer; }
+.bc-scelte button:first-child { border-top: 0; }
+.bc-scelte button span:nth-child(2) { flex: 1; min-width: 0; line-height: 1.3; }
+.bc-scelte b { font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 15px; font-variant-numeric: tabular-nums; }
+.bc-pallino { flex: none; width: 20px; height: 20px; border: 2px solid #b9b4a6; border-radius: 50%; }
+.bc-scelte [aria-checked="true"] { background: var(--blu-chiaro); }
+.bc-scelte [aria-checked="true"] .bc-pallino { border: 6px solid var(--blu); }
+.bc-dati { display: grid; grid-template-columns: minmax(96px, 38%) 1fr; margin: 0; border: 1px solid var(--bordo); border-radius: 12px; overflow: hidden; }
+.bc-dati dt, .bc-dati dd { margin: 0; padding: 10px 12px; border-top: 1px solid #ece9e2; font-size: 15px; line-height: 1.3; }
+.bc-dati dt { color: var(--grigio); background: #faf9f6; }
+.bc-dati dd { color: var(--testo); overflow-wrap: anywhere; }
+.bc-dati dt:first-of-type, .bc-dati dt:first-of-type + dd { border-top: 0; }
+.bc-foglio-piede { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--bordo); background: var(--surface); }
+.bc-aggiungi { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border: 0; border-radius: 26px; background: var(--blu); color: var(--su-blu); font-size: 16px; font-weight: 700; cursor: pointer; }
+.bc-aggiungi:active { background: var(--blu-scuro); }
+.bc-aggiungi small { font-weight: 600; opacity: 0.85; }
+
+/* Nessun risultato */
+.bc-vuoto { padding: 32px 16px 8px; text-align: center; }
+.bc-vuoto-icona { display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 50%; background: #e9e6de; color: var(--grigio); font-size: 30px; }
+.bc-vuoto-icona svg { width: 30px; height: 30px; }
+.bc-vuoto h2 { margin: 14px 0 6px; font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.bc-vuoto p { max-width: 300px; margin: 0 auto; color: var(--grigio); font-size: 15px; line-height: 1.4; }
+.bc-nuova { min-height: 48px; margin-top: 16px; padding: 0 22px; border: 0; border-radius: 24px; background: var(--blu); color: var(--su-blu); font-size: 15px; font-weight: 600; cursor: pointer; }

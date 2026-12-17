@@ -471,7 +471,11 @@ test('ricerca, "Elementi con foto" e home: righe compatte come nella categoria (
     assert.match(foto, /data-url="\/api\/con-foto\/prodotti"/, 'lo scroll infinito resta');
     // la home: l'elenco di partenza sono le categorie, ma cercando si disegnano righe compatte (attributi e barra pronti)
     const home = await (await chiedi('/home')).text();
-    assert.match(home, /<div id="risultati" data-righe-compatte\s+data-carrello="\{[^"]*\}"/);
+    assert.match(home, /<div id="risultati" data-righe-compatte data-banconista\s+data-carrello="\{[^"]*\}"/);
+    // il banconista (assets/js/26_banconista.js, docs/piano-ricerca-catalogo.md fase 4) cerca nella home e in /cerca senza filtri; non nelle pagine con un ambito
+    assert.match(cerca, /<div id="risultati" data-righe-compatte data-banconista/);
+    assert.doesNotMatch(await (await chiedi('/cerca?q=valvola&diametro=20')).text(), /data-banconista/);
+    assert.doesNotMatch(foto, /data-banconista/);
     assert.match(home, /<div class="barra-vai" data-barra-vai/);
     assert.doesNotMatch(home, /data-aggiungi-tutti|data-barra-carrello/);
   } finally {

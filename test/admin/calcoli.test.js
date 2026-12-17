@@ -180,7 +180,7 @@ test('Idraulici: P.IVA pulita, ditte per P.IVA col nome dell\'account più recen
       ordini_sempre: 2, ordini_sempre_veri: 2, primo_ordine_giorno: '2026-02-01', primo_ordine_vero_giorno: '2026-02-01', ultimo_ordine_il: '2026-03-01T08:00:00Z', ultimo_ordine_vero_il: '2026-03-01T08:00:00Z', giorni_da_ultimo: 136.4, giorni_da_ultimo_vero: 136.4 }),
   ];
   const i = idraulici.calcola(righe, INVII, PERIODO, 30);
-  assert.deepEqual(i.totale, { ditte: 2, account: 4, account_senza_piva: 1 });
+  assert.deepEqual(i.totale, { ditte: 2, account: 4, account_senza_piva: 1, collaboratori: 0 });
   const rossi = i.ditte[0];
   assert.deepEqual(
     [rossi.chiave, rossi.nome, rossi.account, rossi.invii, rossi.ordini, rossi.consegnati, rossi.spesa_materiale, rossi.spesa_consegna, rossi.spesa, rossi.iscritta_il, rossi.ultimo_ordine_il, rossi.ordini_sempre],
@@ -197,6 +197,34 @@ test('Idraulici: P.IVA pulita, ditte per P.IVA col nome dell\'account più recen
   const senzaProva = idraulici.calcola(righe, INVII.filter((x) => !x.di_prova), { ...PERIODO, escludiProva: true }, 30);
   assert.equal(senzaProva.ditte[0].ordini_sempre, 3);
   assert.equal(senzaProva.ditte[0].ordini, 2);
+});
+
+test('Idraulici · collaboratori: la squadra e gli account figli si contano per ditta; i loro ordini sono già nei totali della ditta e in quelli generali', () => {
+  const account = (x) => ({
+    attivo: 1, ordini_sempre: 0, ordini_sempre_veri: 0, primo_ordine_giorno: null, primo_ordine_vero_giorno: null, ultimo_ordine_il: null, ultimo_ordine_vero_il: null,
+    giorni_da_ultimo: null, giorni_da_ultimo_vero: null, iscritto_il: '2026-07-01T08:00:00Z', giorno_iscrizione: '2026-07-01', ...x,
+  });
+  const righe = [
+    account({ id: 1, username: 'rossi', ragione_sociale: 'Rossi Impianti S.r.l.', partita_iva: '02345678911' }),
+    // un account figlio di prima (non se ne creano più) e uno eliminato (non conta)
+    account({ id: 2, username: 'rossi.figlio', ragione_sociale: 'Rossi Impianti S.r.l.', partita_iva: '02345678911', account_principale_id: 1 }),
+    account({ id: 30, username: 'eliminato-30', ragione_sociale: 'Rossi Impianti S.r.l.', partita_iva: '02345678911', account_principale_id: 1, attivo: 0 }),
+    account({ id: 4, username: 'bianchi', ragione_sociale: 'Bianchi Srl', partita_iva: '01234567890' }),
+  ];
+  const squadra = [
+    { id: 7, impresa_id: 1, nome: 'Marco', cognome: 'Prova', username: 'marco' },
+    { id: 8, impresa_id: 1, nome: 'Anna', cognome: 'Verdi', username: 'anna' },
+    { id: 9, impresa_id: 4, nome: 'Luca', cognome: 'Neri', username: 'luca' },
+  ];
+  // gli ordini mandati da Marco e da Anna sono già sull'account dell'impresa (`cliente_id`): chi li ha mandati non cambia i totali, che sono quelli dell'account
+  const con = idraulici.calcola(righe, INVII, PERIODO, 30, [], squadra);
+  const [bianchi, rossi] = [...con.ditte].sort((a, b) => a.nome.localeCompare(b.nome));
+  assert.deepEqual([bianchi.nome, bianchi.collaboratori], ['Bianchi Srl', 1]);
+  assert.deepEqual([rossi.nome, rossi.collaboratori], ['Rossi Impianti S.r.l.', 3], 'due della squadra + un account figlio vivo');
+  assert.deepEqual(con.totale, { ditte: 2, account: 4, account_senza_piva: 0, collaboratori: 4 });
+  assert.deepEqual([rossi.invii, rossi.ordini], [7, 3], 'gli ordini del suo account, anche quelli mandati dalla squadra, sono tutti nel conto della ditta');
+  // senza la tabella della squadra (database vecchio) nessun collaboratore
+  assert.equal(idraulici.calcola(righe, INVII, PERIODO, 30).ditte.find((d) => d.chiave === '02345678911').collaboratori, 1);
 });
 
 test('Idraulici · ricerche: parole contate senza maiuscole, senza risultato, per account, ambito, elenco dalla più recente; senza tabella «non disponibile»', () => {

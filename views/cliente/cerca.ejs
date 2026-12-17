@@ -3,7 +3,8 @@
 <head>
   <%- include('../partials/comune/app_head', { titolo }) %>
 </head>
-<body data-loggato="1">
+<%# class="rilievo": la ricerca in rilievo come la home (assets/css/30_rilievo.css). %>
+<body data-loggato="1" class="rilievo">
   <div class="app app-categoria">
     <%- include('../partials/comune/appbar', { titolo, intestazione: 'Cerca prodotti', indietro: '/home' }) %>
 
@@ -18,7 +19,7 @@
 
     <div class="contenuto" style="padding-top:0;">
       <%# Righe compatte come nella categoria (−/+ salva subito nel carrello, niente "Aggiungi"): le disegna app.js anche per la ricerca live. %>
-      <div id="risultati" data-righe-compatte
+      <div id="risultati" data-righe-compatte<%= (diametro || materiale) ? '' : ' data-banconista' %>
            data-carrello="<%= JSON.stringify(carrello || {}) %>"
            data-pezzi="<%= carrelloPezzi || 0 %>"
            data-icona-vuota="<%= iconaOrdini %>">

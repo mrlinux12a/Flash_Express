@@ -3,7 +3,8 @@
 <head>
   <%- include('../partials/comune/app_head', { titolo }) %>
 </head>
-<body data-loggato="1">
+<%# class="rilievo": la home in rilievo, proposta A del 17/12/2026 (assets/css/30_rilievo.css, docs/aspetto-grafico.md «Home e ricerca in rilievo»). %>
+<body data-loggato="1" class="rilievo">
   <div class="app app-categoria<%= locals.dentroOrdine ? '' : ' app-hero' %>">
     <%# In cima il nome del servizio, non «Catalogo»: la home è la casa di Flash Delivery (ordini aperti, cosa è in corso, cosa riordinare), il catalogo è una sua parte
         (richiesta esplicita dell'11/12/2026, docs/aspetto-grafico.md «Home dell'installatore»). %>
@@ -51,7 +52,7 @@
       </div>
 
       <%# Le categorie sono l'elenco di partenza; cercando, app.js ci disegna le righe compatte (−/+ salva subito nel carrello). %>
-      <div id="risultati" data-righe-compatte
+      <div id="risultati" data-righe-compatte data-banconista
            data-carrello="<%= JSON.stringify(carrello || {}) %>"
            data-pezzi="<%= carrelloPezzi || 0 %>"
            data-icona-vuota="<%= iconaOrdini %>">
@@ -73,10 +74,7 @@
               <span class="nome"><%= m.nome %></span>
             </a>
           <% }); %>
-          <a class="cat" href="/con-foto">
-            <span class="cat-ico"><%- iconaCatalogo %></span>
-            <span class="nome">Elementi con foto</span>
-          </a>
+          <%# La tessera «Elementi con foto» è stata tolta dalla home (17/12/2026, richiesta dell'utente); la pagina /con-foto resta raggiungibile dall'indirizzo. %>
         </div>
         <%# La nota su IVA, pagamento e rimborso che stava qui è stata tolta (11/12/2026): in fondo a 15 categorie nessuno la leggeva; le stesse cose le dicono il
             carrello («+ IVA» sui prezzi, il riepilogo) e la pagina di pagamento. %>

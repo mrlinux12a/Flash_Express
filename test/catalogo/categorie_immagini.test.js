@@ -97,7 +97,8 @@ test('home: con l\'immagine la tessera ha .cat-img (72×60, alt vuoto, lazy, asy
   assert.match(html, /<span class="cat-img"><img src="\/img\/categorie\/condizionamento-e-climatizzazione\.svg" alt="" width="72" height="60"/);
   // senza immagine: l'icona di oggi
   assert.match(html, /<span class="cat-ico"><svg[\s\S]*?<\/svg><\/span>\s*<span class="nome">Riscaldamento e Caldaie<\/span>/);
-  assert.match(html, /<span class="cat-ico"><svg[\s\S]*?<\/svg><\/span>\s*<span class="nome">Elementi con foto<\/span>/);
+  // la tessera «Elementi con foto» è stata tolta dalla home (17/12/2026)
+  assert.doesNotMatch(html, /Elementi con foto/);
   assert.equal((html.match(/class="cat-img"/g) || []).length, 2);
 });
 
