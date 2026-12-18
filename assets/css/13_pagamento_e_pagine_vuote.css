@@ -407,3 +407,27 @@
 /* Importo della barra «Paga» in giallo come nella barra del carrello (12/12/2026, richiesta esplicita: «giallo come step precedente»). */
 .ro-barra-importo { display: inline-block; align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: #f5c33b; color: #1a1a1a; }
 .ro-barra-eti { margin-top: 2px; }
+
+/* «Paga e invia richiesta» con carta o indirizzo incompleti (18/12/2026, richiesta esplicita): nero sbiadito come nel carrello, non grigio; l'importo giallo resta.
+   ro-paga-incompleto lo mette public/pagamento.js; si può toccare lo stesso e porta al dato che manca. */
+.ro-barra .ro-paga:disabled,
+.ro-barra .ro-paga.ro-paga-incompleto { background: #111; color: #fff; opacity: 0.4; }
+
+/* Avviso «Dati di consegna incompleti» sotto l'indirizzo (18/12/2026, richiesta esplicita): ben visibile, dice quali dati mancano. */
+.consegna-mancano { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 1.5px solid #e0a100; border-radius: 12px;
+  background: #fff6db; color: #5c4300; font-size: 14px; line-height: 1.35; }
+.consegna-mancano[hidden] { display: none; }
+.consegna-mancano strong { color: #3d2c00; }
+.consegna-mancano-ico { flex: none; display: inline-flex; color: #b07d00; }
+.consegna-mancano-ico svg { width: 20px; height: 20px; }
+
+/* Campo «Note» subito sotto i dati di consegna (18/12/2026, richiesta esplicita), sempre aperto. */
+.nota-consegna { margin-top: 12px; }
+.ro .nota-consegna { padding-top: 12px; border-top: 2px solid #111; }
+.nota-consegna-eti { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 15px; }
+.nota-consegna-ico { flex: none; display: inline-flex; color: var(--blu); }
+.nota-consegna-ico svg { width: 20px; height: 20px; }
+.nota-consegna-sec { color: var(--grigio); font-size: 13px; }
+.nota-consegna textarea { display: block; width: 100%; box-sizing: border-box; min-height: 64px; padding: 10px 12px; border: 1px solid var(--bordo, #ddd8cc);
+  border-radius: 12px; background: #fff; color: var(--testo); font: inherit; font-size: 16px; resize: vertical; }
+.nota-consegna textarea:focus { outline: 2px solid var(--blu); outline-offset: 1px; }

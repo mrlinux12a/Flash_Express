@@ -11,7 +11,7 @@ const richieste = require('../../logica/ordini/richieste');
 const orari = require('../../logica/ordini/orari');
 const geo = require('../../logica/ordini/geo');
 const flusso = require('../../logica/ordini/flusso_cliente');
-const { getCarrello, contaCarrello, righeCarrello, aggiornaCarrelloDaForm } = require('../../logica/ordini/carrello_sessione');
+const { getCarrello, contaCarrello, righeCarrello, aggiornaCarrelloDaForm, salvaCarrello, svuotaCarrello, statoSincronia } = require('../../logica/ordini/carrello_sessione');
 const limiti = require('../../middleware/limiti');
 const stripePagamenti = require('../../logica/pagamenti/stripe_pagamenti');
 
@@ -25,7 +25,8 @@ router.get('/api/carrello', requireRole('cliente'), async (req, res) => {
   const righe = await righeCarrello(req);
   const totali = await pricing.calcolaOrdine(righe);
   // `totale_finale` (nome storico) è la merce a prezzo del banco: lo stesso prezzo di catalogo e carrello; il 10% sta solo nel Servizio.
-  res.json({ carrello, pezzi: contaCarrello(req), totale_finale: totali.totale_netto });
+  // `versione`, `scrittoDa` e `sessione`: le pagine li confrontano per capire se il carrello è cambiato su un altro dispositivo (assets/js, «Carrello uguale ovunque»).
+  res.json({ carrello, pezzi: contaCarrello(req), totale_finale: totali.totale_netto, ...statoSincronia(req) });
 });
 
 // Aggiunge un prodotto al carrello (sommando la quantità a quella già presente, fino al tetto per riga).
@@ -37,6 +38,7 @@ router.post('/api/carrello/aggiungi', requireRole('cliente'), async (req, res) =
   if (!prodotto) return res.status(404).json({ ok: false, errore: 'Prodotto non trovato.' });
   const carrello = getCarrello(req);
   carrello[id] = Math.min(QUANTITA_MASSIMA, (carrello[id] || 0) + qty);
+  await salvaCarrello(req);
   const pezzi = contaCarrello(req);
   res.json({ ok: true, carrello, pezzi, prodottoQty: carrello[id] });
 });
@@ -64,6 +66,7 @@ router.post('/api/carrello/aggiungi-batch', requireRole('cliente'), async (req, 
     carrello[pid] = Math.min(QUANTITA_MASSIMA, (carrello[pid] || 0) + q);
     aggiornati[pid] = carrello[pid];
   }
+  await salvaCarrello(req);
   res.json({ ok: true, carrello, pezzi: contaCarrello(req), aggiornati });
 });
 
@@ -79,6 +82,7 @@ router.post('/api/carrello/imposta', requireRole('cliente'), async (req, res) =>
   // righeCarrello legge i prodotti attivi: se quello appena impostato non c'è (id inventato, articolo tolto dal catalogo) esce anche dal carrello,
   // così il conteggio dei pezzi resta quello vero.
   const righe = await righeCarrello(req);
+  await salvaCarrello(req);
   if (qty > 0 && !righe.some((r) => r.prodotto.id === id)) {
     return res.status(404).json({ ok: false, errore: 'Prodotto non trovato.' });
   }
@@ -112,6 +116,7 @@ router.get('/api/indirizzo', limiti.indirizzo, requireRole('cliente'), async (re
 // Salva le quantità scritte nel modulo (dal catalogo o dal riepilogo) e porta al riepilogo o alla pagina da cui si veniva.
 router.post('/carrello', requireRole('cliente'), async (req, res) => {
   aggiornaCarrelloDaForm(req, req.body.modo === 'imposta' ? 'imposta' : 'aggiungi');
+  await salvaCarrello(req);
   // "Procedi" non manda più la richiesta: porta al riepilogo, dove si conferma.
   if (req.body.azione === 'procedi') return res.redirect('/carrello');
   // `ritorno` lo scrive il browser: solo un percorso di questo sito vale (percorsoInterno), mai un indirizzo esterno.
@@ -171,7 +176,7 @@ router.get('/orari', requireRole('cliente'), async (req, res) => {
 
 // Svuota il carrello e porta alla home.
 router.post('/carrello/svuota', requireRole('cliente'), async (req, res) => {
-  req.session.carrello = {};
+  await svuotaCarrello(req);
   res.redirect('/home');
 });
 

@@ -1,7 +1,8 @@
 <%#
   Il carrello (11/12/2026, richiesta esplicita): la scheda «Carrello» NON c'è finché il carrello è vuoto; compare appena si mette il primo pezzo.
   · Dentro l'ordine (carrello, categorie, ricerca, marchi e il foglio «+ Aggiungi pezzi»: `attivo` 'carrello' o `navOrdine`) sta nella barra in basso, col numero dei pezzi.
-  · Fuori (home, Stato ordini, Account…) al suo posto sopra la barra c'è l'invito «N pezzi nell'ordine»: «Continua con l'ordine» (bianco su blu, porta al carrello) e
+    Dal 18/12/2026 anche la home (catalogo e ricerca) è «dentro l'ordine».
+  · Fuori (Stato ordini, Account…) al suo posto sopra la barra c'è l'invito «N pezzi nell'ordine»: «Vai al carrello» (era «Continua con l'ordine» fino al 18/12/2026; bianco su blu, porta al carrello) e
     «Abbandona l'ordine» (blu su bianco, svuota il carrello con una conferma). assets/js (aggiornaBadgeCarrello) li accende e li spegne quando i pezzi cambiano.
 %>
 <%
@@ -16,7 +17,7 @@
       <span class="ci-testo"><strong>Hai un ordine in corso</strong><span data-invito-testo><%= pezziCarrello === 1 ? '1 pezzo selezionato' : pezziCarrello + ' pezzi selezionati' %></span></span>
     </div>
     <div class="ci-azioni">
-      <a class="ci-continua" href="/carrello">Continua con l'ordine</a>
+      <a class="ci-continua" href="/carrello">Vai al carrello</a>
       <form method="POST" action="/carrello/svuota" data-conferma="Abbandonare l’ordine? I pezzi scelti saranno tolti dal carrello." data-conferma-si="Abbandona">
         <button type="submit" class="ci-abbandona">Abbandona l'ordine</button>
       </form>

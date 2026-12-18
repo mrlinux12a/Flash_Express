@@ -169,8 +169,28 @@ test('leggiRisposte / scriviRisposte: «dim:valore;dim:valore», il «;» dentro
 });
 
 test('un codice scritto: niente domande', async () => {
+  // dal 17/12/2026 il controllo del codice parte insieme alla domanda (velocità): /api/banco può essere chiesto, ma la domanda si butta
   assert.equal(await banconista.domande('0802N404'), null);
-  assert.equal(chiamate.some((c) => c.percorso === '/api/banco'), false);
+  assert.equal(chiamate.some((c) => c.percorso === '/api/articoli' && c.a.q === '0802N404'), true);
+});
+
+test('le risposte del motore restano in memoria: la stessa domanda due volte = una chiamata; una risposta mancata non resta', zitto(async () => {
+  await banconista.domande('tee 16', 'impianto:Acqua');
+  await banconista.domande('tee 16', 'impianto:Acqua');
+  assert.equal(chiamate.filter((c) => c.percorso === '/api/banco').length, 1);
+  process.env.MOTORE_RICERCA_URL = 'http://127.0.0.1:1';
+  assert.equal(await banconista.domande('curva 16'), null);
+  process.env.MOTORE_RICERCA_URL = urlMotore;
+  assert.equal((await banconista.domande('curva 16')).domanda.testo, 'Per che impianto?');
+}));
+
+test('jsonRicerca con senzaTutti: «tutti» non si rimanda (il telefono li ha già), tutti_omessi vero', async () => {
+  const esito = { q: 'tee 16', tutti: [{ ...base, ...articoli.G1 }], dom: await banconista.domande('tee 16') };
+  const j = banconista.jsonRicerca(esito, (p) => ({ id: p.id }), { senzaTutti: true });
+  assert.equal(j.banconista, true);
+  assert.equal(j.tutti, null);
+  assert.equal(j.tutti_omessi, true);
+  assert.equal(banconista.jsonRicerca(esito, (p) => ({ id: p.id })).tutti_omessi, false);
 });
 
 test('una frase senza tipi: niente domande; una scritta male si corregge con /api/suggerisci', async () => {

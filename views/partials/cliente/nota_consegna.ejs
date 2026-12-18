@@ -1,0 +1,12 @@
+<%#
+  Campo «Note» subito sotto i dati di consegna (18/12/2026, richiesta esplicita): prima era la tendina chiusa «Note ordine» in fondo ai dettagli. Sempre aperto,
+  facoltativo, al massimo 500 caratteri. Va dentro il form che si invia: nella pagina di pagamento quello dell'indirizzo (public/pagamento.js lo manda con
+  /pagamento/<id>/indirizzo), col pagamento simulato il form del carrello (POST /richieste). Il testo di partenza è `note`, se la pagina ce l'ha.
+%>
+<div class="nota-consegna">
+  <label class="nota-consegna-eti" for="nota-consegna-campo">
+    <span class="nota-consegna-ico" aria-hidden="true"><%- iconaMessaggio %></span>
+    <span><strong>Note</strong> <span class="nota-consegna-sec">per il banco · facoltative</span></span>
+  </label>
+  <textarea id="nota-consegna-campo" name="note" rows="2" maxlength="500" placeholder="Es. chiamatemi prima di partire, cancello sul retro…"><%= typeof note !== 'undefined' && note ? note : '' %></textarea>
+</div>

@@ -30,6 +30,13 @@
     if (wrap) { if (pezzi > 0) wrap.removeAttribute('hidden'); else wrap.setAttribute('hidden',''); }
     if (vuoto) { if (pezzi > 0) vuoto.setAttribute('hidden',''); else vuoto.removeAttribute('hidden'); }
     if (vai) { if (pezzi > 0) vai.removeAttribute('hidden'); else vai.setAttribute('hidden',''); }
+    // Barra «N pezzi · Vai al carrello» (home, ricerca, categorie): segue i pezzi anche quando si aggiunge dalla home o dalla ricerca (18/12/2026).
+    const barraVai = document.querySelector('[data-barra-vai]');
+    if (barraVai) {
+      barraVai.hidden = !(pezzi > 0);
+      const testoVai = barraVai.querySelector('[data-barra-pezzi]');
+      if (testoVai) testoVai.textContent = pezzi + (pezzi === 1 ? ' pezzo' : ' pezzi');
+    }
     ricalcolaBarra();
   }
 
@@ -339,8 +346,8 @@
       const ind = {};
       campiInd.forEach(function (c) { ind[c.getAttribute('data-ind-campo')] = c; });
       const val = function (nome) { return ind[nome].value.replace(/\s+/g, ' ').trim(); };
-      // Quelli da compilare, nell'ordine in cui si scrivono (tutti, anche l'interno); il CAP ha cinque cifre.
-      const OBBLIGATORI = ['indirizzo', 'civico', 'interno', 'cap', 'citta'];
+      // Quelli da compilare, nell'ordine in cui si scrivono; l'interno è facoltativo (17/12/2026, richiesta esplicita); il CAP ha cinque cifre.
+      const OBBLIGATORI = ['indirizzo', 'civico', 'cap', 'citta'];
       const NOMI = { indirizzo: 'l’indirizzo', civico: 'il numero civico', interno: 'l’interno', cap: 'il CAP (5 cifre)', citta: 'la città' };
       const primoMancante = function () {
         for (let i = 0; i < OBBLIGATORI.length; i++) {
@@ -353,13 +360,30 @@
       const viaCivico = function () { return [val('indirizzo'), val('civico')].filter(Boolean).join(' ') + (val('interno') ? ' int. ' + val('interno') : ''); };
       const capCitta = function () { return [val('cap'), val('citta')].filter(Boolean).join(' '); };
       const aggiorna = function () { campo.value = [viaCivico(), capCitta()].filter(Boolean).join(', '); };
-      // La barra «Paga e invia richiesta» è vuota e spenta finché l'indirizzo di consegna non è completo (11/12/2026, richiesta esplicita); completo, torna com'era.
-      const barraPaga = document.querySelector('.barra-paga');
+      // Il foglio «Consegna e pagamento» del carrello (solo col pagamento simulato, 17/12/2026): «Continua» lo apre, dentro si sceglie l'indirizzo e
+      // «Paga e invia richiesta» invia davvero. Senza foglio (pagina di pagamento di Stripe) l'indirizzo è già sulla pagina.
+      const passo = document.querySelector('[data-passo-consegna]');
+      // Il pulsante «Paga e invia richiesta» è vuoto e spento finché l'indirizzo di consegna non è completo (11/12/2026, richiesta esplicita); completo, torna
+      // com'era. Col foglio vale per la barra del foglio, non per «Continua» del carrello (lì l'indirizzo non c'è ancora).
+      const barraPaga = passo ? passo.querySelector('[data-pc-barra]') : document.querySelector('.barra-paga');
+      // Avviso «Dati di consegna incompleti» (18/12/2026, richiesta esplicita): elenca tutti i dati obbligatori che mancano, finché ne manca uno.
+      const boxMancano = consegna.querySelector('[data-consegna-mancano]');
+      const testoMancano = consegna.querySelector('[data-consegna-mancano-testo]');
+      const aggiornaMancano = function () {
+        if (!boxMancano || !testoMancano) return;
+        const mancano = OBBLIGATORI.filter(function (n) { return !val(n) || (n === 'cap' && !/^\d{5}$/.test(val(n))); })
+          .map(function (n) { return NOMI[n]; });
+        boxMancano.hidden = !mancano.length;
+        const elenco = mancano.length > 1 ? mancano.slice(0, -1).join(', ') + ' e ' + mancano[mancano.length - 1] : (mancano[0] || '');
+        const testo = mancano.length ? 'Per continuare scrivi ' + elenco + '.' : '';
+        if (testoMancano.textContent !== testo) testoMancano.textContent = testo;
+      };
       const aggiornaBarraPaga = function () {
+        aggiornaMancano();
         if (!barraPaga) return;
         const manca = primoMancante() !== null;
         barraPaga.toggleAttribute('data-senza-posizione', manca);
-        barraPaga.querySelectorAll('[data-btn-paga]').forEach(function (b) {
+        barraPaga.querySelectorAll('[data-btn-paga], [data-pc-invia]').forEach(function (b) {
           if (manca) b.disabled = true;
           else if (b.hasAttribute('data-banco-chiuso')) b.disabled = true;
           else if (!document.querySelector('[data-minimo-avviso]:not([hidden])')) b.disabled = false;
@@ -535,7 +559,7 @@
                   apri(true);
                   dice(dati.precisa === false
                     ? 'Posizione precisa solo a circa ' + metriInTesto(metri) + ': controlla la via e scrivi il numero civico.'
-                    : 'Scrivi il numero civico e l’interno per andare avanti.');
+                    : 'Scrivi il numero civico per andare avanti.');
                 }, function (errore) {
                   fine();
                   if (errore && errore.sessioneScaduta) return;
@@ -589,12 +613,14 @@
               apri(true);
               dice(u.precisa === false
                 ? 'Dalla tua posizione (precisa a circa ' + metriInTesto(u.metri) + '): controlla la via e scrivi il numero civico.'
-                : 'Dalla tua posizione: scrivi il numero civico e l’interno.');
+                : 'Dalla tua posizione: scrivi il numero civico.');
             }
           }
         } catch (e) { /* senza archivio si legge qui */ }
-        // La posizione si legge DA SOLA appena si apre il carrello (11/12/2026, richiesta esplicita: «deve geolocalizzare sempre»; prima solo al tocco del mirino).
+        // La posizione si legge DA SOLA (11/12/2026, richiesta esplicita: «deve geolocalizzare sempre»; prima solo al tocco del mirino): dal 17/12/2026 non
+        // più all'apertura del carrello ma quando si apre il foglio «Consegna e pagamento» (o all'apertura della pagina, se il foglio non c'è).
         // Non se l'indirizzo è già scritto, né se il telefono l'ha negata (si direbbe solo un errore): lì resta il mirino, con i passi per riattivarla.
+        const posizioneDaSola = function () {
         if (!giaCompilato && window.isSecureContext && 'geolocation' in navigator && !campiInd.some(function (c) { return c.value.trim(); })) {
           const parti = function () { cercaPosizione(); };
           // Senza il permesso «dato», la domanda del telefono compare da sola una volta per apertura dell'app (vedi 19_posizione.js): poi resta il mirino.
@@ -611,16 +637,47 @@
             unaVolta();
           }
         }
+        };
 
-        // Senza indirizzo non si invia: il campo si apre e dice cosa manca. Il gestore del form sta sul form (prima di quello sul documento) e ferma la propagazione.
+        // Il foglio: si apre con «Continua», si chiude con ✕, Esc o toccando fuori. La prima apertura fa partire la posizione.
+        let posizioneAvviata = false;
+        const apriPasso = function () {
+          passo.hidden = false;
+          document.documentElement.classList.add('foglio-aperto');
+          requestAnimationFrame(function () { passo.classList.add('aperto'); });
+          if (!posizioneAvviata) { posizioneAvviata = true; posizioneDaSola(); }
+          if (zonaCampo.hidden === false && primoMancante() === null) conferma();
+        };
+        const chiudiPasso = function () {
+          passo.classList.remove('aperto');
+          document.documentElement.classList.remove('foglio-aperto');
+          passo.hidden = true;
+        };
+        if (passo) {
+          const x = passo.querySelector('[data-passo-consegna-chiudi]');
+          if (x) x.addEventListener('click', chiudiPasso);
+          passo.addEventListener('click', function (e) { if (e.target === passo) chiudiPasso(); });
+          document.addEventListener('keydown', function (e) { if (!passo.hidden && e.key === 'Escape') chiudiPasso(); });
+        } else {
+          posizioneDaSola();
+        }
+
+        // «Continua» col foglio chiuso apre il foglio e non invia niente. Poi, senza indirizzo non si invia: il campo si apre e dice cosa manca. Il gestore
+        // del form sta sul form (prima di quello sul documento) e ferma la propagazione.
         form.addEventListener('submit', function (e) {
+          if (passo && passo.hidden) {
+            e.preventDefault();
+            e.stopPropagation();
+            apriPasso();
+            return;
+          }
           aggiorna();
           const manca = primoMancante();
           if (!manca) return;
           e.preventDefault();
           e.stopPropagation();
           apri();
-          dice('Manca ' + NOMI[manca] + ': compila indirizzo, numero civico, interno, CAP e città, oppure tocca il mirino per usare la tua posizione.');
+          dice('Manca ' + NOMI[manca] + ': compila indirizzo, numero civico, CAP e città, oppure tocca il mirino per usare la tua posizione.');
         });
       }
     }
@@ -1387,7 +1444,12 @@
       scaduto: ['Nessuna risposta', 'stato-scaduto'],
     };
 
-    setInterval(function () {
+    // Il controllo dello stato: uno alla volta (con la rete lenta i giri si accavallavano) e solo con la scheda visibile (velocità, 18/12/2026: prima
+    // chiedeva ogni 3 secondi anche a scheda nascosta). Tornando sulla scheda si controlla subito.
+    let statoInCorso = false;
+    const controllaStato = function () {
+      if (statoInCorso || document.visibilityState === 'hidden') return;
+      statoInCorso = true;
       fetch('/api/richieste/' + richiestaId)
         .then(leggiJson)
         .then(function (dati) {
@@ -1413,8 +1475,11 @@
           if (dati.order_id) window.location.href = '/ordini/' + dati.order_id + '?nuovo=1';
           else if (dati.stato !== 'in_attesa') window.location.reload();
         })
-        .catch(function () { /* riprova al giro dopo */ });
-    }, 3000);
+        .catch(function () { /* riprova al giro dopo */ })
+        .then(function () { statoInCorso = false; });
+    };
+    setInterval(controllaStato, 3000);
+    document.addEventListener('visibilitychange', controllaStato);
   }
 
   // ---------- Notifiche del browser ----------
@@ -1749,6 +1814,8 @@
       });
       // Il banco ha cambiato gli orari (anagrafica_banco.salvaOrari): il carrello e la pagina degli orari si rileggono (blocco "Orari del banco in tempo reale").
       sorgente.addEventListener('orari', function () { window.dispatchEvent(new Event('minuteria:orari')); });
+      // Il carrello è cambiato da un'altra pagina della stessa persona (computer o telefono): si confronta (blocco «Carrello uguale ovunque»).
+      sorgente.addEventListener('carrello', function () { window.dispatchEvent(new Event('minuteria:carrello')); });
       sorgente.addEventListener('consegnato', function (e) {
         let ordine = null;
         try { ordine = JSON.parse(e.data).ordine; } catch (err) { /* messaggio rovinato: basta rileggere lo stato */ }
@@ -1822,6 +1889,46 @@
         })
         .catch(function () { /* nessuna notifica questo giro */ });
     }, 5000);
+  }
+
+  // ---------- Carrello uguale ovunque (18/12/2026, richiesta esplicita) ----------
+  // Il carrello sta nel database (src/logica/ordini/carrello_sessione.js): quello che si cambia dal computer vale anche sul telefono e viceversa. La pagina
+  // sa quale versione mostra (<meta name="carrello-sincronia">) e la riconfronta quando torna visibile e quando il server avvisa (evento 'carrello' su
+  // /api/eventi). Se il cambio l'ha fatto un'altra sessione: il riepilogo del carrello si ricarica, le altre pagine aggiornano numeri e quantità.
+  const metaSincronia = document.querySelector('meta[name="carrello-sincronia"]');
+  if (metaSincronia) {
+    let versioneVista = Number(metaSincronia.getAttribute('data-versione')) || 0;
+    const miaSessione = metaSincronia.getAttribute('data-sessione') || '';
+    let controlloInCorso = false;
+    const controllaCarrelloAltrove = function () {
+      if (controlloInCorso || document.visibilityState === 'hidden') return;
+      controlloInCorso = true;
+      fetch('/api/carrello', { cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(leggiJson)
+        .then(function (d) {
+          if (!d || typeof d.versione !== 'number' || d.versione === versioneVista) return;
+          versioneVista = d.versione;
+          if (d.scrittoDa === miaSessione) return; // l'ha cambiato questa sessione: la pagina è già giusta
+          if (location.pathname === '/carrello') { window.location.reload(); return; }
+          if (radiceRighe) sincronizzaRighe();
+          aggiornaBadgeCarrello(parseInt(d.pezzi, 10) || 0);
+          const carrello = d.carrello || {};
+          document.querySelectorAll('[data-nel-carrello]').forEach(function (card) {
+            aggiornaMiniCard(card.getAttribute('data-nel-carrello'), Number(carrello[card.getAttribute('data-nel-carrello')]) || 0);
+          });
+          document.querySelectorAll('.po-voce [data-po-qta]').forEach(function (contatore) {
+            if (contatore.dataset.inViaggio === '1') return;
+            mostraContatorePo(contatore.closest('.po-voce'), Number(carrello[contatore.getAttribute('data-po-qta')]) || 0);
+          });
+          window.dispatchEvent(new Event('minuteria:carrello-cambiato'));
+        })
+        .catch(function () { /* si riprova alla prossima occasione */ })
+        .then(function () { controlloInCorso = false; });
+    };
+    window.addEventListener('minuteria:carrello', controllaCarrelloAltrove);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') controllaCarrelloAltrove(); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) controllaCarrelloAltrove(); });
+    window.addEventListener('focus', controllaCarrelloAltrove);
   }
 })();
 

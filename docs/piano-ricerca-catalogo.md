@@ -331,6 +331,11 @@ Stato al 17/12/2026 (col via dell'utente):
 
 ## Punti aperti
 
+- **Velocità della ricerca (17/12/2026, fatto sul PC, non committato)**: risposte preparate in anticipo nel telefono, memoria delle risposte del motore,
+  prezzi formattati più in fretta e cache nel motore di db_serio (`web/motore.py`, `web/server.py`, branch `fede2`, non committate). Dettagli e misure in
+  [velocita.md](velocita.md), «Ricerca con le domande del banconista». Sulla VPS servono, col via: commit e `git pull` in `/var/www/Database` + riavvio
+  pm2 `Database`, poi il deploy di APP.2.
+
 - 7.311 articoli attivi senza foto: si vedono col riquadro grigio; cercarne le foto è un lavoro di db_serio.
 - Aggiornamenti del catalogo: ogni volta db_serio → import nell'app → (sulla VPS) dump e restore. Da rendere uno script unico
   quando il resto funziona.

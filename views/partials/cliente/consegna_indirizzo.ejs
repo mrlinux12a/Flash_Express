@@ -29,8 +29,8 @@
     <div class="consegna-griglia">
       <input type="text" name="civico" value="" required maxlength="12" data-ind-campo="civico"
              placeholder="Numero civico" aria-label="Numero civico" autocomplete="off" enterkeyhint="next">
-      <input type="text" name="interno" value="" required maxlength="12" data-ind-campo="interno"
-             placeholder="Interno" aria-label="Interno" autocomplete="off" enterkeyhint="next">
+      <input type="text" name="interno" value="" maxlength="12" data-ind-campo="interno"
+             placeholder="Interno (facoltativo)" aria-label="Interno (facoltativo)" autocomplete="off" enterkeyhint="next">
       <input type="text" name="cap" value="" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" data-ind-campo="cap"
              placeholder="CAP" aria-label="CAP" autocomplete="postal-code" enterkeyhint="next">
       <input type="text" name="citta" value="" required maxlength="80" data-ind-campo="citta" data-comuni
@@ -43,5 +43,11 @@
   <%# Dice com'è andata: cerco, permesso negato, posizione non disponibile, indirizzo non trovato. Sta fuori dal campo perché resta visibile a scheda chiusa. %>
   <div class="consegna-pos" data-consegna-pos role="status" hidden>
     <span data-consegna-pos-testo></span>
+  </div>
+  <%# Avviso ben visibile finché manca un dato obbligatorio (18/12/2026, richiesta esplicita): dice quali. Lo accende e lo spegne lo script
+      («Carrello: indirizzo di consegna»), insieme al pulsante di pagamento sbiadito. %>
+  <div class="consegna-mancano" data-consegna-mancano role="alert" hidden>
+    <span class="consegna-mancano-ico" aria-hidden="true"><%- iconaAvviso %></span>
+    <span><strong>Dati di consegna incompleti.</strong> <span data-consegna-mancano-testo></span></span>
   </div>
 </div>

@@ -2,8 +2,8 @@
    Solo nelle pagine con <body class="rilievo"> (views/cliente/home.ejs e cerca.ejs); le altre pagine non cambiano.
    Le schede sono bianche con un gradino sotto (--rl-l px) e un'ombra morbida; campi e contatori sono scavati («pozzetti»); i tasti blu e quelli chiari
    hanno il loro gradino e si abbassano al tocco; le foto stanno su un piccolo palco chiaro con l'ombra a terra e si sollevano al tocco.
-   Animazioni brevi solo dove aiutano (entrata della home, domande, barra della consegna, scheda del pezzo), tutte spente con «riduci movimento».
-   La fascia degli articoli sopra «Flash Delivery» resta FERMA (richiesta esplicita del 17/12/2026: nella proposta scorreva; .hero-articoli non si tocca).
+   Animazioni brevi solo dove aiutano (domande, barra della consegna, scheda del pezzo), tutte spente con «riduci movimento».
+   La fascia degli articoli sopra «Flash Delivery» è stata tolta (17/12/2026, richiesta esplicita).
    Scelte di prima che restano: foto piccola nella fila «I pezzi che ordini di più» e il suo «+ Aggiungi» giallo (24_conferma.css), la barra in basso blu.
    Il piccolo movimento che il CSS da solo non sa fare (palco delle foto delle righe, salto di «N pezzi») sta in assets/js/27_rilievo.js;
    le classi del verso delle domande le mette assets/js/26_banconista.js. Racconto in docs/aspetto-grafico.md, «Home e ricerca in rilievo». */
@@ -66,7 +66,7 @@
 
 /* ---------- Home: il titolo, le schede in cima, la ricerca ---------- */
 
-/* «Flash Delivery» in Sora, con un filo di luce sotto. La fascia degli articoli (.hero-articoli) resta com'è: ferma. */
+/* «Flash Delivery» in Sora, con un filo di luce sotto. */
 .rilievo .hero-titolo {
   padding: 2px 14px 4px;
   font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
@@ -200,26 +200,10 @@
 @keyframes rl-pop { 40% { transform: scale(1.22); } }
 .rilievo .bv-pillola { height: 38px; padding: 0 14px; border-radius: 13px; background: rgba(255, 255, 255, 0.16); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
 
-/* ---------- Home: entrata. Le parti salgono una dopo l'altra all'apertura (e le categorie di nuovo quando si svuota la ricerca). ---------- */
+/* ---------- Home: niente entrata (17/12/2026, richiesta esplicita: «elimina l'animazione in ingresso»). Non rimetterla.
+   rl-sali resta: la usano le domande della ricerca qui sotto. ---------- */
 
-.rilievo .home-cliente > :is(.servizio-slot, .avviso-dipendente, .stato-home-slot, .ph, .ricerca-fissa),
-.rilievo #risultati > .po-scheda,
-.rilievo .griglia-categorie > .cat { animation: rl-sali 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
 @keyframes rl-sali { from { opacity: 0; transform: translateY(16px); } }
-.rilievo .home-cliente > .avviso-dipendente { animation-delay: 40ms; }
-.rilievo .home-cliente > .stato-home-slot { animation-delay: 60ms; }
-.rilievo .home-cliente > .ph { animation-delay: 120ms; }
-.rilievo .home-cliente > .ricerca-fissa { animation-delay: 180ms; }
-.rilievo #risultati > .po-scheda { animation-delay: 240ms; }
-.rilievo .griglia-categorie > .cat:nth-child(1) { animation-delay: 280ms; }
-.rilievo .griglia-categorie > .cat:nth-child(2) { animation-delay: 310ms; }
-.rilievo .griglia-categorie > .cat:nth-child(3) { animation-delay: 340ms; }
-.rilievo .griglia-categorie > .cat:nth-child(4) { animation-delay: 370ms; }
-.rilievo .griglia-categorie > .cat:nth-child(5) { animation-delay: 400ms; }
-.rilievo .griglia-categorie > .cat:nth-child(6) { animation-delay: 430ms; }
-.rilievo .griglia-categorie > .cat:nth-child(7) { animation-delay: 460ms; }
-.rilievo .griglia-categorie > .cat:nth-child(8) { animation-delay: 490ms; }
-.rilievo .griglia-categorie > .cat:nth-child(n + 9) { animation-delay: 520ms; }
 
 /* ---------- La ricerca con le domande (il banconista, 26_banconista.js) in rilievo ---------- */
 

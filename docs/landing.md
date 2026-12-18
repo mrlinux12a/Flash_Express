@@ -56,6 +56,10 @@ Il nome mostrato all'utente è **Flash Delivery** (cambiato il 6/11/2026, prima 
 
 **Non cambiano** (sono nomi interni, cambiarli rompe cose): l'oggetto JS `Minuteria` di `assets/js`, gli eventi `minuteria:...`, le chiavi di `localStorage`/`sessionStorage` `minuteria.*`, i tag delle notifiche `minuteria-<id>`, la cache del service worker `minuteria-offline-v1`, il segreto di sessione derivato da `minuteria-session` (cambiarlo sloggherebbe tutti), il database e il processo pm2 `minuteria`, i nomi dei pacchetti, lo `slug` e lo schema `minuteria://` dell'app, il pacchetto Android/iOS `it.minuteria.ordini` (non si cambia dopo la prima pubblicazione: scelta da confermare, vedi mobile/ANDROID.md) e la parola "minuteria" nel senso di ferramenta (categoria del catalogo). Lo `User-Agent` verso OpenStreetMap ora è `FlashDelivery/1.0 (...)`.
 
-## Video di lancio (11/12/2026)
+## Video di lancio (11/12/2026) — TOLTO il 18/12/2026
+
+**Tolto il 18/12/2026 (richiesta esplicita: «l'animazione all'ingresso dell'app c'è ancora, eliminala»)**: nessuna pagina carica più `public/lancio.js` (tolto da `auth/landing.ejs` e `partials/comune/app_head.ejs`); il file e il video restano nella cartella. Non rimetterlo. Com'era:
 
 `public/lancio.js` (nella `<head>` della landing e di `partials/comune/app_head.ejs` per chi non è collegato, installatore e corriere) mostra `public/video/lancio.mp4` (8 s, verticale) a schermo intero una volta per sessione del browser, muto, con «Salta». Non parte nel foglio del catalogo, con «riduci movimento» o «risparmio dati», né se non parte entro 3 s; dopo 11 s la pagina torna comunque. Non è nell'app nativa (`mobile/`).
+
+Al suo posto, dal 18/12/2026 (richiesta esplicita), c'è un'animazione breve col logo, negli stessi posti e con le stesse regole: `public/apertura.js`, spiegata in docs/aspetto-grafico.md, «Animazione d'apertura».

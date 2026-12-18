@@ -152,6 +152,34 @@ async function nonLette(userId) {
   return row ? Number(row.n) : 0;
 }
 
+// I tre conti delle notifiche non lette che servono a ogni pagina (campanella e badge di "Stato ordini"): in tutto, della categoria 'ordini' e della
+// categoria 'richieste'. Velocità (18/12/2026): prima erano tre letture separate a ogni pagina (e per un dipendente della squadra tre volte le sue
+// ultime 500 notifiche); ora è una sola. Stessi numeri di nonLette e nonLetteCategoria.
+async function contatoriNonLette(userId) {
+  const mie = await delDipendente(userId);
+  if (mie) {
+    const nonLette = mie.filter((n) => !Number(n.letta));
+    return {
+      tutte: nonLette.length,
+      ordini: nonLette.filter((n) => n.categoria === 'ordini').length,
+      richieste: nonLette.filter((n) => n.categoria === 'richieste').length,
+    };
+  }
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS tutte,
+              COUNT(*) FILTER (WHERE categoria = 'ordini') AS ordini,
+              COUNT(*) FILTER (WHERE categoria = 'richieste') AS richieste
+         FROM notifications WHERE user_id = ? AND letta = 0`
+    )
+    .get(userId);
+  return {
+    tutte: row ? Number(row.tutte) || 0 : 0,
+    ordini: row ? Number(row.ordini) || 0 : 0,
+    richieste: row ? Number(row.richieste) || 0 : 0,
+  };
+}
+
 // Notifiche non ancora mostrate come push dal browser; le marca come mostrate. `massimoEtaSec`: se c'è, quelle nate da più tempo si marcano come mostrate
 // ma NON si restituiscono (una notifica di ieri non deve suonare adesso: succedeva appena si attivava il permesso, perché fino a lì nessuno le aveva mai
 // segnate). Senza, si restituiscono tutte (il banco filtra da sé le vecchie, vedi assets/js "Avvisi del banco").
@@ -237,6 +265,7 @@ module.exports = {
   conteggiPerSottostato,
   nonLette,
   nonLetteCategoria,
+  contatoriNonLette,
   daMostrare,
   segnaTutteNotificate,
   segnaLette,

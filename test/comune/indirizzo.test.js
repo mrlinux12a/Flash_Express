@@ -20,10 +20,11 @@ test('haCampi: basta uno dei cinque; la sola `destinazione` (vecchi client) no',
   assert.equal(indirizzo.haCampi(undefined), false);
 });
 
-test('campiMancanti: servono tutti, interno compreso; il CAP ha 5 cifre', () => {
+test('campiMancanti: servono tutti tranne l\'interno; il CAP ha 5 cifre', () => {
   const ok = { indirizzo: 'Via Roma', civico: '1', interno: '2', cap: '16100', citta: 'Genova' };
   assert.deepEqual(indirizzo.campiMancanti(ok), []);
-  assert.deepEqual(indirizzo.campiMancanti({ ...ok, indirizzo: '', civico: '', interno: '' }), ['indirizzo', 'civico', 'interno']);
+  assert.deepEqual(indirizzo.campiMancanti({ ...ok, indirizzo: '', civico: '', interno: '' }), ['indirizzo', 'civico']);
+  assert.deepEqual(indirizzo.campiMancanti({ ...ok, interno: '' }), [], 'l\'interno è facoltativo');
   assert.deepEqual(indirizzo.campiMancanti({ ...ok, cap: '161' }), ['cap']);
   assert.deepEqual(indirizzo.campiMancanti({ ...ok, cap: 'abcde', citta: '' }), ['cap', 'citta']);
 });

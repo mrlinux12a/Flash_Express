@@ -17,6 +17,12 @@
   const PASSO = 20; // pezzi mostrati alla volta («Mostra altri»)
   const iconaVuota = contenitore.dataset.iconaVuota || '';
   const memoria = new Map(); // «q|r» -> risposta di /api/ricerca: tornando indietro si ridisegna subito
+  // Velocità (17/12/2026): appena compare una domanda si preparano in anticipo, una alla volta, le prime ANTICIPO risposte (e quella toccata, dal primo
+  // contatto del dito): toccandole la schermata dopo c'è già. Una richiesta in corso si condivide (inCorso). I risultati di sempre di una frase non
+  // cambiano con le risposte: si chiedono una volta (tuttiPerFrase) e dopo si manda senza_tutti=1 (metà del peso della risposta).
+  const ANTICIPO = 3;
+  const inCorso = new Map(); // «q|r» -> promessa della risposta
+  const tuttiPerFrase = new Map(); // q -> «tutti» di /api/ricerca
   let giro = 0; // cresce a ogni ricerca: una risposta arrivata tardi si scarta
   let ultimo = null; // l'ultima risposta disegnata e il suo stato
 
@@ -189,11 +195,60 @@
     R.ridisegna();
   }
 
+  // La risposta di /api/ricerca per la frase `q` e le risposte `r`: dalla memoria, dalla richiesta già in corso o chiesta adesso. `anticipo`: preparata
+  // prima che l'idraulico tocchi (il server non la registra fra le sue ricerche). Una risposta arrivata finisce in memoria (le ultime 40).
+  function richiesta(q, r, anticipo) {
+    const chiave = q + '|' + r;
+    if (memoria.has(chiave)) return Promise.resolve(memoria.get(chiave));
+    if (inCorso.has(chiave)) return inCorso.get(chiave);
+    const tutti = tuttiPerFrase.get(q);
+    const p = fetch('/api/ricerca?q=' + encodeURIComponent(q) + (r ? '&r=' + encodeURIComponent(r) : '') +
+        (tutti ? '&senza_tutti=1' : '') + (anticipo ? '&anticipo=1' : ''))
+      .then(leggiJson)
+      .then(function (d) {
+        if (d.tutti_omessi) d.tutti = tutti;
+        else if (d.banconista && d.tutti) tuttiPerFrase.set(q, d.tutti);
+        if (tuttiPerFrase.size > 20) tuttiPerFrase.delete(tuttiPerFrase.keys().next().value);
+        memoria.set(chiave, d);
+        if (memoria.size > 40) memoria.delete(memoria.keys().next().value);
+        return d;
+      });
+    inCorso.set(chiave, p);
+    const via = function () { inCorso.delete(chiave); };
+    p.then(via, via);
+    return p;
+  }
+
+  // Le prime risposte della domanda disegnata adesso, preparate una alla volta finché l'idraulico resta su questa schermata (giro uguale). Non con il
+  // risparmio dati del telefono acceso.
+  function anticipa(d, s) {
+    if (!d.domanda || (navigator.connection && navigator.connection.saveData)) return;
+    const mio = giro;
+    const prossime = d.domanda.risposte.slice(0, ANTICIPO).map(function (x) {
+      return (s.r ? s.r + ';' : '') + d.domanda.dim + ':' + x.v;
+    });
+    function prossima() {
+      const r = prossime.shift();
+      if (r == null || mio !== giro) return;
+      richiesta(s.q, r, true).then(prossima, function () { /* una non riuscita: le altre non servono */ });
+    }
+    // col cursore nel campo l'idraulico può star ancora scrivendo: si aspetta un attimo (se scrive, il giro cambia e non parte niente)
+    setTimeout(prossima, document.activeElement === campo ? 600 : 0);
+  }
+
+  // Il primo contatto del dito (o del mouse) su una risposta: la sua schermata si chiede subito, prima che il tocco finisca.
+  contenitore.addEventListener('pointerdown', function (e) {
+    const b = e.target.closest('[data-bc-risposta]');
+    if (!b || !contenitore.contains(b)) return;
+    const s = statoAttuale();
+    if (s.q) richiesta(s.q, s.r ? s.r + ';' + b.dataset.bcRisposta : b.dataset.bcRisposta, true).catch(function () {});
+  });
+
   // Chiede (o riprende dalla memoria) la ricerca dello stato `s` e la disegna. Il segnaposto compare subito, «Cerco…» solo dopo 300 ms.
   function carica(s) {
     const mio = ++giro;
     const chiave = s.q + '|' + s.r;
-    if (memoria.has(chiave)) { disegna(memoria.get(chiave), s); return; }
+    if (memoria.has(chiave)) { disegna(memoria.get(chiave), s); anticipa(memoria.get(chiave), s); return; }
     const eraFocus = document.activeElement === campo;
     contenitore.innerHTML = caricamentoHtml();
     if (eraFocus) campo.focus(); // da cellulare il ridisegno può chiudere la tastiera
@@ -201,15 +256,13 @@
       const cerco = mio === giro && contenitore.querySelector('[data-bc-cerco]');
       if (cerco) cerco.textContent = 'Cerco…';
     }, 300);
-    fetch('/api/ricerca?q=' + encodeURIComponent(s.q) + (s.r ? '&r=' + encodeURIComponent(s.r) : ''))
-      .then(leggiJson)
+    richiesta(s.q, s.r, false)
       .then(function (d) {
         if (mio !== giro) return;
-        memoria.set(chiave, d);
-        if (memoria.size > 30) memoria.delete(memoria.keys().next().value);
         const focus = document.activeElement === campo;
         disegna(d, s);
         if (focus) campo.focus();
+        anticipa(d, s);
       })
       .catch(function (err) {
         if (mio !== giro || (err && err.sessioneScaduta)) return;

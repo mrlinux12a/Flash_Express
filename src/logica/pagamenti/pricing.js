@@ -131,8 +131,12 @@ function prezzoNetto({ prezzo_listino, sconto_base_pct }) {
 }
 
 // Formattazione in euro, formato italiano (1.234,56).
+// Il formattatore si crea una volta sola (velocità, 17/12/2026): toLocaleString con le opzioni ne crea uno nuovo a ogni chiamata, e una ricerca con le
+// varianti formatta migliaia di prezzi (~100 ms per risposta). Stesso risultato; un valore che non è un numero resta trattato come prima.
+const FORMATO_EURO = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function euro(n) {
-  return (n || 0).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const v = n || 0;
+  return typeof v === 'number' ? FORMATO_EURO.format(v) : v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 // COME SI DIVIDE QUELLO CHE PAGA L'INSTALLATORE (la tiene UNA sola funzione, dividiTotale, e la usano il carrello, l'addebito, l'ordine e lo Storico):

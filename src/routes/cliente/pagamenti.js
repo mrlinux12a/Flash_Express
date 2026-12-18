@@ -7,16 +7,16 @@ const pagamenti = require('../../logica/pagamenti/pagamenti');
 const stripePagamenti = require('../../logica/pagamenti/stripe_pagamenti');
 const { eLocale, urlBase } = require('../../comune/url_sito');
 const flusso = require('../../logica/ordini/flusso_cliente');
-const { righeCarrello } = require('../../logica/ordini/carrello_sessione');
+const { righeCarrello, svuotaCarrello } = require('../../logica/ordini/carrello_sessione');
 const geo = require('../../logica/ordini/geo');
 
 const router = creaRouter();
 
 // Decide cosa fare dopo un tentativo di pagamento (ritorno da Stripe o pagina già pagata): la richiesta è nata -> alla sua schermata di attesa; la sta
 // creando qualcun altro -> pagina che si ricarica da sola; carta non autorizzata -> di nuovo il form; respinto -> errore con il motivo; altro -> carrello.
-function esitoPagamento(req, res, esito) {
+async function esitoPagamento(req, res, esito) {
   if (esito.esito === 'ok') {
-    if (esito.tipo !== 'reinvio') req.session.carrello = {};
+    if (esito.tipo !== 'reinvio') await svuotaCarrello(req);
     return res.redirect('/richieste/' + esito.requestId);
   }
   if (esito.esito === 'in_corso') return res.render('cliente/pagamento_esito', { titolo: 'Pagamento in corso' });
@@ -45,7 +45,7 @@ function esitoPagamento(req, res, esito) {
 // timer).
 router.get('/pagamento/esito', requireRole('cliente'), async (req, res) => {
   if (!stripePagamenti.attivo()) return res.redirect('/carrello');
-  esitoPagamento(req, res, await stripePagamenti.esitoRitorno(req.query.payment_intent, req.session.user.id));
+  return esitoPagamento(req, res, await stripePagamenti.esitoRitorno(req.query.payment_intent, req.session.user.id));
 });
 
 // Mostra la pagina di pagamento: riepilogo e form di Stripe (Payment Element, public/pagamento.js). La carta non passa dal nostro server. Solo il
@@ -75,7 +75,7 @@ router.get('/pagamento/:id', requireRole('cliente'), async (req, res) => {
 });
 
 // Salva l'indirizzo di consegna scritto nella pagina di pagamento (11/12/2026: non sta più nel carrello). La pagina lo manda prima di confermare la carta:
-// senza un indirizzo completo (indirizzo, civico, interno, CAP, città) risponde 400 col messaggio e la carta non parte. Salva anche la posizione per il
+// senza un indirizzo completo (indirizzo, civico, CAP, città; l'interno è facoltativo) risponde 400 col messaggio e la carta non parte. Salva anche la posizione per il
 // tragitto, come faceva l'invio dal carrello.
 router.post('/pagamento/:id/indirizzo', requireRole('cliente'), async (req, res) => {
   let destinazione;

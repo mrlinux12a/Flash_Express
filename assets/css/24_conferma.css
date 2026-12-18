@@ -123,10 +123,9 @@
 /* «Account» nella barra in basso: le iniziali nel tondo al posto dell'omino (12/12/2026, richiesta esplicita). */
 .navbar a[data-scheda="account"] .ico { display: flow-root; } /* così i margini del tondo contano e la scritta sta alla stessa altezza delle altre */
 .navbar a .ico .avatar-24 { display: flex; width: 22px; height: 22px; margin: 1.9px auto 2px; font-size: 9.5px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9); }
-/* Home: gli articoli in cima (12/12/2026). Una fascia bassa («non deve occupare, ma riempire»): l'immagine piccola, ripetuta da un bordo all'altro, e sotto il titolo. */
+/* Home: in cima solo il titolo (la fascia con l'immagine degli articoli è stata tolta il 17/12/2026, richiesta esplicita). */
 .hero-home { padding-top: env(safe-area-inset-top, 0px); pointer-events: none; }
-.hero-articoli { height: 92px; background: url('/img/home/hero_articoli.webp') repeat-x center -2px / auto 136px; -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
-.hero-titolo { text-align: center; color: var(--testo); font-weight: 800; font-size: 22px; line-height: 1.1; padding: 0 14px 2px; }
+.hero-titolo { text-align: center; color: var(--testo); font-weight: 800; font-size: 22px; line-height: 1.1; padding: 18px 14px 2px; }
 .app-hero .home-cliente { position: relative; }
 .app-hero .home-cliente .ricerca-fissa { top: 0; padding-top: calc(6px + env(safe-area-inset-top, 0px)); }
 /* Richieste dei dipendenti: pallino rosso fino al punto da modificare. */

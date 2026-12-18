@@ -12,7 +12,7 @@ const materialeModulo = require('../../logica/ordini/materiale');
 const ricevuteModulo = require('../../logica/pagamenti/ricevute');
 const notifiche = require('../../logica/notifiche/notifiche');
 const flusso = require('../../logica/ordini/flusso_cliente');
-const { getCarrello } = require('../../logica/ordini/carrello_sessione');
+const { getCarrello, salvaCarrello } = require('../../logica/ordini/carrello_sessione');
 const { rifiutaEliminazioneOrdine, inviaPdf } = require('../../logica/ordini/risposte_flusso');
 const { strisciaPer } = require('../../logica/ordini/striscia_ordini');
 const { logoDitta } = require('../../comune/logo_ditta');
@@ -151,6 +151,7 @@ router.post('/storico/:id/riordina', requireRole('cliente'), async (req, res) =>
   for (const { id, quantita } of daRiordinare.articoli) {
     carrello[id] = Math.min(QUANTITA_MASSIMA, (carrello[id] || 0) + quantita);
   }
+  await salvaCarrello(req);
   if (daRiordinare.saltati) req.session.avvisoCarrello = daRiordinare.saltati;
   res.redirect('/carrello');
 });

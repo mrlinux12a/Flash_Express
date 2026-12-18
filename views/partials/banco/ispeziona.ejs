@@ -126,8 +126,9 @@
   <p class="isp-errore" data-isp-errore role="alert" hidden></p>
 
   <%# Pulsanti: Chiudi sempre; Non disponibile e Accetta ordine da confermare; Ritirato dal corriere da preparare. Le azioni sono le rotte di sempre
-      (rispondi, preparazione), chiamate dallo script senza lasciare la pagina. %>
-  <div class="isp-azioni">
+      (rispondi, preparazione), chiamate dallo script senza lasciare la pagina. Dal 18/12/2026 questo è l'UNICO posto della home dove si accetta o si
+      rifiuta (la scheda ha solo "Ispeziona"): i due pulsanti sono grandi e della stessa misura (`isp-azioni-decidi`, 31_banco_allarme.css). %>
+  <div class="isp-azioni<%= fase === 'da_confermare' ? ' isp-azioni-decidi' : '' %>">
     <button class="btn-banco btn-banco-secondario" type="button" data-isp-chiudi>Chiudi</button>
     <% if (fase === 'da_confermare') { %>
       <button class="btn-banco btn-banco-rifiuta" type="button" data-isp-azione="rifiuta" data-conferma="Segnare l’ordine come non disponibile?" data-conferma-si="Sì, non disponibile" data-isp-url="/distributore/richieste/<%= scheda.richiestaId %>/rispondi" data-isp-corpo="azione=rifiuta">Non disponibile</button>

@@ -49,14 +49,15 @@ test('posizione di consegna: l\'indirizzo del carrello parte VUOTO, due modi per
   await chiedi('/api/carrello/imposta', json({ id: 1, qty: 5 }));
   const t = await (await chiedi('/carrello')).text();
   // il campo non è precompilato (nemmeno con l'indirizzo dell'account): vuoto e obbligatorio, aperto, con il pulsante accanto e le coordinate nascoste
-  // L'indirizzo è a campi (10/11/2026): indirizzo, numero civico, interno, CAP, città (tutti obbligatori); `destinazione` resta solo come campo nascosto
+  // L'indirizzo è a campi (10/11/2026): indirizzo, numero civico, interno (facoltativo dal 17/12/2026), CAP, città; `destinazione` resta solo come campo nascosto
   assert.match(t, /<input type="hidden" id="destinazione" name="destinazione" value="" data-ind-riga>/);
-  for (const [nome, segnaposto] of [['indirizzo', 'Indirizzo \\(via, piazza…\\)'], ['civico', 'Numero civico'], ['interno', 'Interno'], ['cap', 'CAP'], ['citta', 'Città']]) {
+  for (const [nome, segnaposto] of [['indirizzo', 'Indirizzo \\(via, piazza…\\)'], ['civico', 'Numero civico'], ['interno', 'Interno \\(facoltativo\\)'], ['cap', 'CAP'], ['citta', 'Città']]) {
     assert.match(t, new RegExp('<input type="text" name="' + nome + '" value=""[^>]*data-ind-campo="' + nome + '"(?: data-vie| data-comuni)?\\s+placeholder="' + segnaposto + '"'), 'campo ' + nome + ' vuoto, col titolo sbiadito');
   }
-  for (const nome of ['indirizzo', 'civico', 'interno', 'cap', 'citta']) {
+  for (const nome of ['indirizzo', 'civico', 'cap', 'citta']) {
     assert.match(t, new RegExp('<input type="text" name="' + nome + '" value="" required'), nome + ' obbligatorio');
   }
+  assert.doesNotMatch(t, /<input type="text" name="interno" value="" required/, 'interno facoltativo');
   assert.doesNotMatch(t, /value="Via Puggia 22\/3, Genova"/);
   assert.match(t, /<div class="consegna-input-riga">\s*<input type="text" name="indirizzo"[^>]*>\s*<button type="button" class="consegna-pos-btn" data-consegna-pos-usa\s+aria-label="Usa la mia posizione" title="Usa la mia posizione"><svg/, 'il pulsante sta accanto al campo indirizzo');
   assert.match(t, /<input type="hidden" name="dest_lat" value="" data-dest-lat>/);
@@ -202,13 +203,13 @@ test('posizione di consegna: col pagamento vale la posizione dell\'account se l\
       nominatim.cerca = cercaPrima;
     }
 
-    // 6. indirizzo a campi (10/11/2026): indirizzo, civico, CAP e città servono tutti (anche l'interno); se ne manca uno non parte niente
+    // 6. indirizzo a campi (10/11/2026): indirizzo, civico, CAP e città servono tutti (l'interno no, dal 17/12/2026); se ne manca uno non parte niente
     await chiedi('/api/carrello/imposta', json({ id: 3, qty: 1 })); // il passo 5 ha svuotato il carrello
     posizioniProva.length = 0;
     nominatim.chiamate.length = 0;
     prima = registro.length;
     const completo = { modo: 'imposta', indirizzo: 'Via Puggia', civico: '22', interno: '3', cap: '16131', citta: 'Genova (GE)' };
-    for (const mancante of ['indirizzo', 'civico', 'interno', 'cap', 'citta']) {
+    for (const mancante of ['indirizzo', 'civico', 'cap', 'citta']) {
       r = await chiedi('/richieste', form({ ...completo, [mancante]: '  ', chiave_invio: 'campi-manca-' + mancante }));
       assert.equal(r.status, 400, mancante);
       assert.match(await r.text(), /Indirizzo di consegna incompleto/, mancante);
@@ -278,7 +279,7 @@ test('carrello: "Cosa paghi e a chi" — Consegna in cantiere (ORA, in app) e Ma
   assert.match(t, /Il nostro servizio: è quello che paghi ora, con questo pagamento\./);
   assert.deepEqual(riep('app_corriere'), ['5,00', '5,00'], 'nel carrello compatto e nel riquadro');
   assert.deepEqual(riep('app_servizio'), ['7,87', '7,87']);
-  assert.deepEqual(riep('app_totale'), ['12,87', '12,87', '12,87'], 'carrello compatto, barra e riquadro');
+  assert.deepEqual(riep('app_totale'), ['12,87', '12,87', '12,87', '12,87'], 'carrello compatto, foglio «Consegna e pagamento», barra e riquadro');
   assert.match(t, /Servizio<\/span> <span class="cp-sp">· <span data-riep="servizio_pct">10<\/span>% della merce \(€ <span data-riep="banco_merce">64,50<\/span>\) \+ IVA<\/span>/);
   assert.match(t, /Totale da pagare ora<span class="cp-sp cp-nota-iva">IVA inclusa<\/span>/);
   // richiesta esplicita del 23/10/2026: il servizio ha l'IVA dentro, nel riquadro "paghi ora" non c'è più la riga IVA (resta quella del materiale)
@@ -321,7 +322,7 @@ test('carrello: l\'articolo con RAEE — il contributo sta solo nel Materiale (c
   assert.deepEqual(riep('banco_totale'), ['250,10', '250,10']);
   // in app: corriere 5 + servizio 20 (10% di 200, senza RAEE) con la sua IVA = 24,40 → 29,40
   assert.deepEqual(riep('app_servizio'), ['24,40', '24,40']);
-  assert.deepEqual(riep('app_totale'), ['29,40', '29,40', '29,40']);
+  assert.deepEqual(riep('app_totale'), ['29,40', '29,40', '29,40', '29,40']);
   assert.deepEqual(riep('spesa'), ['279,50', '279,50']); // 29,40 + 250,10
   await chiedi('/carrello/svuota', { method: 'POST' });
 });
@@ -503,7 +504,7 @@ test('carrello: con TUTTI i banchi chiusi (orari) il pulsante dice quando riapre
     assert.match(t, new RegExp('<p class="cc-sotto">BOREA riapre <strong>' + nomeGiorno + ' alle 07:30</strong></p>'));
     assert.match(t, /Puoi continuare ad aggiungere materiale: il carrello resta salvato e lo invii appena riapre\./);
     assert.match(t, /<a class="cc-orari" href="\/orari">[\s\S]*?Vedi orari/);
-    assert.match(t, /<button class="btn-paga btn-paga-chiuso" type="submit" form="form-invia" data-btn-paga data-banco-chiuso disabled>Paga e invia richiesta<\/button>/);
+    assert.match(t, /<button class="btn-paga btn-paga-chiuso" type="submit" form="form-invia" data-btn-paga data-banco-chiuso disabled>Continua<\/button>/);
     assert.match(t, new RegExp('<span>Ordini chiusi · BOREA riapre <strong>' + nomeGiorno + ' alle 07:30</strong></span>'));
     assert.doesNotMatch(t, /Se nessun banco accetta, ti rimborsiamo/, 'niente promessa di rimborso: non si paga');
     assert.doesNotMatch(t, /bp-chiusura/, 'la striscia "Ancora N min" è solo per quando è aperto e sta per chiudere');
@@ -536,7 +537,7 @@ test('carrello: con TUTTI i banchi chiusi (orari) il pulsante dice quando riapre
     // basta UNA filiale aperta: il pulsante torna quello di sempre
     banchiAttiviProva.righe = [...soloQuelGiorno(), { id: 3, nome: 'BOREA SRL', filiale: 'Banco Genova Staglieno', orari: Object.fromEntries(['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'].map((g) => [g, [['00:00', '23:59']]])) }];
     t = await (await chiedi('/carrello')).text();
-    assert.match(t, /<button class="btn-paga" type="submit" form="form-invia" data-btn-paga >Paga e invia richiesta<\/button>/);
+    assert.match(t, /<button class="btn-paga" type="submit" form="form-invia" data-btn-paga >Continua<\/button>/);
     assert.doesNotMatch(t, /btn-paga-chiuso|data-banco-chiuso|cc-chiuso/);
     assert.doesNotMatch(t, /ti rimborsiamo/);
 
@@ -551,7 +552,7 @@ test('carrello: con TUTTI i banchi chiusi (orari) il pulsante dice quando riapre
       t = await (await chiedi('/carrello')).text();
       assert.match(t, new RegExp('<div class="bp-chiusura" role="status" data-chiusura-sec="\\d+" data-chiusura-ora="' + chiudeAlle + '">'));
       assert.match(t, new RegExp('Ancora <strong data-chiusura-min>(9|10) min</strong> per inviare: alle ' + chiudeAlle + ' chiudiamo'));
-      assert.match(t, /<button class="btn-paga" type="submit" form="form-invia" data-btn-paga >Paga e invia richiesta<\/button>/);
+      assert.match(t, /<button class="btn-paga" type="submit" form="form-invia" data-btn-paga >Continua<\/button>/);
       assert.doesNotMatch(t, /cc-chiuso|btn-paga-chiuso/);
       // più lontano dalla chiusura (oltre la soglia): niente striscia
       banchiAttiviProva.righe = [{ id: 2, nome: 'BOREA SRL', filiale: 'Banco Genova Fegino', orari: Object.fromEntries(orari.GIORNI.map((g) => [g, [['00:00', '23:59']]])) }];

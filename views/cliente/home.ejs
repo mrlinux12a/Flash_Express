@@ -10,9 +10,8 @@
         (richiesta esplicita dell'11/12/2026, docs/aspetto-grafico.md «Home dell'installatore»). %>
     <% const catalogoOrdine = !!locals.dentroOrdine; %>
     <% if (!catalogoOrdine) { %>
-      <%# La home si apre con gli articoli attorno al titolo, al posto dell'appbar (12/12/2026, richiesta esplicita). L'immagine è solo decorazione. %>
+      <%# Al posto dell'appbar solo il titolo: la fascia con l'immagine degli articoli sopra è stata tolta (17/12/2026, richiesta esplicita). %>
       <header class="hero-home">
-        <div class="hero-articoli" aria-hidden="true"></div>
         <div class="hero-titolo">Flash Delivery</div>
       </header>
     <% } else { %>
@@ -30,8 +29,7 @@
 
       <%# Richiesta in attesa o ordine in consegna (vuota se non c'è niente): stessi dati dell'icona in basso. %>
       <% if (!catalogoOrdine) { %><%- include('../partials/cliente/stato_home') %><% } %>
-      <%# La posizione presa all'apertura dell'app (11/12/2026, richiesta esplicita). %>
-      <% if (!catalogoOrdine) { %><%- include('../partials/cliente/posizione_home') %><% } %>
+      <%# Niente più scheda «La tua posizione» in home (17/12/2026, richiesta esplicita): l'indirizzo si sceglie solo dopo «Continua» del carrello. %>
 
       <%# Invito a installare l'app sul telefono: nascosto finché il browser non dice che si può (assets/js, "Installa l'app"). %>
 
@@ -103,7 +101,9 @@
     </div>
   </div>
 
-  <%- include('../partials/cliente/nav', { attivo: 'home', navOrdine: catalogoOrdine }) %>
+  <%# Nella home (catalogo e ricerca) il carrello pieno si vede come nelle categorie (18/12/2026, richiesta esplicita): scheda «Carrello» col numero dei
+      pezzi nella barra in basso e «Vai al carrello» sopra, al posto dell'invito «Continua con l'ordine». %>
+  <%- include('../partials/cliente/nav', { attivo: 'home', navOrdine: true }) %>
   <script src="<%= asset('/app.js') %>" defer></script>
 </body>
 </html>

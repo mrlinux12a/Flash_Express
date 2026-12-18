@@ -19,6 +19,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { CarrelloProvider } from '@/carrello';
 import { intestazione } from '@/componenti/BarraTitolo';
+import { AvvisoInApp } from '@/componenti/AvvisoInApp';
 import { PulsanteAccount } from '@/componenti/PulsanteAccount';
 import { useNotifichePush } from '@/notifiche';
 import { SessioneProvider, useSessione } from '@/sessione';
@@ -111,6 +112,8 @@ function Navigazione() {
           <Stack.Screen name="registrati-corriere" />
         </Stack.Protected>
       </Stack>
+      {/* Avviso a comparsa per ogni aggiornamento: sta fuori dal Stack, quindi si vede sopra qualunque schermata. */}
+      {eCliente || eCorriere ? <AvvisoInApp ruolo={eCorriere ? 'corriere' : 'cliente'} /> : null}
     </>
   );
 }

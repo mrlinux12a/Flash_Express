@@ -31,13 +31,12 @@ function haCampi(corpo) {
   return ['indirizzo', 'civico', 'interno', 'cap', 'citta'].some((k) => c[k] !== undefined && c[k] !== null);
 }
 
-// Cosa manca o non va: elenco dei campi sbagliati ([] = tutto a posto). Servono tutti e cinque (anche l'interno, richiesta del 10/11/2026).
+// Cosa manca o non va: elenco dei campi sbagliati ([] = tutto a posto). Servono via, civico, CAP e città; l'interno è facoltativo (17/12/2026, richiesta esplicita).
 // Il CAP italiano ha cinque cifre.
 function campiMancanti(campi) {
   const mancanti = [];
   if (!campi.indirizzo) mancanti.push('indirizzo');
   if (!campi.civico) mancanti.push('civico');
-  if (!campi.interno) mancanti.push('interno');
   if (!/^\d{5}$/.test(campi.cap)) mancanti.push('cap');
   if (!campi.citta) mancanti.push('citta');
   return mancanti;

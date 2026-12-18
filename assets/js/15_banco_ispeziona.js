@@ -286,11 +286,25 @@
 
   // ----- Eventi -----
   // Il pulsante "Ispeziona" di ogni scheda (un collegamento alla pagina vera: con Ctrl/Cmd/Maiusc o il tasto centrale funziona come un collegamento).
+  // Dal 18/12/2026 (richiesta esplicita) anche un tocco sulla scheda, fuori dai suoi pulsanti, apre il popup, come "Ispeziona".
   bacheca.addEventListener('click', function (e) {
-    const a = e.target.closest ? e.target.closest('[data-ispeziona]') : null;
-    if (!a || !bacheca.contains(a)) return;
-    if (e.defaultPrevented || e.button > 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
+    if (!e.target.closest) return;
+    if (e.defaultPrevented || e.button > 0) return;
+    let a = e.target.closest('[data-ispeziona]');
+    if (a && bacheca.contains(a)) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      apri(a.getAttribute('data-ispeziona'), a);
+      return;
+    }
+    // Tocco sulla scheda: non sui pulsanti, i moduli o i collegamenti che ha dentro, né mentre si seleziona del testo, né su una richiesta scaduta.
+    const scheda = e.target.closest('.scheda[data-lavoro]');
+    if (!scheda || !bacheca.contains(scheda) || scheda.classList.contains('scaduta')) return;
+    if (e.target.closest('a, button, input, select, textarea, label, form')) return;
+    const sel = window.getSelection ? String(window.getSelection()) : '';
+    if (sel) return;
+    a = scheda.querySelector('[data-ispeziona]');
+    if (!a) return;
     apri(a.getAttribute('data-ispeziona'), a);
   });
 

@@ -33,6 +33,8 @@
     <section class="colonna colonna-conferma" aria-labelledby="col-conferma">
       <div class="colonna-testa">
         <span class="colonna-punto" aria-hidden="true"></span>
+        <%# Pallino rosso che lampeggia: si vede solo se in colonna c'è almeno una richiesta (lo decide il CSS, così segue l'aggiornamento sul posto). %>
+        <span class="colonna-sirena" aria-hidden="true"></span>
         <h2 class="colonna-titolo" id="col-conferma">Da confermare</h2>
         <span class="colonna-conta" aria-label="<%= daConfermare.length %> richieste"><%= daConfermare.length %></span>
       </div>
@@ -61,20 +63,10 @@
 
             <%- include('../partials/banco/banco_codici', { articoli: r.anteprima, altre: r.altre }) %>
 
-            <%# "Accetta" conferma subito tutto il materiale, senza aprire il popup (se non riesce, il server riporta al dettaglio con l'errore). "Ispeziona" apre il
-                popup per controllare prima (senza JS porta alla pagina della richiesta); "Non disponibile" rifiuta subito. %>
-            <div class="scheda-azioni scheda-azioni-conferma">
-              <a class="btn-banco btn-banco-secondario" href="/distributore/richieste/<%= r.id %>" data-ispeziona="<%= r.lavoro %>"><%- iconaLente %>Ispeziona</a>
-              <form method="POST" action="/distributore/richieste/<%= r.id %>/rispondi">
-                <input type="hidden" name="azione" value="rifiuta">
-                <input type="hidden" name="torna" value="home">
-                <button class="btn-banco btn-banco-rifiuta" type="submit">Non disponibile</button>
-              </form>
-              <form class="azione-principale" method="POST" action="/distributore/richieste/<%= r.id %>/rispondi">
-                <input type="hidden" name="azione" value="prezzo_richiesto">
-                <input type="hidden" name="torna" value="home">
-                <button class="btn-banco btn-banco-accetta" type="submit">Accetta</button>
-              </form>
+            <%# Dal 18/12/2026 (richiesta esplicita, proposta D «Allarme»): sulla scheda c'è SOLO "Ispeziona". Accettare o dire "Non disponibile" si fa
+                soltanto dal popup (senza JS: dalla pagina della richiesta), dopo aver visto il materiale. Anche toccare la scheda apre il popup. %>
+            <div class="scheda-azioni">
+              <a class="btn-banco btn-banco-secondario btn-banco-pieno" href="/distributore/richieste/<%= r.id %>" data-ispeziona="<%= r.lavoro %>"><%- iconaLente %>Ispeziona</a>
             </div>
           </article>
         <% }); %>

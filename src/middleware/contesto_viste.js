@@ -9,7 +9,7 @@ const anagrafiche = require('../logica/account/anagrafiche');
 const flusso = require('../logica/ordini/flusso_cliente');
 const webPush = require('../logica/notifiche/web_push');
 const { TESTO_DISPONIBILITA } = require('../logica/catalogo/prodotto_json');
-const { contaCarrello } = require('../logica/ordini/carrello_sessione');
+const { contaCarrello, caricaCarrello, statoSincronia } = require('../logica/ordini/carrello_sessione');
 const { letturaBanco, intestazioneBanco } = require('../logica/banco/banco');
 const { temaDaCookie } = require('../comune/tema_banco');
 const { logoDitta } = require('../comune/logo_ditta');
@@ -32,18 +32,22 @@ async function contestoViste(req, res, next) {
   res.locals.fmt = format;
   res.locals.logoOIcona = logoOIcona;
   Object.assign(res.locals, icone);
-  res.locals.carrelloPezzi = contaCarrello(req);
   res.locals.testoDisponibilita = TESTO_DISPONIBILITA;
 
   const utente = req.session.user;
+  // Le chiamate /api/… rispondono in JSON e non disegnano la barra: contatori delle notifiche e posizione servono solo alle pagine (velocità,
+  // 18/12/2026: le pagine aperte chiamano /api/… ogni pochi secondi, e ogni chiamata rifaceva anche queste letture). Carrello e contatori del banco
+  // restano: li usano /api/carrello… e /api/distributore/novita.
+  const perPagina = !req.path.startsWith('/api/');
   // Nessuna di queste dipende dal risultato di un'altra: prima giravano una dopo l'altra (fino a una decina di query in sequenza, anche per un cliente
   // senza nulla da mostrare), sommando la latenza di ognuna invece di pagare solo quella della più lenta.
-  const [notificheNonLette, ordiniNonLetti, richiesteNonLette, geoStato, letturaContatori, statoOrdini, profiloCliente, bancoTesta] =
+  const [, contiNonLette, geoStato, letturaContatori, statoOrdini, profiloCliente, bancoTesta, richiesteDipendenti] =
     await Promise.all([
-      utente ? notifiche.nonLette(utente.id) : Promise.resolve(0),
-      utente && utente.ruolo === 'cliente' ? notifiche.nonLetteCategoria(utente.id, 'ordini') : Promise.resolve(0),
-      utente && utente.ruolo === 'cliente' ? notifiche.nonLetteCategoria(utente.id, 'richieste') : Promise.resolve(0),
-      utente ? geo.statoUtente(utente.id) : Promise.resolve({ consenso: false }),
+      // Il carrello dal database (src/logica/ordini/carrello_sessione.js): quello che si è messo da un altro dispositivo si ritrova qui. Non lancia mai.
+      caricaCarrello(req),
+      // Campanella e badge di "Stato ordini" con una lettura sola (prima tre).
+      utente && perPagina ? notifiche.contatoriNonLette(utente.id) : Promise.resolve({ tutte: 0, ordini: 0, richieste: 0 }),
+      utente && perPagina ? geo.statoUtente(utente.id) : Promise.resolve({ consenso: false }),
       utente && utente.ruolo === 'distributore' && utente.distributor_id
         ? letturaBanco(utente.distributor_id)
         : Promise.resolve(null),
@@ -71,6 +75,11 @@ async function contestoViste(req, res, next) {
             return null;
           })
         : Promise.resolve(null),
+      // Richieste di modifica dei dipendenti ancora aperte (solo per il titolare): accendono il pallino rosso (barra, Account, La mia squadra, anagrafica,
+      // home). Prima si leggevano dopo tutte le altre, un giro in più a ogni pagina.
+      utente && utente.ruolo === 'cliente' && !utente.membro && perPagina
+        ? require('../logica/account/squadra').richieste(utente.id).catch(() => [])
+        : Promise.resolve([]),
     ]);
 
   // Il prezzo di un articolo che vede l'installatore (catalogo, categoria, ricerca, varianti, carrello) è il PREZZO DEL BANCO: listino meno lo sconto
@@ -80,16 +89,17 @@ async function contestoViste(req, res, next) {
   res.locals.totaleRigaBanco = (riga, quantita) => pricing.round2(pricing.prezzoNetto(riga) * quantita);
   // Gli ordini creati prima delle offerte per distributore non hanno l'IVA calcolata.
   res.locals.totaleOrdine = (o) => (o.totale_ivato > 0 ? o.totale_ivato : o.totale_finale);
-  res.locals.notificheNonLette = notificheNonLette;
+  res.locals.carrelloPezzi = contaCarrello(req);
+  // Per il <meta name="carrello-sincronia"> di partials/comune/app_head.ejs: la pagina capisce da sé se il carrello cambia su un altro dispositivo.
+  res.locals.carrelloSincronia = utente && utente.ruolo === 'cliente' ? statoSincronia(req) : null;
+  res.locals.notificheNonLette = contiNonLette.tutte;
   // Il tab "Stato ordini" segue tutta la pipeline del cliente (richiesta -> offerte -> ordine), non solo gli ordini veri e propri: il badge conta le
   // notifiche non lette di entrambe le categorie, altrimenti una conferma disponibilità (categoria "richieste") non farebbe comparire nulla.
-  res.locals.ordiniNonLetti = ordiniNonLetti + richiesteNonLette;
+  // Solo per il cliente, come prima.
+  res.locals.ordiniNonLetti = utente && utente.ruolo === 'cliente' ? contiNonLette.ordini + contiNonLette.richieste : 0;
   res.locals.statoOrdini = statoOrdini;
   res.locals.profiloCliente = profiloCliente;
-  // Richieste di modifica dei dipendenti ancora aperte (solo per il titolare): accendono il pallino rosso (barra, Account, La mia squadra, anagrafica, home).
-  res.locals.richiesteDipendenti = utente && utente.ruolo === 'cliente' && !utente.membro && !req.path.startsWith('/api/')
-    ? await require('../logica/account/squadra').richieste(utente.id).catch(() => [])
-    : [];
+  res.locals.richiesteDipendenti = richiesteDipendenti;
   res.locals.bancoTesta = bancoTesta;
   res.locals.percorso = req.path; // la voce attiva dell'intestazione del banco si sceglie da qui
   // Aspetto delle pagine del banco (src/comune/tema_banco.js): «sobrio» o «vivace», dal cookie del browser. Le viste lo scrivono sul tag <html>

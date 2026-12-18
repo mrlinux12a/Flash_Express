@@ -5,6 +5,8 @@
 <% if (typeof senzaTelefoni !== 'undefined' && senzaTelefoni) { %><meta name="format-detection" content="telephone=no"><% } %>
 <%# L'utente collegato: assets/js ci lega le quantità scelte e non ancora aggiunte al carrello (un altro utente sulla stessa scheda non le vede). %>
 <% if (typeof currentUser !== 'undefined' && currentUser) { %><meta name="utente" content="<%= currentUser.id %>"><% } %>
+<%# Carrello uguale su ogni dispositivo (18/12/2026): versione del carrello mostrato e segno di questa sessione, letti da assets/js («Carrello uguale ovunque»). %>
+<% if (locals.carrelloSincronia) { %><meta name="carrello-sincronia" data-versione="<%= carrelloSincronia.versione %>" data-sessione="<%= carrelloSincronia.sessione %>"><% } %>
 <%# Notifiche ad app chiusa (src/logica/notifiche/web_push.js, assets/js "Notifiche anche ad app chiusa"): la chiave con cui il browser si iscrive (assente = push spente) e l'iscrizione che il server ha già per questa sessione. %>
 <% if (typeof pushChiave !== 'undefined' && pushChiave) { %><meta name="push-chiave" content="<%= pushChiave %>"><meta name="push-endpoint" content="<%= typeof pushEndpoint !== 'undefined' ? pushEndpoint : '' %>"><% } %>
 <%# PWA: manifest e icone (public/manifest.webmanifest, public/icons). Senza <link rel="icon"> il browser chiede /favicon.ico a ogni pagina. %>
@@ -16,8 +18,10 @@
 <meta name="apple-mobile-web-app-title" content="Flash Delivery">
 <%# Installata su iPhone la barra di stato prende il colore della pagina (chiara, come l'appbar) invece di coprirla di nero. %>
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<%# Video di lancio all'apertura (public/lancio.js, 11/12/2026): per chi non è collegato, l'installatore e il corriere; non per banco, agente e admin. %>
-<% if (typeof currentUser === 'undefined' || !currentUser || ['cliente', 'corriere'].includes(currentUser.ruolo)) { %><script src="<%= asset('/lancio.js') %>"></script><% } %>
+<%# Niente video di lancio all'apertura (tolto il 18/12/2026, richiesta esplicita). public/lancio.js e public/video/lancio.mp4 restano nella cartella, non caricati da nessuna pagina. %>
+<%# Al suo posto l'animazione d'apertura col logo (public/apertura.js, 18/12/2026, proposta A «Sfreccia»): per chi non è collegato, l'installatore e il
+    corriere; non per banco, agente e admin. Una volta per sessione del browser: docs/aspetto-grafico.md, «Animazione d'apertura». %>
+<% if (typeof currentUser === 'undefined' || !currentUser || ['cliente', 'corriere'].includes(currentUser.ruolo)) { %><script src="<%= asset('/apertura.js') %>"></script><% } %>
 <title><%= typeof titolo !== 'undefined' ? titolo : 'Flash Delivery' %></title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

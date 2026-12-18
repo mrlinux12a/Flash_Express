@@ -206,11 +206,14 @@ async function domande(q, r = '', { attesaMs = ATTESA_TOTALE_MS } = {}) {
 }
 
 // I passi delle domande, nell'ordine della pagina di db_serio (bancoCerca + avviaBanco).
+// Velocità (17/12/2026): il controllo del codice (/api/articoli) non ferma più gli altri passi: parte insieme e si guarda prima di rispondere
+// (con un codice la domanda chiesta intanto si butta). Prima ogni risposta aspettava ~150 ms in più.
 async function catena(L, q, r) {
   // un codice scritto («0802N404»): l'articolo è già trovato, niente domande
-  const [art, d] = await Promise.all([motore.chiedi('/api/articoli', { q, per: '1' }), famiglie()]);
-  if (!art || !d) return null;
-  if ((art.capito || []).some((c) => c.tipo === 'codice')) return null;
+  const articoli = motore.chiedi('/api/articoli', { q, per: '1' });
+  const eUnCodice = articoli.then((art) => !art || (art.capito || []).some((c) => c.tipo === 'codice'));
+  const d = await famiglie();
+  if (!d) return null;
 
   let frase = L.riscrivi(q, d.riscritture);
   if (L.serveCorrezione(frase, d.famiglie)) {
@@ -221,13 +224,16 @@ async function catena(L, q, r) {
   const tipi = await tipiConRiserva(L, sch, frase, d.famiglie);
   if (!tipi.ids.length) return null;
 
-  const b = await motore.chiedi('/api/banco', {
-    famiglie: tipi.ids.map((f) => f.id).join(','),
-    testo: tipi.resto || '',
-    r,
-    frase: q,
-  });
-  if (!b || !b.n) return null;
+  const [b, codice] = await Promise.all([
+    motore.chiedi('/api/banco', {
+      famiglie: tipi.ids.map((f) => f.id).join(','),
+      testo: tipi.resto || '',
+      r,
+      frase: q,
+    }),
+    eUnCodice,
+  ]);
+  if (codice || !b || !b.n) return null;
 
   const dom = b.domanda || null;
   const gruppi = new Map(((dom && dom.gruppi) || []).map((g) => [g.v, g.prodotti || []]));
@@ -279,15 +285,36 @@ async function catena(L, q, r) {
 // La ricerca intera per il sito (GET /api/ricerca): i risultati di sempre (catalogo.cercaProdotti) e, insieme, le domande. I due lavori partono
 // insieme; se le domande non ci sono, la risposta è la ricerca di sempre. Dà l'esito con le schede dell'app, che `jsonRicerca` mette in JSON.
 async function ricerca(q, r = '', opzioni = {}) {
-  const [tutti, dom] = await Promise.all([catalogo.cercaProdotti(q), domande(q, r, opzioni)]);
+  const [tutti, dom] = await Promise.all([tuttiPerFrase(q), domande(q, r, opzioni)]);
   return { q, tutti, dom };
+}
+
+// I risultati di sempre di una frase restano in memoria TUTTI_MS (velocità, 17/12/2026): non dipendono dalle risposte, e ogni risposta al banconista li
+// rifaceva da capo. Come per le altre letture in memoria (src/comune/memo.js) si tiene la promessa e non si modificano.
+const TUTTI_MS = 60 * 1000;
+const tuttiInMemoria = new Map(); // frase -> { valore: Promise, scade }
+
+function tuttiPerFrase(q) {
+  const adesso = Date.now();
+  const voce = tuttiInMemoria.get(q);
+  if (voce && voce.scade > adesso) return voce.valore;
+  const valore = catalogo.cercaProdotti(q);
+  tuttiInMemoria.set(q, { valore, scade: adesso + TUTTI_MS });
+  valore.catch(() => tuttiInMemoria.delete(q));
+  if (tuttiInMemoria.size > 200) {
+    for (const [k, v] of tuttiInMemoria) if (v.scade <= adesso) tuttiInMemoria.delete(k);
+    while (tuttiInMemoria.size > 200) tuttiInMemoria.delete(tuttiInMemoria.keys().next().value);
+  }
+  return valore;
 }
 
 // L'esito di `ricerca` nel JSON unico della ricerca (docs/piano-ricerca-catalogo.md, «Fase 2»); `comeJson` trasforma una scheda (prodottoJson).
 // `prodotti`: i pezzi del banconista se ci sono le domande, altrimenti i risultati di sempre; `tutti`: i risultati di sempre, solo con le domande
 // (per «Vedi tutti i risultati»), altrimenti null perché sono già in `prodotti`.
-function jsonRicerca({ q, tutti, dom }, comeJson) {
-  const tuttiJson = tutti.map(comeJson);
+// `senzaTutti` (velocità, 17/12/2026): il telefono ha già «tutti» di questa frase (non cambiano con le risposte), quindi non si rimandano: metà del
+// peso della risposta. Allora `tutti` è null e `tutti_omessi` è vero.
+function jsonRicerca({ q, tutti, dom }, comeJson, { senzaTutti = false } = {}) {
+  const tuttiJson = dom && senzaTutti ? null : tutti.map(comeJson);
   if (!dom) {
     return {
       q, banconista: false, r: '', nota: '', risposte_date: [], domanda: null,
@@ -307,15 +334,18 @@ function jsonRicerca({ q, tutti, dom }, comeJson) {
     altri: dom.n > dom.prodotti.length,
     altri_pezzi: dom.altri_pezzi,
     tutti: tuttiJson,
+    tutti_omessi: tuttiJson === null,
     troncato: !!tutti.troncato,
   };
 }
 
-// Solo per le prove: svuota la logica e le famiglie in memoria.
+// Solo per le prove: svuota la logica, le famiglie, i risultati e le risposte del motore in memoria.
 function _azzera() {
   logica = { file: null, mtime: 0, funzioni: null };
   famiglieCache = { dati: null, quando: 0 };
   ultimiAvvisi.clear();
+  tuttiInMemoria.clear();
+  motore._svuotaMemoria();
 }
 
 module.exports = { domande, ricerca, jsonRicerca, leggiRisposte, scriviRisposte, _prova: { caricaLogica, _azzera } };

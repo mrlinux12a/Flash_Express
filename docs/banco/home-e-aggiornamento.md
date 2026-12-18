@@ -2,6 +2,15 @@
 
 Estratto da [`CLAUDE.md`](../../CLAUDE.md) nel riordino della documentazione (31/10/2026): il testo delle sezioni è quello di prima. Indice di tutti i file in `CLAUDE.md`.
 
+## Richieste da accettare in risalto (18/12/2026, proposta D «Allarme»)
+
+Richiesta esplicita: le richieste da accettare devono saltare all'occhio. Proposte mostrate nella tela «Banco: richieste da accettare in risalto» (https://claude.ai/artifact/SMxiPsYdtPHwWGqtxf8Bav), scelta la **D «Allarme»**. **Dove le sezioni qui sotto dicono il contrario, vale questa** (per esempio «Sobrio: urgente senza pulsazione» e i pulsanti Accetta/Non disponibile sulla scheda).
+- **Sulla scheda «Da confermare» c'è SOLO «Ispeziona»**, a tutta larghezza (`btn-banco-pieno`). Accettare e «Non disponibile» si fanno **solo dal popup** (senza JS dalla pagina della richiesta, che ha ancora i suoi due pulsanti). Le rotte `rispondi` con `torna=home` restano nel server, ma la home non le usa più. Non rimettere i pulsanti sulla scheda.
+- **Popup**: in fase «Da confermare» la riga dei pulsanti ha la classe `isp-azioni-decidi`: «Non disponibile» e «Accetta ordine» uno accanto all'altro, **grandi (60px) e della stessa misura**; «Chiudi» sotto, a tutta larghezza.
+- **Allarme**: bordo ambra da 2px e sfondo che lampeggia ambra con un alone che pulsa (1,2 s); negli ultimi 2 minuti (`urgente`) rosso e più veloce (0,7 s); scaduta = tutto spento. Pallino rosso che lampeggia (`.colonna-sirena`) nella testata della colonna, visibile solo se c'è almeno una richiesta (`:has`, così segue l'aggiornamento sul posto). Vale per **Sobrio e Deciso**; con «riduci movimento» niente animazioni, solo il fondo tinto.
+- **Tocco sulla scheda**: un clic su qualunque scheda della bacheca (fuori da pulsanti, moduli e collegamenti, non su una richiesta scaduta, non mentre si seleziona del testo) apre il popup come «Ispeziona» (`assets/js/15_banco_ispeziona.js`).
+- File: `views/banco/richieste.ejs`, `views/partials/banco/ispeziona.ejs`, `assets/css/31_banco_allarme.css`. Prove: `test/sito/banco_home_e_clienti.test.js`, `test/sito/banco_ispeziona.test.js`; vista nel browser col DB finto (voce `banco-finto` di `.claude/launch.json`, porta 3210, lo script sta nello scratchpad della sessione).
+
 ## Due aspetti del banco: «Sobrio» e «Deciso» (10/12/2026)
 
 Richiesta esplicita: «rendila più bella e più seria, fai 2 versioni, una più accattivante e una no, entrambe serie». **Cambia solo il CSS**: pagine, rotte, testi, pulsanti, timer e logica sono quelli della sezione qui sotto (che resta valida per tutto ciò che non è colore, font, angoli e spazi).

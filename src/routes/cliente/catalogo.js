@@ -107,12 +107,14 @@ router.get('/api/cerca', limiti.ricerca, requireRole('cliente'), async (req, res
 // La ricerca con le domande del banconista (docs/piano-ricerca-catalogo.md, «Fase 2»): `q` = la frase, `r` = le risposte già date
 // («dim:valore;dim:valore»). Risponde con il JSON unico: domanda, risposte con le foto, pezzi e, sotto, tutti i risultati di sempre. Con il motore spento
 // o lento niente domande: `prodotti` sono i risultati di sempre. Si salva come le altre ricerche.
+// Velocità (17/12/2026, assets/js/26_banconista.js): `anticipo=1` = il telefono prepara in anticipo la risposta a una domanda che l'idraulico non ha
+// ancora toccato: non si salva (non l'ha cercata lui). `senza_tutti=1` = il telefono ha già i risultati di sempre di questa frase: non si rimandano.
 router.get('/api/ricerca', limiti.ricerca, requireRole('cliente'), async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 200);
   if (q.length < 2) return res.json(banconista.jsonRicerca({ q, tutti: [], dom: null }, prodottoJson));
   const esito = await banconista.ricerca(q, String(req.query.r || ''));
-  salvaRicerca(req, q, esito.tutti);
-  res.json(banconista.jsonRicerca(esito, (p) => prodottoJson(p)));
+  if (req.query.anticipo !== '1') salvaRicerca(req, q, esito.tutti);
+  res.json(banconista.jsonRicerca(esito, (p) => prodottoJson(p), { senzaTutti: req.query.senza_tutti === '1' }));
 });
 
 // La scheda del prodotto in JSON (docs/piano-ricerca-catalogo.md, «Fase 2»): il prodotto con varianti, prezzo e dati tecnici. 404 se non c'è o è spento.

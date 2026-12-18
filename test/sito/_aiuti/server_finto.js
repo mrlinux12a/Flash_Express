@@ -643,6 +643,10 @@ function esegui(sql, p, modo) {
   if (/FROM macro_categorie m/.test(s)) return [{ slug: 'idraulica', nome: 'Idraulica', in_evidenza: 1, n_prodotti: 2 }, { slug: 'scarichi', nome: 'Scarichi', in_evidenza: 0, n_prodotti: 1 }];
   if (/COUNT\(\*\) AS n FROM products WHERE attivo = 1 AND foto_url/.test(s)) return { n: 0 };
   if (/^SELECT COUNT\(\*\) AS n FROM notifications WHERE user_id = \? AND categoria = \? AND letta = 0$/.test(s)) return { n: p[1] === 'ordini' ? notificheCliente.nonLette : 0 };
+  // I tre conti insieme (notifiche.contatoriNonLette, quello che usa ogni pagina): le non lette del cliente sono tutte della categoria 'ordini'.
+  if (/^SELECT COUNT\(\*\) AS tutte, COUNT\(\*\) FILTER \(WHERE categoria = 'ordini'\) AS ordini/.test(s)) {
+    return { tutte: notificheCliente.nonLette, ordini: notificheCliente.nonLette, richieste: 0 };
+  }
   if (/^UPDATE notifications SET letta = 1 WHERE user_id = \? AND categoria = \?$/.test(s)) {
     if (p[1] === 'ordini') notificheCliente.nonLette = 0;
     return { changes: 1 };

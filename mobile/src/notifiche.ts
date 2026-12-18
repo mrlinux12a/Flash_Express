@@ -148,6 +148,18 @@ async function sincronizzaAvvisi(utenteId: number, ruolo: RuoloPush, { chiedi = 
 
 let ultimaGestita: string | null = null;
 
+// ---------- Avviso a comparsa dentro l'app ----------
+// Con l'app in primo piano il sistema non mostra niente (vedi sopra): ogni aggiornamento che arriva lo mostra invece `AvvisoInApp` (componenti/AvvisoInApp.tsx),
+// montato nella radice, quindi sopra QUALUNQUE schermata. Qui sta solo il canale fra la notifica ricevuta e il componente.
+export type AvvisoApp = { id: string; titolo: string; corpo: string; link: unknown };
+const ascoltatoriAvvisi = new Set<(a: AvvisoApp) => void>();
+export function ascoltaAvvisi(f: (a: AvvisoApp) => void): () => void {
+  ascoltatoriAvvisi.add(f);
+  return () => {
+    ascoltatoriAvvisi.delete(f);
+  };
+}
+
 // Da montare una volta, dentro l'app con un utente collegato (`utenteId`, null se non c'è): registra il telefono, tiene aggiornate le schermate quando arriva una
 // notifica con l'app aperta e porta alla schermata giusta quando si tocca una notifica (anche quella che ha aperto l'app da chiusa).
 export function useNotifichePush(utenteId: number | null, ruolo: RuoloPush = 'cliente') {
@@ -177,7 +189,12 @@ export function useNotifichePush(utenteId: number | null, ruolo: RuoloPush = 'cl
       const tocco = N.addNotificationResponseReceivedListener(gestisci);
       daTogliere.push(() => tocco.remove());
       // Notifica arrivata con l'app aperta: non si mostra niente, ma ciò che c'è a schermo (Stato ordini, la richiesta, l'ordine) si rilegge subito.
-      const arrivata = N.addNotificationReceivedListener(() => {
+      const arrivata = N.addNotificationReceivedListener((n) => {
+        const c = n.request.content;
+        if (c.title || c.body) {
+          const avviso: AvvisoApp = { id: n.request.identifier, titolo: c.title ?? '', corpo: c.body ?? '', link: (c.data as { link?: unknown } | undefined)?.link };
+          ascoltatoriAvvisi.forEach((f) => f(avviso));
+        }
         clientDati.invalidateQueries({ queryKey: ['stato-ordini'], refetchType: 'all' });
         clientDati.invalidateQueries({ queryKey: ['richiesta'] });
         clientDati.invalidateQueries({ queryKey: ['ordine'] });

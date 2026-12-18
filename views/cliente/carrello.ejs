@@ -112,14 +112,36 @@
               Ti mancano <strong>€ <span data-riep="manca"><%= vista.manca %></span></strong>.
             </div>
 
-            <form method="POST" action="/richieste" id="form-invia" data-invia-carrello>
+            <form method="POST" action="/richieste" id="form-invia" data-invia-carrello novalidate>
               <input type="hidden" name="modo" value="imposta">
               <input type="hidden" name="chiave_invio" value="<%= chiaveInvio %>">
 
-              <%# L'indirizzo di consegna (partials/cliente/consegna_indirizzo.ejs). Con Stripe sta nel passo dopo, la pagina di pagamento (11/12/2026, richiesta
-                  esplicita: «mettilo nel prossimo step ed eliminalo da qua»); qui resta solo col pagamento simulato, che non ha quella pagina. %>
+              <%# Nel carrello niente indirizzo né dati di pagamento (17/12/2026, richiesta esplicita): si sceglono DOPO «Continua». Con Stripe «Continua» porta
+                  alla pagina di pagamento (indirizzo + carta, poi «Paga e invia richiesta»). Col pagamento simulato, che non ha quella pagina, «Continua» apre
+                  questo foglio dal basso: indirizzo di consegna e «Paga e invia richiesta», che invia davvero. Il foglio sta DENTRO il form, così i campi
+                  partono con l'invio (assets/js/02_catalogo_e_carrello.js, «Carrello: indirizzo di consegna»; stile in 25_catalogo_foglio.css). %>
               <% if (locals.indirizzoNelCarrello) { %>
-                <%- include('../partials/cliente/consegna_indirizzo') %>
+                <div class="cat-foglio pc-foglio" data-passo-consegna hidden role="dialog" aria-modal="true" aria-labelledby="pc-titolo">
+                  <div class="cat-foglio-corpo pc-corpo">
+                    <div class="cat-foglio-testa">
+                      <h2 class="cat-foglio-titolo" id="pc-titolo">Consegna e pagamento</h2>
+                      <button type="button" class="pc-chiudi" data-passo-consegna-chiudi aria-label="Chiudi">✕</button>
+                    </div>
+                    <div class="pc-contenuto">
+                      <%- include('../partials/cliente/consegna_indirizzo') %>
+                      <%# «Note» subito sotto i dati di consegna (18/12/2026, richiesta esplicita): col pagamento simulato questo foglio è il passo dopo il carrello. %>
+                      <%- include('../partials/cliente/nota_consegna') %>
+                      <p class="pc-nota"><span class="scudo" aria-hidden="true"><%- iconaScudo %></span>Pagamento di prova: nessun addebito reale.</p>
+                    </div>
+                    <div class="pc-barra" data-pc-barra>
+                      <div class="bp-totale">
+                        <span class="bp-label">Paghi ora · consegna</span>
+                        <span class="bp-importo">€ <span data-riep="app_totale"><%= vista.app_totale %></span></span>
+                      </div>
+                      <button class="btn-paga" type="submit" data-pc-invia<%= bancoChiuso ? ' data-banco-chiuso disabled' : '' %>>Paga e invia richiesta</button>
+                    </div>
+                  </div>
+                </div>
               <% } %>
 
               <%# La «Nota per il banco» non sta più qui (11/12/2026, richiesta esplicita: «mettila allo step dopo e basta»): si scrive in «Note ordine»
@@ -156,8 +178,8 @@
         </div>
       </div>
 
-      <%# Barra di pagamento fissa, sopra la navbar. Il pulsante invia il form "form-invia" (come il vecchio
-          "Paga … e invia la richiesta"); l'importo (come ogni voce del riepilogo) si riscrive da solo quando cambia una quantità
+      <%# Barra di pagamento fissa, sopra la navbar. Il pulsante «Continua» (17/12/2026: era «Paga e invia richiesta», che ora sta nel passo dopo) invia il
+          form "form-invia" (con Stripe porta alla pagina di pagamento, col simulato apre il foglio «Consegna e pagamento»); l'importo (come ogni voce del riepilogo) si riscrive da solo quando cambia una quantità
           (assets/js, blocco "Carrello"). %>
       <div class="barra-paga barra-paga-sola<%= avvisoChiusura ? ' barra-paga-chiusura' : '' %>" data-orari-sync="barra">
         <%# Poco prima della chiusura (orari.IN_CHIUSURA_MIN): striscia sopra la barra, "Ancora 9 min per inviare: alle 17:00 chiudiamo". I minuti li aggiorna
@@ -177,9 +199,9 @@
             <%# Banco chiuso (fuori dagli orari impostati nell'"Anagrafica del banco"): il pulsante resta spento anche se si cambia una quantità (assets/js guarda
                 data-banco-chiuso) e sotto c'è la nota con quando riapre. Il server rifiuta comunque (flusso.validaRichiesta, 'banco_chiuso'). %>
             <% if (bancoChiuso) { %>
-              <button class="btn-paga btn-paga-chiuso" type="submit" form="form-invia" data-btn-paga data-banco-chiuso disabled>Paga e invia richiesta</button>
+              <button class="btn-paga btn-paga-chiuso" type="submit" form="form-invia" data-btn-paga data-banco-chiuso disabled>Continua</button>
             <% } else { %>
-              <button class="btn-paga" type="submit" form="form-invia" data-btn-paga <%= raggiunto ? '' : 'disabled' %>>Paga e invia richiesta</button>
+              <button class="btn-paga" type="submit" form="form-invia" data-btn-paga <%= raggiunto ? '' : 'disabled' %>>Continua</button>
             <% } %>
           </div>
           <% if (bancoChiuso && testiChiuso) { %>

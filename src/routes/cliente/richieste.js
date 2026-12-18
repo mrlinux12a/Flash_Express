@@ -6,7 +6,7 @@ const richieste =require('../../logica/ordini/richieste');
 const flusso = require('../../logica/ordini/flusso_cliente');
 const geo = require('../../logica/ordini/geo');
 const stripePagamenti = require('../../logica/pagamenti/stripe_pagamenti');
-const { righeCarrello, aggiornaCarrelloDaForm } = require('../../logica/ordini/carrello_sessione');
+const { righeCarrello, aggiornaCarrelloDaForm, salvaCarrello, svuotaCarrello } = require('../../logica/ordini/carrello_sessione');
 const { paginaErroreFlusso, rifiutaEliminazioneOrdine } = require('../../logica/ordini/risposte_flusso');
 const { strisciaPer } = require('../../logica/ordini/striscia_ordini');
 
@@ -18,6 +18,7 @@ const router = creaRouter();
 // visibili in pagina (modo 'imposta'): anche quelle scritte a mano e mai salvate, che prima andavano perse e la richiesta partiva con le vecchie.
 router.post('/richieste', requireRole('cliente'), async (req, res) => {
   aggiornaCarrelloDaForm(req, req.body && req.body.modo === 'imposta' ? 'imposta' : 'aggiungi');
+  await salvaCarrello(req);
   let requestId;
   try {
     // Non si invia senza un indirizzo di consegna (la pagina lo precompila dalla posizione, se c'è; altrimenti è vuoto e lo scrive l'installatore).
@@ -50,13 +51,13 @@ router.post('/richieste', requireRole('cliente'), async (req, res) => {
     if (!(e instanceof flusso.ErroreFlusso)) throw e;
     // Questo invio ha già dato una richiesta (secondo clic, o "indietro" sulla stessa pagina): si va a quella.
     if (e.codice === 'gia_inviata' && e.requestId) {
-      req.session.carrello = {};
+      await svuotaCarrello(req);
       return res.redirect('/richieste/' + e.requestId);
     }
     return paginaErroreFlusso(res, e);
   }
   await squadra.segnaRichiesta(requestId, req.session.user.membro);
-  req.session.carrello = {};
+  await svuotaCarrello(req);
   res.redirect('/richieste/' + requestId);
 });
 

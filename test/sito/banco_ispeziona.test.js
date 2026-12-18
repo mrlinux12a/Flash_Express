@@ -66,7 +66,8 @@ test('banco: popup Ispeziona "Da confermare": cliente, tempo che scorre, materia
     assert.match(t, /<span class="isp-piede-eti">Totale per il cliente<\/span>\s*<strong class="isp-piede-val">€ 102,30<\/strong>\s*<span class="isp-piede-iva">\+ IVA<\/span>/);
     assert.doesNotMatch(t, /giacenza|magazzino/i);
 
-    // pulsanti: Chiudi, Non disponibile e Accetta ordine (le rotte di sempre, "rispondi" con l'azione)
+    // pulsanti: Chiudi, Non disponibile e Accetta ordine (le rotte di sempre, "rispondi" con l'azione); dal 18/12/2026 grandi e uguali (isp-azioni-decidi)
+    assert.match(t, /<div class="isp-azioni isp-azioni-decidi">/);
     assert.match(t, /data-isp-azione="rifiuta" data-conferma="[^"]+" data-conferma-si="[^"]+" data-isp-url="\/distributore\/richieste\/177\/rispondi" data-isp-corpo="azione=rifiuta">Non disponibile<\/button>/);
     assert.match(t, /data-isp-azione="accetta" data-conferma="[^"]+" data-conferma-si="[^"]+" data-isp-url="\/distributore\/richieste\/177\/rispondi" data-isp-corpo="azione=prezzo_richiesto">[\s\S]*?Accetta ordine<\/button>/);
     assert.doesNotMatch(t, /Ritirato dal corriere/);

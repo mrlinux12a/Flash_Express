@@ -870,3 +870,30 @@ CREATE TABLE IF NOT EXISTS product_attributi (
   ordine INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (product_id, chiave)
 );
+
+-- Carrello salvato per utente (18/12/2026, docs/aspetto-grafico.md «Carrello uguale su ogni dispositivo»)
+-- Il carrello del sito non sta piu' solo nella sessione del browser: cosi' quello che si mette dal computer si ritrova sul telefono e viceversa
+-- (src/logica/ordini/carrello_sessione.js). Una riga per persona: `utente_id` e' l'account (per un dipendente della squadra quello del titolare),
+-- `membro_id` il dipendente (0 = il titolare stesso), cosi' ognuno ha il suo carrello. `contenuto` = { idProdotto: quantita }. Senza questa tabella
+-- il carrello resta nella sessione come prima (il server lo scrive una volta nel log). Il blocco si puo' rilanciare.
+CREATE TABLE IF NOT EXISTS carrelli (
+  utente_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  membro_id INTEGER NOT NULL DEFAULT 0,
+  contenuto JSONB NOT NULL DEFAULT '{}'::jsonb,
+  aggiornato_il TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (utente_id, membro_id)
+);
+-- `sessione`: segno corto della sessione che ha fatto l'ultimo cambio (la pagina che l'ha fatto non si ricarica da sola).
+ALTER TABLE carrelli ADD COLUMN IF NOT EXISTS sessione TEXT NOT NULL DEFAULT '';
+
+-- Indici per le letture piu' frequenti (18/12/2026, docs/velocita.md «Indici delle letture frequenti»)
+-- Le righe di richieste e ordini, le richieste e gli ordini di un cliente, le richieste di un dipendente della squadra e le notifiche di una richiesta
+-- si leggevano scorrendo tutta la tabella: con pochi dati non si vede, con qualche migliaio di ordini si'. Il controllo delle scadenze (ogni 30 s) cerca
+-- le richieste aperte e, per il promemoria al banco, le notifiche di una richiesta. Solo indici: nessun dato cambia. Il blocco si puo' rilanciare.
+CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_request_items_request ON request_items(request_id);
+CREATE INDEX IF NOT EXISTS idx_orders_cliente ON orders(cliente_id, id);
+CREATE INDEX IF NOT EXISTS idx_requests_cliente ON requests(cliente_id, id);
+CREATE INDEX IF NOT EXISTS idx_requests_ordinato_da ON requests(ordinato_da_id) WHERE ordinato_da_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_requests_aperte ON requests(scade_il) WHERE stato IN ('in_attesa', 'con_offerte');
+CREATE INDEX IF NOT EXISTS idx_notifications_request ON notifications(request_id) WHERE request_id IS NOT NULL;

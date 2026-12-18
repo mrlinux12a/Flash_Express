@@ -81,9 +81,10 @@ test('Stripe: webhook con firma sul corpo grezzo, "Paga e invia" verso la pagina
     assert.match(t, /<div id="elemento-pagamento"/);
     // «Riepilogo dell'ordine» (11/12/2026): totale a sinistra nella barra fissa, a destra solo «Paga»; dettagli, come pagare, riepilogo
     assert.match(t, /<span class="ro-barra-importo">€ \d+,\d\d<\/span>/);
-    assert.match(t, /<button class="btn-paga pag-paga ro-paga" type="button" data-pag-paga disabled>Paga<\/button>/);
+    assert.match(t, /<button class="btn-paga pag-paga ro-paga" type="button" data-pag-paga disabled>Paga e invia richiesta<\/button>/);
     assert.match(t, /Dettagli dell’ordine[\s\S]*Come vuoi pagare\?[\s\S]*Riepilogo ordine/);
-    assert.match(t, /<textarea name="note"/);
+    // «Note» subito sotto i dati di consegna, sempre aperta (18/12/2026), e l'avviso dei dati di consegna mancanti.
+    assert.match(t, /data-consegna-mancano[\s\S]*<textarea id="nota-consegna-campo" name="note"[\s\S]*Come vuoi pagare\?/);
     assert.match(t, /<script src="https:\/\/js\.stripe\.com\/v3\/"><\/script>/);
     assert.match(t, /src="\/pagamento\.js\?v=\d+"/);
     assert.doesNotMatch(t, /sk_test|whsec_/);

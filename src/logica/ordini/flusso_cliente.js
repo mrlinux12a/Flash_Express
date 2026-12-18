@@ -174,7 +174,7 @@ function destinazioneDaCorpo(corpo, { obbligatoria = false } = {}) {
     const campi = indirizzoCampi.leggiCampi(corpo);
     const mancanti = indirizzoCampi.campiMancanti(campi);
     if (mancanti.length) {
-      throw new ErroreFlusso('destinazione', 'Indirizzo di consegna incompleto', 'Compila indirizzo, numero civico, interno, CAP (5 cifre) e città prima di pagare.', { campi: mancanti });
+      throw new ErroreFlusso('destinazione', 'Indirizzo di consegna incompleto', 'Compila indirizzo, numero civico, CAP (5 cifre) e città prima di pagare.', { campi: mancanti });
     }
     return indirizzoCampi.componi(campi);
   }
@@ -711,13 +711,11 @@ async function richiesteClienteConStato(clienteId) {
     .all(clienteId), 'richieste');
   if (!tutte.length) return [];
 
-  // La scadenza si aggiorna solo per le richieste ancora aperte (di solito zero o una).
-  const aggiornate = [];
-  for (const r of tutte) {
-    aggiornate.push(
-      r.stato === 'in_attesa' || r.stato === 'con_offerte' ? (await richieste.aggiornaScadenza(r.id)) || r : r
-    );
-  }
+  // La scadenza si aggiorna solo per le richieste ancora aperte (di solito zero o una). Con più richieste aperte insieme si aggiornano in parallelo
+  // (velocità, 18/12/2026: prima una dopo l'altra, come in richiesteAttiveClienteLeggere prima del suo cambio).
+  const aggiornate = await Promise.all(
+    tutte.map(async (r) => (r.stato === 'in_attesa' || r.stato === 'con_offerte' ? (await richieste.aggiornaScadenza(r.id)) || r : r))
+  );
 
   // Righe e ordini di tutte le richieste con due letture in tutto, non due per richiesta:
   // erano circa 100 query di fila, oltre 3 secondi per aprire lo storico.

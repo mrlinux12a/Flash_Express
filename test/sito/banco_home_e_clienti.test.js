@@ -81,11 +81,11 @@ test('home del banco: bacheca a tre colonne, senza interruttore né riquadri con
     assert.doesNotMatch(t, /Bocchettone A 90°|Valvola Deviatrice 3vie|Adattatore Ø80\/100mm|Cod\. 1\d{7}|articolo-nome|articolo-qta/);
     // nessun indirizzo né posizione del cliente sulle schede
     assert.doesNotMatch(t, /Via Puggia|posizione di consegna|destinazione/i);
-    // "Accetta" conferma subito (prezzo_richiesto, torna alla home); "Non disponibile" rifiuta subito; "Ispeziona" è il collegamento alla pagina (con JS apre il popup)
-    assert.equal(t.match(/>Accetta<\/button>/g).length, 2);
+    // Dal 18/12/2026 sulla scheda "Da confermare" c'è SOLO "Ispeziona" (a tutta larghezza): Accetta e Non disponibile stanno nel popup
+    assert.doesNotMatch(t, />Accetta<\/button>|btn-banco-accetta|btn-banco-rifiuta|name="azione" value="prezzo_richiesto"|name="azione" value="rifiuta"/);
     assert.doesNotMatch(t, /Verifica e conferma|>Conferma<\/button>|>Preparato<\/button>/);
-    assert.match(t, /<a class="btn-banco btn-banco-secondario" href="\/distributore\/richieste\/11" data-ispeziona="r11"><svg[\s\S]*?<\/svg>Ispeziona<\/a>/);
-    assert.match(t, /<form method="POST" action="\/distributore\/richieste\/11\/rispondi">\s*<input type="hidden" name="azione" value="rifiuta">\s*<input type="hidden" name="torna" value="home">\s*<button class="btn-banco btn-banco-rifiuta" type="submit">Non disponibile<\/button>\s*<\/form>\s*<form class="azione-principale" method="POST" action="\/distributore\/richieste\/11\/rispondi">\s*<input type="hidden" name="azione" value="prezzo_richiesto">\s*<input type="hidden" name="torna" value="home">\s*<button class="btn-banco btn-banco-accetta" type="submit">Accetta<\/button>/);
+    assert.match(t, /<a class="btn-banco btn-banco-secondario btn-banco-pieno" href="\/distributore\/richieste\/11" data-ispeziona="r11"><svg[\s\S]*?<\/svg>Ispeziona<\/a>/);
+    assert.match(t, /<span class="colonna-sirena" aria-hidden="true"><\/span>/);
     assert.equal(t.match(/data-ispeziona="/g).length, 5, 'un Ispeziona per scheda: due in "Da confermare", uno in "Attesa corriere" e due in "Da preparare"');
     // i nomi vengono dal DB: mai HTML grezzo
     assert.ok(t.includes('Rossi &lt;b&gt;Impianti&lt;/b&gt; S.r.l.'));

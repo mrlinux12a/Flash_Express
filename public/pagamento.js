@@ -134,7 +134,8 @@
     }
     const modulo = radice.querySelector('[data-pag-indirizzo]');
     if (!radice.dataset.indirizzoUrl || !modulo) return false;
-    const campi = Array.prototype.slice.call(modulo.querySelectorAll('[data-ind-campo]'));
+    // L'interno è facoltativo (17/12/2026, richiesta esplicita): non si guarda.
+    const campi = Array.prototype.slice.call(modulo.querySelectorAll('[data-ind-campo]:not([data-ind-campo="interno"])'));
     const manca = campi.find(function (c) {
       const v = String(c.value || '').trim();
       return !v || (c.getAttribute('data-ind-campo') === 'cap' && !/^\d{5}$/.test(v));
@@ -151,6 +152,24 @@
     manca.focus({ preventScroll: true });
     return true;
   }
+  // Carta o indirizzo incompleti: il pulsante resta nero ma sbiadito, l'importo giallo resta (18/12/2026, richiesta esplicita, gli stessi colori del
+  // carrello). Si può toccare lo stesso: porta al dato che manca (portaAlMancante).
+  function indirizzoCompleto() {
+    const modulo = radice.querySelector('[data-pag-indirizzo]');
+    if (!radice.dataset.indirizzoUrl || !modulo) return true;
+    return !Array.prototype.some.call(modulo.querySelectorAll('[data-ind-campo]:not([data-ind-campo="interno"])'), function (c) {
+      const v = String(c.value || '').trim();
+      return !v || (c.getAttribute('data-ind-campo') === 'cap' && !/^\d{5}$/.test(v));
+    });
+  }
+  function aggiornaSbiadito() {
+    pulsante.classList.toggle('ro-paga-incompleto', !(pagamentoCompleto && indirizzoCompleto()));
+  }
+  aggiornaSbiadito();
+  setInterval(aggiornaSbiadito, 600); // anche quando i campi li riempie la posizione senza un evento
+  radice.addEventListener('input', aggiornaSbiadito);
+  pagamento.on('change', aggiornaSbiadito);
+
   pagamento.on('loaderror', function (e) {
     mostraErrore((e && e.error && e.error.message) || 'Non riesco a mostrare il modulo di pagamento. Ricarica la pagina.');
   });
@@ -182,7 +201,7 @@
       }
       if (!salvato || !salvato.ok) {
         mostraErrore((salvato && salvato.errore) || 'Non riesco a salvare l\'indirizzo di consegna. Riprova.');
-        const vuoto = Array.prototype.find.call(moduloIndirizzo.querySelectorAll('[data-ind-campo]'), function (c) { return !String(c.value || '').trim(); });
+        const vuoto = Array.prototype.find.call(moduloIndirizzo.querySelectorAll('[data-ind-campo]:not([data-ind-campo="interno"])'), function (c) { return !String(c.value || '').trim(); });
         moduloIndirizzo.scrollIntoView({ behavior: 'smooth', block: 'start' });
         if (vuoto && vuoto.focus) vuoto.focus({ preventScroll: true });
         pulsante.disabled = false;

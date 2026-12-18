@@ -61,16 +61,10 @@
           <% } %>
 
           <%# Tolte le righe «Orario consegna» e «Note di consegna» (11/12/2026, richiesta esplicita: «elimina questa sezione»). %>
-          <%# «Note ordine»: la nota per il banco, venuta dal carrello; qui si scrive o si corregge. Solo nel primo invio (il reinvio ha già la sua). %>
+          <%# «Note»: la nota per il banco, subito sotto i dati di consegna e sempre aperta (18/12/2026, richiesta esplicita; prima era la tendina «Note ordine»).
+              Solo nel primo invio (il reinvio ha già la sua). %>
           <% if (locals.chiediIndirizzo) { %>
-            <details class="ro-riga ro-nota"<%= note ? ' open' : '' %>>
-              <summary>
-                <span class="ro-ico" aria-hidden="true"><%- iconaMessaggio %></span>
-                <span class="ro-testi"><span class="ro-princ">Note ordine</span><span class="ro-sec">Per il banco · facoltativa</span></span>
-                <span class="ro-piu" aria-hidden="true">+</span>
-              </summary>
-              <textarea name="note" rows="2" maxlength="500" placeholder="Es. chiamatemi prima di partire"><%= note %></textarea>
-            </details>
+            <%- include('../partials/cliente/nota_consegna', { note }) %>
           <% } %>
         </form>
       </section>
@@ -128,17 +122,17 @@
           </dl>
         <% } %>
 
-        <p class="ro-consenso">Toccando <strong>Paga</strong> confermi il contenuto dell’ordine e i dati inseriti, e accetti l’<a href="/privacy?da=/pagamento/<%= pagamentoId %>">informativa sulla privacy</a>.</p>
+        <p class="ro-consenso">Toccando <strong>Paga e invia richiesta</strong> confermi il contenuto dell’ordine e i dati inseriti, e accetti l’<a href="/privacy?da=/pagamento/<%= pagamentoId %>">informativa sulla privacy</a>.</p>
         <p class="ro-garanzia"><span class="scudo" aria-hidden="true"><%- iconaScudo %></span>I banchi rispondono entro <%= Math.round(minutiTesto) %> min: se nessuno accetta, non ti viene addebitato nulla.</p>
       </section>
 
-      <%# In fondo, fissa anche scorrendo (11/12/2026, richiesta esplicita): a sinistra quanto si paga ora, a destra «Paga». %>
+      <%# In fondo, fissa anche scorrendo (11/12/2026, richiesta esplicita): a sinistra quanto si paga ora, a destra «Paga e invia richiesta» (17/12/2026: era «Paga»; nel carrello ora c'è «Continua»). %>
       <div class="pag-barra ro-barra">
         <div class="ro-barra-tot">
           <span class="ro-barra-importo">€ <%= importo %></span>
           <span class="ro-barra-eti">da pagare ora</span>
         </div>
-        <button class="btn-paga pag-paga ro-paga" type="button" data-pag-paga disabled>Paga</button>
+        <button class="btn-paga pag-paga ro-paga" type="button" data-pag-paga disabled>Paga e invia richiesta</button>
       </div>
     </div>
   </div>

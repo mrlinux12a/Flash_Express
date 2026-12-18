@@ -1,0 +1,57 @@
+/* ---------- Banco: richieste da accettare in risalto (proposta D «Allarme», scelta il 18/12/2026) ----------
+   Richiesta esplicita: le schede di «Da confermare» devono saltare all'occhio. Lo sfondo della scheda lampeggia ambra con un alone che pulsa
+   (rosso e più veloce negli ultimi 2 minuti, la classe `urgente`), il bordo è spesso e un pallino rosso lampeggia nella testata della colonna
+   finché c'è almeno una richiesta. Vale per tutti e due gli aspetti del banco (Sobrio e Deciso): sta dopo i loro file, con selettori più forti.
+   Sulla scheda resta solo «Ispeziona»: Accetta e Non disponibile stanno nel popup, grandi e uguali (in fondo a questo file).
+   Toccare la scheda apre il popup (assets/js/15_banco_ispeziona.js): da qui il cursore a mano. */
+.bacheca .scheda.scheda-richiesta,
+[data-aspetto-banco] .bacheca .scheda.scheda-richiesta { border: 2px solid #d97706; animation: allarme-ambra 1.2s ease-in-out infinite; }
+.bacheca .scheda.scheda-richiesta.urgente,
+[data-aspetto-banco] .bacheca .scheda.scheda-richiesta.urgente { border-color: #dc2626; box-shadow: none; animation: allarme-rosso 0.7s ease-in-out infinite; }
+.bacheca .scheda.scheda-richiesta.entra,
+[data-aspetto-banco] .bacheca .scheda.scheda-richiesta.entra { animation: bacheca-entra 0.35s ease-out, allarme-ambra 1.2s ease-in-out 0.35s infinite; }
+.bacheca .scheda.scheda-richiesta.urgente.entra,
+[data-aspetto-banco] .bacheca .scheda.scheda-richiesta.urgente.entra { animation: bacheca-entra 0.35s ease-out, allarme-rosso 0.7s ease-in-out 0.35s infinite; }
+/* Scaduta: si spegne tutto. */
+.bacheca .scheda.scheda-richiesta.scaduta,
+[data-aspetto-banco] .bacheca .scheda.scheda-richiesta.scaduta { border-color: var(--bordo, #e5e7eb); background: #fff; box-shadow: none; animation: none; }
+/* Deciso ha la fascia di fase a sinistra: col bordo spesso basta quello. */
+[data-aspetto-banco="vivace"] .bacheca .scheda.scheda-richiesta::before { display: none; }
+
+@keyframes allarme-ambra {
+  0%, 100% { background: #fff; box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.5); }
+  50% { background: #fdecd2; box-shadow: 0 0 0 7px rgba(217, 119, 6, 0); }
+}
+@keyframes allarme-rosso {
+  0%, 100% { background: #fff; box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+  50% { background: #fde0e0; box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+}
+
+/* Pallino rosso nella testata di «Da confermare»: solo se la colonna ha almeno una richiesta. */
+.colonna-sirena { display: none; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #dc2626; animation: allarme-sirena 0.8s steps(1) infinite; }
+.colonna-conferma:has(.scheda-richiesta:not(.scaduta)) .colonna-sirena { display: inline-block; }
+@keyframes allarme-sirena { 50% { opacity: 0.15; } }
+
+/* La scheda intera si tocca per aprire il popup. */
+.bacheca .scheda[data-lavoro] { cursor: pointer; }
+
+/* Popup: Non disponibile e Accetta ordine grandi e della stessa misura, uno accanto all'altro; Chiudi sotto, più piccolo. */
+.isp-azioni.isp-azioni-decidi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.isp-azioni.isp-azioni-decidi .btn-banco-rifiuta,
+.isp-azioni.isp-azioni-decidi .btn-banco-accetta,
+[data-aspetto-banco] .isp-azioni.isp-azioni-decidi .btn-banco-rifiuta,
+[data-aspetto-banco] .isp-azioni.isp-azioni-decidi .btn-banco-accetta { width: 100%; min-height: 60px; padding: 0 16px; border-width: 2px; font-size: 17px; font-weight: 700; }
+.isp-azioni.isp-azioni-decidi .btn-banco-accetta svg { width: 22px; height: 22px; }
+.isp-azioni.isp-azioni-decidi [data-isp-chiudi] { grid-column: 1 / -1; order: 3; width: 100%; }
+@media (max-width: 420px) {
+  .isp-azioni.isp-azioni-decidi .btn-banco-rifiuta,
+  .isp-azioni.isp-azioni-decidi .btn-banco-accetta { font-size: 15px; white-space: normal; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bacheca .scheda.scheda-richiesta, [data-aspetto-banco] .bacheca .scheda.scheda-richiesta,
+  .bacheca .scheda.scheda-richiesta.entra, [data-aspetto-banco] .bacheca .scheda.scheda-richiesta.entra,
+  .bacheca .scheda.scheda-richiesta.urgente, [data-aspetto-banco] .bacheca .scheda.scheda-richiesta.urgente { animation: none; background: #fff8ec; }
+  .bacheca .scheda.scheda-richiesta.urgente, [data-aspetto-banco] .bacheca .scheda.scheda-richiesta.urgente { background: #fdf1f1; }
+  .colonna-sirena { animation: none; }
+}
