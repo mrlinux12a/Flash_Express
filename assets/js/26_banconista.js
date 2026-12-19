@@ -161,7 +161,8 @@
   // dei pezzi e a destra quanti sono. Tutta la riga, foto comprese, sceglie la risposta.
   function rispostaHtml(dim, x) {
     const P = window.BanconistaParole;
-    const r = P.risposta(dim, x.testo, x.spiega);
+    const primo = (x.anteprima || [])[0];
+    const r = P.risposta(dim, x.testo, x.spiega, primo && primo.macro_nome);
     const foto = (x.anteprima || []).slice(0, 4).map(function (p) { return '<span class="bc-mini">' + fotoHtml(p) + '</span>'; }).join('');
     return '<button type="button" class="bc-riga" data-bc-risposta="' + esc(dim + ':' + x.v) + '">' +
       '<span class="bc-riga-ico" style="background:' + r.fondo + ';color:' + r.segno + '">' + P.svg(r.icona, 38) + '</span>' +

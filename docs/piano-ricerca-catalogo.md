@@ -365,6 +365,21 @@ misura»; e «le domande sono bruttine e poco comprensibili». Proposte nel canv
   `svg()`. Riquadro dell'icona nelle righe da 52 a 56 px, icona da 28 a 38 px; nel percorso 24 px, nei gettoni 20 px. **Non rimettere le frecce.**
   Provato nel browser a 375 px («raccordo», «tee» → Acqua → «Come lo attacchi al tubo?») e con tutte le risposte del motore disegnate in una
   griglia; `test/catalogo` e `test/sito` 275 passate.
+- **Un'icona anche per i pezzi e le altre domande (19/12/2026, richiesta dell'utente: «ci sono domande senza icona, tipo valvola»)**: «Quale di
+  questi pezzi?» e «Di che tipo?» mostravano per ogni risposta lo stesso cubetto. In `28_banconista_parole.js` ci sono ora circa 60 disegni di
+  pezzi (valvola a sfera, a farfalla, a volantino, di sicurezza con la molla, di ritegno, termostatica, a tre vie, riduttore, sfiato,
+  elettrovalvola, rubinetto, vitone; manicotto, riduzione, raccordo, nipplo, tappo, croce, braga, portagomma, prolunga, dado; flessibile,
+  isolante, canalina; collare, vite, staffa, guarnizione, sigillante, nastro, flacone; WC, cassetta, placca, sifone, piletta, doccia,
+  miscelatore, lavabo; pompa, pompa sommersa, manometro, termometro, termostato, vaso di espansione, filtro, radiatore, contatore, fulmine;
+  griglia dell'aria, unità esterna, chiave) e l'elenco `PEZZI` (regola sul nome → icona e colore, vale la prima: **l'ordine conta**, prima
+  i nomi che dicono a cosa serve il pezzo: «Griglia per canalina doccia» è della doccia, «Pompa scarico condensa» è una pompa, «Bocchettone»
+  non è una bocchetta dell'aria). Un pezzo che nessuna regola riconosce prende l'icona della sua categoria del catalogo (`MACRO`, dalla
+  `macro_nome` della prima foto della risposta; il percorso se la ricorda da quando ha disegnato la riga). Controllato sui 758 tipi del
+  motore (`famiglia` di `db_serio_finale`): il 98% degli articoli prende un'icona dalle regole, il resto dalla categoria, nessuno il cubetto.
+  Hanno un'icona anche le domande che usavano il puntino: pressione (PN) e fondo scala col manometro, tensione e potenza col fulmine, comando
+  (leva, farfalla, volantino, cappuccio, elettrico), installazione (parete, soffitto, incasso, pavimento, canale), corpo (diritta, a squadra),
+  vie (1, 2, 3, 4+); più colori e finiture col campione (rosso, giallo, blu, verde, avorio, marrone, rame, zincato, nichelato, alluminio).
+  Provato nel browser a 375 px («valvola» e il passo dopo, galleria di tutte le icone nuove); `test/catalogo` e `test/sito` 275 passate.
 - **Rifare una scelta dal percorso (19/12/2026, richiesta dell'utente)**: ogni passo del percorso è un pulsante (`data-bc-rifai`); toccarlo torna
   alla sua domanda con le sole risposte date prima di lei (quelle dopo si tolgono) e aggiunge un passo alla cronologia, così indietro rimette
   tutto com'era. Provato nel browser con «raccordo»: Raccordo diritto → Acqua → toccando «Raccordo diritto» torna «Quale di questi pezzi?»,
