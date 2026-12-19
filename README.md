@@ -404,7 +404,7 @@ EXPO_PUBLIC_API_URL=http://indirizzo-del-server:3000
 Expo legge i `.env` solo da `mobile/` (quello alla radice è del server). Un indirizzo `http://`
 va bene in sviluppo; in un'app installata Android blocca il traffico non cifrato (e l'app, senza un indirizzo HTTPS vero, mostra "App non configurata"),
 quindi per la build serve HTTPS (`mobile/eas.json`). L'aspetto è solo chiaro (niente modalità scura). Le icone delle
-categorie si generano da `src/comune/icone.js` con `node scripts/genera/genera_icone_app.js`; icona e schermata di avvio (la "M" su blu, segnaposto) con `node scripts/genera/genera_icone_android.js`.
+categorie si generano da `src/comune/icone.js` con `node scripts/genera/genera_icone_app.js`; icona e schermata di avvio (dal logo) con `node scripts/genera/genera_icone_android.js`.
 
 Le pagine che Google Play chiede sono nel sito: `/privacy` e `/elimina-account` (`src/comune/testi_legali.js`: **bozza da far rileggere**; il titolare viene da `AZIENDA_*` nel `.env`).
 

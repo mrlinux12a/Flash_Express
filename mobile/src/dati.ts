@@ -293,7 +293,7 @@ export function useMateriale(mese: string | null, vista: 'ordine' | 'articolo') 
 }
 
 export function useProfilo() {
-  return useQuery({ queryKey: ['profilo'], queryFn: () => chiamaApi<Profilo>('/profilo'), staleTime: 5 * 60 * 1000 });
+  return useQuery({ queryKey: ['profilo'], queryFn: () => chiamaApi<Profilo>('/profilo'), staleTime: 60 * 1000 });
 }
 
 export function useStorico() {

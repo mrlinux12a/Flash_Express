@@ -61,6 +61,9 @@ type ValoreSessione = {
   cambiaPassword: (attuale: string, nuova: string, ripeti: string) => Promise<void>;
   // Elimina l'account (serve la password) ed esce. Con qualcosa in corso il server rifiuta (409) e l'account resta com'era.
   eliminaAccount: (password: string) => Promise<void>;
+  // Rilegge chi sono dal server (nome, ragione sociale): per quando l'app torna in primo piano, dopo che i dati sono stati cambiati da un altro dispositivo
+  // (il sito o un altro telefono). Non lancia mai: senza rete resta com'è, con l'accesso scaduto ci pensa suAccessoScaduto.
+  aggiorna: () => Promise<void>;
 };
 
 const ContestoSessione = createContext<ValoreSessione | null>(null);
@@ -71,6 +74,10 @@ export function SessioneProvider({ children }: { children: ReactNode }) {
   // Sale a ogni entrata/uscita: una verifica in background partita prima di un'uscita non deve
   // rimettere dentro chi nel frattempo è uscito.
   const generazione = useRef(0);
+  // L'utente di adesso, per `aggiorna` (che non deve rifarsi a ogni cambio) e l'istante dell'ultima rilettura (al massimo una ogni 15 secondi).
+  const utenteRef = useRef<Utente | null>(null);
+  const ultimaLettura = useRef(0);
+  utenteRef.current = utente;
 
   const dimentica = useCallback(async () => {
     generazione.current += 1;
@@ -198,9 +205,25 @@ export function SessioneProvider({ children }: { children: ReactNode }) {
     [dimentica]
   );
 
+  const aggiorna = useCallback(async () => {
+    const attuale = utenteRef.current;
+    if (!attuale || Date.now() - ultimaLettura.current < 15000) return;
+    ultimaLettura.current = Date.now();
+    const mia = generazione.current;
+    try {
+      const { utente: nuovo } = await leggiMe(attuale.ruolo);
+      // Nel frattempo si è usciti o si è entrati con un altro account: la risposta non vale più.
+      if (generazione.current !== mia) return;
+      // Stessi valori: non si ridisegna niente (l'oggetto nuovo farebbe ripartire tutto ciò che dipende da `utente`).
+      if (JSON.stringify(nuovo) === JSON.stringify(utenteRef.current)) return;
+      setUtente(nuovo);
+      archivio.scrivi(CHIAVE_UTENTE, JSON.stringify(nuovo)).catch(() => {});
+    } catch {}
+  }, []);
+
   const valore = useMemo(
-    () => ({ pronta, utente, entra, registra, entraCorriere, registraCorriere, esci, cambiaPassword, eliminaAccount }),
-    [pronta, utente, entra, registra, entraCorriere, registraCorriere, esci, cambiaPassword, eliminaAccount]
+    () => ({ pronta, utente, entra, registra, entraCorriere, registraCorriere, esci, cambiaPassword, eliminaAccount, aggiorna }),
+    [pronta, utente, entra, registra, entraCorriere, registraCorriere, esci, cambiaPassword, eliminaAccount, aggiorna]
   );
   return <ContestoSessione.Provider value={valore}>{children}</ContestoSessione.Provider>;
 }

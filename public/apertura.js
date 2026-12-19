@@ -62,7 +62,7 @@
   var logo = new Image();
   logo.alt = '';
   logo.decoding = 'async';
-  logo.src = '/img/apertura/icona.webp?v=1';
+  logo.src = '/img/apertura/icona.webp?v=2';
 
   var finito = false;
   var partita = false;

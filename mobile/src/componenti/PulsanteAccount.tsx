@@ -99,7 +99,7 @@ function Menu({ chiudi }: { chiudi: () => void }) {
 export function PulsanteAccount() {
   const { utente } = useSessione();
   const [aperto, setAperto] = useState(false);
-  // Il profilo si legge già adesso (una volta ogni 5 minuti, la stessa richiesta della pagina «La mia anagrafica»): quando il menu si apre il sottotitolo c'è già.
+  // Il profilo si legge già adesso (al massimo una volta al minuto e al ritorno in primo piano, la stessa richiesta della pagina «La mia anagrafica»): quando il menu si apre il sottotitolo c'è già.
   useProfilo();
   return (
     <>

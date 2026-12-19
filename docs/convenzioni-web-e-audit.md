@@ -76,8 +76,8 @@ Solo sito/PWA (`mobile/` non toccata, schema DB e logica di business invariati).
   `registration.showNotification`), rende l'app installabile e, **solo per le navigazioni** (`request.mode === 'navigate'`), se la rete manca mostra
   `/offline.html` (l'unica cosa in cache, `minuteria-offline-v1`, scaricata con `cache: 'reload'` all'installazione; pagina autonoma, tutto in
   linea) invece dell'errore del browser. Immagini, script e `/api` non passano da qui e falliscono come prima: l'app non finge di avere dati che non ha.
-  **Funziona solo in HTTPS** (o localhost): finché il sito resta su HTTP semplice non succede niente, senza errori. Le icone (lettera "M" su blu) sono
-  **segnaposto**, rigenerabili con `node scripts/genera/genera_icone_pwa.js`; manca ancora il logo vero.
+  **Funziona solo in HTTPS** (o localhost): finché il sito resta su HTTP semplice non succede niente, senza errori. Le icone sono
+  il logo (vedi «Il logo nelle icone» in docs/aspetto-grafico.md), rigenerabili con `node scripts/genera/genera_icone_pwa.js`.
   **`start_url` è `/login`, non `/`** (6/11/2026): `/` per chi non è collegato è la landing pubblica (vedi docs/landing.md), e chi apre l'app installata deve trovare l'accesso; chi ha già una sessione da `/login` viene rimandato alla sua pagina (un rimando in più, invisibile). `id` e `scope` restano `/` (l'identità dell'app installata non cambia).
   **Installare da OGNI interfaccia (15/12/2026)**: la logica sta in `public/installa.js` (non più in `app.js`), caricato da `app_head` (installatore, banco, corriere, accesso), dalla landing e dall'area admin (`partials/admin/testa`, manifest proprio `public/admin.webmanifest`, `start_url` `/admin`); registra anche `/sw.js`. Dove la pagina non ha la scheda `[data-installa]` (home e profilo) compare una striscia in cima «Installa l'app», che la × nasconde solo fino alla chiusura della scheda del browser. Non provato su un telefono vero.
   **Installare dal telefono (20/10/2026, richiesta "web app per mobile")**: il manifest ha `id`, `orientation: portrait`, `categories`; `partials/comune/installa.ejs`

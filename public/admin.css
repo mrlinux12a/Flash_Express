@@ -43,7 +43,7 @@ p{margin:0}
 .lcard form{display:flex;flex-direction:column;gap:16px}
 .lcard h1{font-size:28px}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
-.logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;color:#fff;background:linear-gradient(160deg,#3b6fb3,#173c6e);box-shadow:0 6px 14px -6px rgba(23,60,110,.7),inset 0 1px 0 rgba(255,255,255,.3)}
+.logo{width:40px;height:40px;flex:none;filter:drop-shadow(0 6px 8px rgba(23,60,110,.35))}
 .brand b{display:block;font-size:16px}.brand small{display:block;color:var(--mut);font-size:13px}
 .fld{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
 .fld .sub{font-weight:400}
@@ -272,3 +272,7 @@ main{padding:20px 14px 40px}
 .modulo{display:flex;flex-direction:column;gap:14px}
 .credenziali dl{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;align-items:baseline;margin:14px 0}
 .credenziali dd{margin:0;font-size:20px;font-weight:700;overflow-wrap:anywhere;user-select:all}
+
+/* Niente quadrato blu al tocco/clic (19/12/2026); il bordo resta solo da tastiera */
+*{-webkit-tap-highlight-color:transparent}
+:focus:not(:focus-visible){outline:none!important}

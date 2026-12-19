@@ -14,7 +14,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { CarrelloProvider } from '@/carrello';
@@ -40,7 +40,7 @@ const clientDati = new QueryClient({
 });
 
 function Navigazione() {
-  const { pronta, utente } = useSessione();
+  const { pronta, utente, aggiorna } = useSessione();
   const { c } = useTema();
 
   // Chi è dentro è un installatore ("cliente") o un corriere: ognuno ha le sue schermate (docs/app-corrieri.md). Qualunque altro ruolo, che l'API dell'app non
@@ -57,6 +57,19 @@ function Navigazione() {
   useEffect(() => {
     if (!utente) clientDati.clear();
   }, [utente]);
+
+  // Sincronia fra dispositivi (19/12/2026): i dati dell'account si cambiano anche dal sito o da un altro telefono, e l'app aperta in background li teneva
+  // com'erano (l'utente si leggeva solo all'avvio, il profilo ogni 5 minuti e mai al ritorno). Quando l'app torna in primo piano rilegge chi sono e,
+  // se il profilo è già in memoria, lo segna da rileggere.
+  useEffect(() => {
+    if (!utente) return;
+    const abbonamento = AppState.addEventListener('change', (stato) => {
+      if (stato !== 'active') return;
+      aggiorna();
+      clientDati.invalidateQueries({ queryKey: ['profilo'] });
+    });
+    return () => abbonamento.remove();
+  }, [utente, aggiorna]);
 
   // Pronti (font e sessione): si toglie la schermata di avvio.
   useEffect(() => {

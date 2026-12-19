@@ -46,7 +46,7 @@ Il server vero con `.env` locale scrive sul **database di produzione**: non va a
 
 ## Punti aperti
 
-- **Icona**: il nome è cambiato ma le icone (`public/icons/`, generate da `scripts/genera/genera_icone_pwa.js`) e il distintivo delle notifiche sono ancora la "M" su blu di prima; la landing usa invece il marchio "F" arancione. Le ricevute e le email prendono l'iniziale dal nome (ora una "F"). Da decidere con quale marchio rifare le icone.
+- **Icona**: dal 19/12/2026 icone, distintivo delle notifiche e marchio della landing sono il logo (il furgone): «Il logo nelle icone» in docs/aspetto-grafico.md. Le ricevute e le email prendono l'iniziale dal nome (una "F").
 - Numerazione delle sezioni (01 → 03) e pulsante nascosto della prima schermata: lasciati come nel testo ricevuto.
 - Non provata su un telefono vero (solo emulazione a 320/375/768/1280 px nel browser dell'app).
 

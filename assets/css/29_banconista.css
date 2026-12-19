@@ -9,11 +9,38 @@
 
 .bc { padding-top: 2px; }
 
-/* Risposte date: una riga di testo con «‹» e «Ricomincia», niente chip */
-.bc-date { display: flex; align-items: center; gap: 4px; margin: 0 -8px 8px; }
+/* «Ho capito» (19/12/2026, proposta A «Gettoni sotto la barra»): un gettone per parola letta dal motore, con la ✕ per toglierla */
+.bc-capito { margin: 0 0 12px; }
+.bc-capito-titolo { margin: 0 2px 8px; color: #5f5d53; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.bc-gettoni { display: flex; flex-wrap: wrap; gap: 8px; }
+.bc-gettone { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 2px 0 5px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px #e6e1d6, 0 3px 0 #e2ddd1, 0 6px 10px -6px rgba(45, 38, 22, 0.3); animation: bc-entra 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+.bc-g-segno { flex: none; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; }
+.bc-g-misura { background: var(--blu-chiaro); color: var(--blu); font: 800 19px "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+.bc-g-testo { display: flex; flex-direction: column; padding-right: 4px; line-height: 1.1; }
+.bc-g-testo b { font-size: 15px; }
+.bc-g-testo small { color: var(--grigio); font-size: 11px; }
+.bc-g-togli { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: #5f5d53; cursor: pointer; }
+.bc-g-togli svg { width: 16px; height: 16px; }
+.bc-g-togli:active { background: #f1eee8; }
+.bc-capito-spiega { margin: 8px 2px 0; color: #5f5d53; font-size: 13px; line-height: 1.35; }
+.bc-capito .bc-nota { margin: 6px 2px 0; }
+@keyframes bc-entra { from { opacity: 0; transform: scale(0.6); } }
+@media (prefers-reduced-motion: reduce) { .bc-gettone { animation: none; } }
+
+/* Risposte date (19/12/2026, proposta B): un percorso a passi con l'icona di ogni risposta, «‹» a sinistra e «Ricomincia» a destra; scorre di lato */
+.bc-date { display: flex; align-items: center; gap: 4px; margin: 0 -8px 10px; }
 .bc-date-indietro { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--blu); cursor: pointer; }
-.bc-date-testo { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.bc-sep { color: #a7a498; }
+.bc-passi { flex: 1; min-width: 0; display: flex; align-items: flex-start; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: 2px 0; }
+.bc-passi::-webkit-scrollbar { display: none; }
+.bc-passo { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 66px; border-radius: 10px; }
+button.bc-passo { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.bc-passo:active .bc-passo-ico { transform: scale(.92); }
+button.bc-passo:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }
+.bc-passo-ico { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; }
+.bc-passo b { max-width: 66px; font-size: 12px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.bc-passo-ora .bc-passo-ico { box-shadow: none; border: 2px dashed var(--blu); box-sizing: border-box; color: var(--blu); font: 800 17px "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+.bc-passo-ora b { color: var(--blu); }
+.bc-passo-linea { flex: none; width: 12px; height: 2px; margin-top: 21px; background: #c9c3b5; }
 .bc-date-ricomincia { flex: none; height: 44px; padding: 0 10px; border: 0; border-radius: 22px; background: none; color: var(--blu); font-size: 14px; font-weight: 600; cursor: pointer; }
 .bc-date-indietro:active, .bc-date-ricomincia:active { background: #e9e6de; }
 .bc-nota { margin: -2px 2px 10px; color: var(--grigio); font-size: 13px; line-height: 1.35; }
@@ -23,17 +50,20 @@
 .bc-banco h2 { margin: 0 4px; font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 18px; font-weight: 600; line-height: 1.3; }
 .bc-aiuto { margin: 4px 4px 0; color: var(--grigio); font-size: 13px; line-height: 1.35; }
 .bc-risposte { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-.bc-risp { border: 1.5px solid var(--bordo); border-radius: 14px; background: var(--surface); overflow: hidden; }
-.bc-risp-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 8px 8px 14px; border: 0; background: none; color: var(--testo); text-align: left; cursor: pointer; }
-.bc-risp-btn:active { background: var(--blu-chiaro); }
-.bc-risp-testo { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.bc-risp-testo small { display: block; margin-top: 2px; color: var(--grigio); font-size: 13px; font-weight: 400; }
-.bc-risp-n { flex: none; min-width: 28px; color: var(--grigio); font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
-.bc-risp-btn svg { flex: none; color: #a7a498; }
-.bc-anteprima { display: flex; gap: 6px; padding: 0 10px 10px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
-.bc-anteprima::-webkit-scrollbar { display: none; }
-.bc-anteprima button { flex: none; width: 64px; height: 64px; padding: 3px; border: 1px solid #ece9e2; border-radius: 10px; background: #fff; cursor: pointer; }
-.bc-anteprima img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* Una risposta (proposta B): riga con l'icona nel riquadro colorato, nome, spiegazione, foto piccole e a destra quanti pezzi */
+.bc-riga { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 10px 12px; border: 0; border-radius: 16px; background: #fff; color: var(--testo); text-align: left; cursor: pointer; font: inherit; box-shadow: inset 0 0 0 1px #eeeae2, 0 4px 0 #e3ded3, 0 7px 12px -6px rgba(45, 38, 22, 0.25); transition: transform 0.12s, box-shadow 0.12s; }
+.bc-riga:active { transform: translateY(3px); box-shadow: inset 0 0 0 1px #eeeae2, 0 1px 0 #e3ded3, 0 2px 4px -2px rgba(45, 38, 22, 0.2); }
+.bc-riga-ico { flex: none; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(35, 32, 25, 0.08); }
+.bc-riga-testo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bc-riga-testo b { font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
+.bc-riga-testo small { color: var(--grigio); font-size: 13px; line-height: 1.3; }
+.bc-mini-fila { display: flex; gap: 5px; margin-top: 5px; }
+.bc-mini { flex: none; width: 40px; height: 40px; padding: 2px; box-sizing: border-box; border-radius: 9px; background: radial-gradient(ellipse 70% 60% at 50% 58%, #fff, #f1eee8); box-shadow: inset 0 0 0 1px #ebe7df; }
+.bc-mini img { display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.bc-mini .bc-foto-vuota svg { width: 18px; height: 18px; }
+.bc-riga-n { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 34px; }
+.bc-riga-n b { font-family: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 17px; font-variant-numeric: tabular-nums; }
+.bc-riga-n small { color: var(--grigio); font-size: 11px; }
 .bc-foto-vuota { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 7px; background: #f1efea; color: #a3a094; font-size: 24px; }
 .bc-foto-vuota svg { width: 26px; height: 26px; }
 .bc-fondo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }

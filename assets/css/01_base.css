@@ -153,3 +153,8 @@ a { color: var(--blu); }
   line-height: 1.4;
 }
 
+
+/* Niente quadrato blu dove si tocca o si clicca (richiesta esplicita 19/12/2026): né l'alone del tocco sul telefono né il bordo di focus dopo un clic.
+   Il bordo resta solo per chi naviga da tastiera (:focus-visible). */
+* { -webkit-tap-highlight-color: transparent; }
+:focus:not(:focus-visible) { outline: none !important; }

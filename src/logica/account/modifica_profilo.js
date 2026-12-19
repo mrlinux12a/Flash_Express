@@ -2,12 +2,20 @@
 // I controlli sono quelli della registrazione (anagrafiche.validaIscrizione). Contatti e nome utente chiedono la password (lo fa la route):
 // con il telefono o l'email si recupera l'accesso, non deve poterli cambiare chi trova il telefono aperto.
 const db = require('../../../db');
-const { TIPI_SOGGETTO } = require('./anagrafiche');
+const { TIPI_SOGGETTO, intestazioneCliente } = require('./anagrafiche');
 const modifiche = require('./modifiche_anagrafica');
+const tokenApp = require('./token_app');
 
 const LUNGHEZZA_MASSIMA = 200;
 const pulisci = (v) => (typeof v === 'string' ? v.trim() : '');
 const senzaSpazi = (v) => pulisci(v).replace(/\s/g, '').toUpperCase();
+
+// Dopo ogni modifica dei dati dell'account: il sito (intestazione del profilo, memorizzata per un minuto) e l'app (l'utente del suo accesso, ricordato per un
+// minuto: `/me` e `/profilo` lo leggono da lì) devono rileggerli subito, altrimenti un altro dispositivo vede ancora i dati vecchi (19/12/2026).
+function datiCambiati(utenteId) {
+  intestazioneCliente.dimentica(utenteId);
+  tokenApp.dimenticaUtente(utenteId);
+}
 
 // Dati di fatturazione e sede legale. Ritorna { ok: true } o { ok: false, errore }.
 async function salvaDati(utenteId, corpo = {}) {
@@ -33,6 +41,7 @@ async function salvaDati(utenteId, corpo = {}) {
     )
     .run(d.ragione_sociale, d.referente, d.tipo_soggetto, d.partita_iva, d.codice_fiscale, d.sdi_pec, d.indirizzo, d.cap, d.citta, d.provincia, utenteId);
   await modifiche.registra(utenteId, prima, d);
+  datiCambiati(utenteId);
   return { ok: true, ragione_sociale: d.ragione_sociale };
 }
 
@@ -45,6 +54,7 @@ async function salvaContatti(utenteId, corpo = {}) {
   const prima = await modifiche.leggiPrima(utenteId);
   await db.prepare(`UPDATE users SET telefono = ?, email = ? WHERE id = ? AND ruolo = 'cliente'`).run(telefono, email, utenteId);
   await modifiche.registra(utenteId, prima, { telefono, email });
+  datiCambiati(utenteId);
   return { ok: true };
 }
 
@@ -58,6 +68,7 @@ async function salvaUtente(utenteId, corpo = {}) {
   const altro = await db.prepare('SELECT id FROM users WHERE username = ? AND id <> ?').get(utente, utenteId);
   if (altro) return { ok: false, errore: 'Questo nome utente è già in uso.' };
   await db.prepare(`UPDATE users SET username = ? WHERE id = ? AND ruolo = 'cliente'`).run(utente, utenteId);
+  datiCambiati(utenteId);
   return { ok: true, username: utente };
 }
 

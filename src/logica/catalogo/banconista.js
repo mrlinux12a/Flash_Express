@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const capito = require('./capito');
 const motore = require('./motore');
 const catalogo = require('./catalogo');
 
@@ -177,11 +178,29 @@ function inSchede(prodotti, indice, limite = Infinity) {
   return fuori;
 }
 
+// La scheda con le sole varianti che hanno uno di questi codici; la variante scelta, il prezzo e la disponibilità sono di una di quelle. Se non
+// c'è niente da togliere (o non ne resterebbe nessuna) la scheda resta com'è. Non modifica la scheda ricevuta.
+function soloVarianti(s, codici) {
+  if (!s.varianti) return s;
+  const varianti = s.varianti.filter((v) => codici.has(v.codice));
+  if (!varianti.length || varianti.length === s.varianti.length) return s;
+  const scelta = varianti.find((v) => v.id === s.id) || varianti[0];
+  const { id, codice, prezzo_listino, sconto_base_pct, disponibilita, raee } = scelta;
+  return { ...s, id, codice, prezzo_listino, sconto_base_pct, disponibilita, raee, varianti };
+}
+
+// I pezzi da mostrare: come inSchede, ma di ogni scheda restano solo le varianti che vanno bene con la frase e le risposte date (i `codici` che dà
+// il motore). Il gruppo dell'app ha tutte le misure dell'articolo: quelle escluse dalle risposte non si mostrano.
+function schedePertinenti(prodotti, indice) {
+  const codici = new Set((prodotti || []).flatMap((p) => [p.codice, ...(p.codici || [])]));
+  return inSchede(prodotti, indice).map((s) => soloVarianti(s, codici));
+}
+
 // ---------- la ricerca con le domande ----------
 
 // Le domande del banconista per una frase `q` e le risposte già date `r` («dim:valore;…»). Dà null se non c'è niente da chiedere (motore spento
 // o lento, blocco non trovato, un codice scritto, nessun tipo, nessun pezzo): allora vale la ricerca di sempre. Altrimenti:
-//   { banconista: true, r, nota, risposte_date: [{ dim, nome, v, testo }], domanda: { dim, testo, aiuto, risposte, altre } | null,
+//   { banconista: true, r, nota, nota_altre (la nota senza le letture), capito: [gettoni, src/logica/catalogo/capito.js], risposte_date: [{ dim, nome, v, testo }], domanda: { dim, testo, aiuto, risposte, altre } | null,
 //     prodotti: [schede dell'app], n (prodotti trovati dal motore), articoli, sicuri, altri_pezzi: [testo] }
 // Ogni risposta della domanda: { v, testo, spiega, n (prodotti), articoli, anteprima: [schede ≤ 8] }. `prodottoJson` lo applica la rotta.
 async function domande(q, r = '', { attesaMs = ATTESA_TOTALE_MS } = {}) {
@@ -251,19 +270,22 @@ async function catena(L, q, r) {
     articoli: x.n,
     anteprima: inSchede(gruppi.get(x.v), indice, MAX_ANTEPRIMA),
   });
-  const note = [
+  // le note che non diventano gettoni («non ho capito…», «ho tolto…», i sinonimi): restano una riga di testo sotto i gettoni
+  const altre = [
     ...(tipi.nota ? [tipi.nota] : []),
-    ...(b.lette || []).map((x) => '«' + x.da + '» letto come «' + x.a + '»'),
     ...(b.tolte || []).map((x) => 'ho tolto «' + x + '» (nessun pezzo lo scrive)'),
     ...((b.sinonimi || []).length
       ? ['cerco anche con le parole che si usano al posto di «' + q.split(/\s+/)[0] + '» (' +
           b.sinonimi.slice(0, 3).map((x) => x.nome).join(', ') + (b.sinonimi.length > 3 ? '…' : '') + ')']
       : []),
   ];
+  const lette = (b.lette || []).map((x) => '«' + x.da + '» letto come «' + x.a + '»');
   return {
     banconista: true,
     r,
-    nota: note.join(' · '),
+    nota: [...altre.slice(0, tipi.nota ? 1 : 0), ...lette, ...altre.slice(tipi.nota ? 1 : 0)].join(' · '),
+    nota_altre: altre.join(' · '),
+    capito: capito.gettoni(q, b.lette, b.detti),
     risposte_date: (b.risposte || []).map((x) => ({ dim: x.dim, nome: x.nome, v: x.v, testo: x.v === '*' ? 'Non so' : x.testo })),
     domanda: dom
       ? {
@@ -274,7 +296,7 @@ async function catena(L, q, r) {
           altre: dom.risposte.filter((x) => x.altra).map(risposta),
         }
       : null,
-    prodotti: inSchede(b.prodotti, indice),
+    prodotti: schedePertinenti(b.prodotti, indice),
     n: b.np,
     articoli: b.n,
     sicuri: b.np_sicuri != null ? b.np_sicuri : b.np,
@@ -317,7 +339,7 @@ function jsonRicerca({ q, tutti, dom }, comeJson, { senzaTutti = false } = {}) {
   const tuttiJson = dom && senzaTutti ? null : tutti.map(comeJson);
   if (!dom) {
     return {
-      q, banconista: false, r: '', nota: '', risposte_date: [], domanda: null,
+      q, banconista: false, r: '', nota: '', nota_altre: '', capito: [], risposte_date: [], domanda: null,
       prodotti: tuttiJson, n: tutti.length, altri: !!tutti.troncato, altri_pezzi: [], tutti: null, troncato: !!tutti.troncato,
     };
   }
@@ -327,6 +349,8 @@ function jsonRicerca({ q, tutti, dom }, comeJson, { senzaTutti = false } = {}) {
     banconista: true,
     r: dom.r,
     nota: dom.nota,
+    nota_altre: dom.nota_altre,
+    capito: dom.capito,
     risposte_date: dom.risposte_date,
     domanda: dom.domanda ? { ...dom.domanda, risposte: dom.domanda.risposte.map(risposta), altre: dom.domanda.altre.map(risposta) } : null,
     prodotti: dom.prodotti.map(comeJson),

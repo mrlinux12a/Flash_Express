@@ -16,6 +16,7 @@
   const VAI = 'fd.scheda.vai';
   const ULTIMA = 'fd.scheda.ultima';
   const UTENTE = 'fd.scheda.utente';
+  const INVIATA = 'fd.scheda.inviata';
   const INIZIO = { home: '/home', ordini: '/ordini', account: '/account' };
   const leggi = function (k) { try { return JSON.parse(window.sessionStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const scrivi = function (k, v) { try { if (v === null) window.sessionStorage.removeItem(k); else window.sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* niente archivio */ } };
@@ -57,6 +58,14 @@
     if (indietro && indietro.getAttribute('href') === '/home' && INIZIO[scheda]) indietro.setAttribute('href', INIZIO[scheda]);
   }
   scrivi(ULTIMA, scheda);
+
+  // Ordine inviato (schermata di attesa): la Home dimentica dove si era (categoria, ricerca) e torna al suo inizio, cioè al catalogo (19/12/2026,
+  // richiesta esplicita). Una volta sola per richiesta: riaprendo la stessa attesa, il percorso fatto dopo l'invio resta.
+  const attesa = document.querySelector('.contenuto[data-attesa]');
+  if (attesa && leggi(INVIATA) !== attesa.getAttribute('data-attesa')) {
+    scrivi(CHIAVE + 'home', null);
+    scrivi(INVIATA, attesa.getAttribute('data-attesa'));
+  }
 
   // Arrivati da una scheda: si riaprono le tendine e si torna all'altezza di prima (dopo il disegno, e di nuovo a pagina caricata).
   if (vai) {

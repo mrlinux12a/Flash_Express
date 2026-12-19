@@ -145,7 +145,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif}
 .brand,h1,h2,.benefit h3,.partner h3,.phone h3{font-family:'Plus Jakarta Sans',sans-serif}
 .brand{letter-spacing:-.8px;font-weight:800;gap:9px}
 .mark{background:none;color:var(--orange);border-radius:0;width:36px;height:36px}
-.mark svg{width:100%;height:100%}
+.mark img{width:100%;height:100%;display:block}
 h1{font-size:clamp(45px,5vw,75px);line-height:1.12;letter-spacing:-3.6px;max-width:700px}
 .hero-copy{width:56%}
 .hero-art{mask-image:linear-gradient(to right,transparent,black 34%)}
@@ -356,8 +356,7 @@ footer{font-size:17px;line-height:1.6}
 .fake-app:nth-child(3) .fake-icon{background:#c4d5da}
 .fake-app:nth-child(4) .fake-icon{background:#e4d9c8}
 .launch-app{grid-column:2;border:0;background:none;color:var(--ink);padding:0;display:flex;align-items:center;flex-direction:column;gap:10px;font-size:17px;font-weight:800;line-height:1.3}
-.launch-icon{width:72px;height:72px;background:#163b46;color:#fffdf7;border-radius:19px;padding:13px;box-shadow:0 6px 15px #163b4630;border:2px solid #ffffff80}
-.launch-icon svg{width:100%;height:100%}
+.launch-icon{display:block;width:72px;height:72px;border-radius:19px;box-shadow:0 6px 15px #163b4630}
 .home-prompt{text-align:center;margin:20px 0 25px;font-size:23px;font-weight:800;line-height:1.4;color:#163b46}
 .home-prompt span{display:block;font-size:40px;line-height:1.1;color:var(--orange)}
 .home-dock{margin-top:auto;display:flex;justify-content:space-around;padding:15px;background:#ffffff80;border-radius:23px}
@@ -575,3 +574,7 @@ footer{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
   .quantity button{width:36px;height:36px}
   .quantity output{min-width:14px;font-size:17px}
 }
+
+/* Niente quadrato blu al tocco/clic (19/12/2026); il bordo resta solo da tastiera */
+*{-webkit-tap-highlight-color:transparent}
+:focus:not(:focus-visible){outline:none!important}

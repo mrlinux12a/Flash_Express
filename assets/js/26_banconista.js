@@ -1,6 +1,7 @@
 // ---------- Il banconista: la ricerca con le domande (docs/piano-ricerca-catalogo.md, fase 4; disegno approvato in docs/design-ricerca/) ----------
 // Nella home e in /cerca (#risultati[data-banconista]) la ricerca live non chiede più /api/cerca ma /api/ricerca: sopra i pezzi compare una domanda
-// alla volta («Per che impianto?», «Come si collega?»…), con le foto sotto ogni risposta. Le risposte date stanno nell'indirizzo (?q=…&r=dim:valore;…):
+// alla volta («Cosa ci passa dentro?», «Come lo attacchi al tubo?»…: le parole e le icone in assets/js/28_banconista_parole.js), con le foto nella riga di ogni risposta;
+// sopra, i gettoni «Ho capito» della frase (la misura con la Ø). Le risposte date stanno nell'indirizzo (?q=…&r=dim:valore;…):
 // ogni risposta è un passo della cronologia, così il tasto indietro del telefono toglie l'ultima. Foto e nome di un pezzo aprono la sua scheda in un
 // foglio dal basso (anche lei un passo della cronologia: indietro la chiude). Con il motore spento o lento il server risponde senza domande e qui si
 // disegna l'elenco di sempre (lo stesso di assets/js/02_catalogo_e_carrello.js). Le righe dei pezzi sono le righe compatte del sito (stepper − N +).
@@ -97,43 +98,90 @@
     }).join(' · ');
   }
 
-  // Le risposte già date: «‹ Acqua · A pressare  Ricomincia» (una riga di testo, niente chip). Con `lampo` l'ultima (quella appena data) si accende un attimo
-  // (.bc-ultima, stile «Rilievo» in assets/css/30_rilievo.css).
+  // «Ho capito» (scelta dell'utente del 19/12/2026, proposta A «Gettoni sotto la barra»): un gettone per ogni parola della frase che il motore ha letto
+  // (`capito` di /api/ricerca, src/logica/catalogo/capito.js): la misura con la Ø, l'impianto con la sua icona. La ✕ cerca la frase senza quella parola
+  // (un passo della cronologia: indietro la rimette). Sotto, quanti pezzi di altre misure sono nascosti. Senza gettoni resta la nota accorciata di prima.
+  function gettoniHtml(d) {
+    const g = d.capito || [];
+    if (!g.length) {
+      const nota = notaBreve(d.nota);
+      return nota ? '<p class="bc-nota">' + esc(nota) + '</p>' : '';
+    }
+    const mis = g.find(function (x) { return x.tipo === 'misura' && x.tolti > 0; });
+    let spiega = mis ? 'Solo pezzi da ' + mis.testo + ': ' + mis.tolti + (mis.tolti === 1 ? ' di un\'altra misura nascosto.' : ' di altre misure nascosti.') : '';
+    if (g.some(function (x) { return x.q_senza; })) spiega += (spiega ? ' ' : '') + 'Tocca la ✕ se ho capito male.';
+    return '<div class="bc-capito"><p class="bc-capito-titolo">Ho capito</p><div class="bc-gettoni">' + g.map(gettoneHtml).join('') + '</div>' +
+      (spiega ? '<p class="bc-capito-spiega">' + esc(spiega) + '</p>' : '') +
+      (d.nota_altre ? '<p class="bc-nota">' + esc(d.nota_altre) + '</p>' : '') + '</div>';
+  }
+
+  function gettoneHtml(x) {
+    const P = window.BanconistaParole;
+    let segno;
+    if (x.tipo === 'misura') segno = '<span class="bc-g-segno bc-g-misura" aria-hidden="true">Ø</span>';
+    else {
+      const r = P.risposta(x.tipo === 'impianto' ? 'impianto' : '', x.testo);
+      segno = '<span class="bc-g-segno" style="background:' + r.fondo + ';color:' + r.segno + '">' + P.svg(r.icona, 20) + '</span>';
+    }
+    return '<span class="bc-gettone">' + segno +
+      '<span class="bc-g-testo"><b>' + esc(x.testo) + '</b>' + (x.sotto ? '<small>' + esc(x.sotto) + '</small>' : '') + '</span>' +
+      (x.q_senza ? '<button type="button" class="bc-g-togli" data-bc-togli="' + esc(x.q_senza) + '" aria-label="Togli ' + esc(x.testo) + '">' + ico.chiudi + '</button>' : '') +
+      '</span>';
+  }
+
+  // Le risposte già date come percorso a passi (scelta del 19/12/2026, proposta B): «‹  [goccia] Acqua — [pinza] A pressare — (?) adesso  Ricomincia».
+  // Ogni passo ha l'icona e il colore della sua risposta (assets/js/28_banconista_parole.js); il percorso scorre di lato e si apre sull'ultimo.
+// Toccare un passo rifà quella scelta (richiesta dell'utente del 19/12/2026): torna la sua domanda, senza le risposte date dopo.
+  // Con `lampo` l'ultimo passo (la risposta appena data) si accende un attimo (.bc-ultima, assets/css/30_rilievo.css).
   function dateHtml(d, lampo) {
     if (!d.risposte_date || !d.risposte_date.length) return '';
+    const P = window.BanconistaParole;
     const ultima = d.risposte_date.length - 1;
+    const passi = d.risposte_date.map(function (x, i) {
+      const r = x.v === '*'
+        ? { titolo: 'Tutti', icona: P.icone.tutti, fondo: P.tinte.grigio[0], segno: P.tinte.grigio[1] }
+        : P.risposta(x.dim, x.testo);
+      // Toccare un passo rifà quella scelta: si torna alla sua domanda, con le risposte date prima di lei (le dopo si tolgono).
+      const prima = d.risposte_date.slice(0, i).map(function (y) { return y.dim + ':' + y.v; }).join(';');
+      return (i ? '<i class="bc-passo-linea" aria-hidden="true"></i>' : '') +
+        '<button type="button" class="bc-passo' + (lampo && i === ultima ? ' bc-ultima' : '') + '" data-bc-rifai="' + esc(prima) + '"' +
+        ' aria-label="Cambia la risposta ' + esc(r.titolo) + '">' +
+        '<span class="bc-passo-ico" style="background:' + r.fondo + ';color:' + r.segno + '">' + P.svg(r.icona, 24) + '</span>' +
+        '<b>' + esc(r.titolo) + '</b></button>';
+    }).join('') + (d.domanda
+      ? '<i class="bc-passo-linea" aria-hidden="true"></i><span class="bc-passo bc-passo-ora"><span class="bc-passo-ico" aria-hidden="true">?</span><b>adesso</b></span>'
+      : '');
     return '<div class="bc-date">' +
       '<button type="button" class="bc-date-indietro" data-bc-indietro aria-label="Togli l\'ultima risposta">' + ico.indietro + '</button>' +
-      '<div class="bc-date-testo">' + d.risposte_date.map(function (x, i) {
-        return lampo && i === ultima ? '<span class="bc-ultima">' + esc(x.testo) + '</span>' : esc(x.testo);
-      }).join('<span class="bc-sep"> · </span>') + '</div>' +
+      '<div class="bc-passi" data-bc-passi aria-label="Risposte date">' + passi + '</div>' +
       '<button type="button" class="bc-date-ricomincia" data-bc-ricomincia>Ricomincia</button></div>';
   }
 
-  // Una risposta: pulsante a tutta larghezza (testo, quanti prodotti) e sotto la fila di massimo 8 foto.
+  // Una risposta (proposta B): una riga a tutta larghezza con l'icona nel suo riquadro colorato, il nome, una riga che spiega, fino a 4 foto piccole
+  // dei pezzi e a destra quanti sono. Tutta la riga, foto comprese, sceglie la risposta.
   function rispostaHtml(dim, x) {
-    const foto = (x.anteprima || []).slice(0, 8).map(function (p) {
-      return '<button type="button" data-bc-scheda="' + p.id + '" aria-label="' + esc(p.nome) + '">' + fotoHtml(p) + '</button>';
-    }).join('');
-    return '<div class="bc-risp">' +
-      '<button type="button" class="bc-risp-btn" data-bc-risposta="' + esc(dim + ':' + x.v) + '">' +
-      '<span class="bc-risp-testo">' + esc(x.testo) + (x.spiega ? '<small>' + esc(x.spiega) + '</small>' : '') + '</span>' +
-      '<span class="bc-risp-n" aria-label="' + x.n + ' prodotti">' + x.n + '</span>' + ico.freccia + '</button>' +
-      (foto ? '<div class="bc-anteprima">' + foto + '</div>' : '') +
-      '</div>';
+    const P = window.BanconistaParole;
+    const r = P.risposta(dim, x.testo, x.spiega);
+    const foto = (x.anteprima || []).slice(0, 4).map(function (p) { return '<span class="bc-mini">' + fotoHtml(p) + '</span>'; }).join('');
+    return '<button type="button" class="bc-riga" data-bc-risposta="' + esc(dim + ':' + x.v) + '">' +
+      '<span class="bc-riga-ico" style="background:' + r.fondo + ';color:' + r.segno + '">' + P.svg(r.icona, 38) + '</span>' +
+      '<span class="bc-riga-testo"><b>' + esc(r.titolo) + '</b>' + (r.spiega ? '<small>' + esc(r.spiega) + '</small>' : '') +
+      (foto ? '<span class="bc-mini-fila">' + foto + '</span>' : '') + '</span>' +
+      '<span class="bc-riga-n"><b>' + x.n + '</b><small>' + (x.n === 1 ? 'pezzo' : 'pezzi') + '</small></span></button>';
   }
 
   function domandaHtml(dom, altreAperte) {
+    const D = window.BanconistaParole.domanda(dom);
     return '<section class="bc-banco" aria-labelledby="bc-domanda">' +
-      '<h2 id="bc-domanda">' + esc(dom.testo) + '</h2>' +
-      (dom.aiuto ? '<p class="bc-aiuto">' + esc(dom.aiuto) + '</p>' : '') +
+      '<h2 id="bc-domanda">' + esc(D.testo) + '</h2>' +
+      (D.aiuto ? '<p class="bc-aiuto">' + esc(D.aiuto) + '</p>' : '') +
       '<div class="bc-risposte">' + dom.risposte.map(function (x) { return rispostaHtml(dom.dim, x); }).join('') + '</div>' +
       (altreAperte && dom.altre.length
         ? '<p class="bc-altre-titolo">Altre</p><div class="bc-risposte">' + dom.altre.map(function (x) { return rispostaHtml(dom.dim, x); }).join('') + '</div>'
         : '') +
       '<div class="bc-fondo">' +
       (dom.altre.length && !altreAperte ? '<button type="button" data-bc-altre>Altre… (' + dom.altre.length + ')</button>' : '') +
-      '<button type="button" data-bc-risposta="' + esc(dom.dim + ':*') + '">Non so / tutti</button></div></section>';
+      '<button type="button" data-bc-risposta="' + esc(dom.dim + ':*') + '">Non so, mostra tutto</button></div></section>';
   }
 
   function elencoHtml(prodotti) {
@@ -175,9 +223,7 @@
       C.disegnaRisultati(d.prodotti || [], !!d.troncato);
       return;
     }
-    let html = dateHtml(d, modo === 'avanti');
-    const nota = notaBreve(d.nota);
-    if (nota) html += '<p class="bc-nota">' + esc(nota) + '</p>';
+    let html = gettoniHtml(d) + dateHtml(d, modo === 'avanti');
     let elenco;
     if (s.v === 'tutti' && d.tutti) {
       elenco = d.tutti;
@@ -192,7 +238,11 @@
     }
     contenitore.innerHTML = '<div class="bc' + (modo ? ' bc-verso-' + modo : '') + '">' + html + '</div>';
     contenitore.querySelector('.bc').bcElenco = elenco;
+    const passi = contenitore.querySelector('[data-bc-passi]');
+    if (passi) passi.scrollLeft = passi.scrollWidth; // il percorso si apre sull'ultimo passo
     R.ridisegna();
+    // Pagina ricaricata con la scheda aperta: la scheda è arrivata prima dell'elenco, ora si sa quali varianti mostrare.
+    if (scheda.foglio && !scheda.foglio.hidden) ridisegnaScheda();
   }
 
   // La risposta di /api/ricerca per la frase `q` e le risposte `r`: dalla memoria, dalla richiesta già in corso o chiesta adesso. `anticipo`: preparata
@@ -305,6 +355,16 @@
     scheda.foglio.addEventListener('click', toccoScheda);
   }
 
+  // Le varianti che la ricerca mostra adesso per il pezzo `id` (solo quelle adatte alla frase e alle risposte date), come elenco di id; null = tutte
+  // (ricerca senza domande, «Vedi tutti i risultati», pezzo non in elenco).
+  function variantiMostrate(id) {
+    if (!ultimo || !ultimo.d.banconista || ultimo.s.v === 'tutti') return null;
+    const p = (ultimo.d.prodotti || []).find(function (x) {
+      return x.id === id || (x.varianti || []).some(function (v) { return v.id === id; });
+    });
+    return p && p.varianti ? p.varianti.map(function (v) { return v.id; }) : null;
+  }
+
   function schedaHtml() {
     const p = scheda.dati;
     const testa = '<div class="bc-foglio-testa"></div><button type="button" class="bc-foglio-chiudi" data-bc-chiudi aria-label="Chiudi la scheda">' + ico.chiudi + '</button>';
@@ -313,14 +373,21 @@
         '<div class="bc-segnaposto"><div><i class="l1"></i><i class="l2"></i></div></div></div>';
     }
     if (p.errore) return testa + '<div class="bc-foglio-corpo"><p class="vuoto">' + esc(p.errore) + '</p></div>';
-    const varianti = p.varianti && p.varianti.length ? p.varianti : null;
+    const ammesse = variantiMostrate(scheda.id);
+    const tutte = p.varianti || [];
+    const adatte = ammesse ? tutte.filter(function (x) { return ammesse.indexOf(x.id) >= 0; }) : tutte;
+    const varianti = adatte.length ? adatte : (tutte.length ? tutte : null);
     const v = (varianti && varianti.find(function (x) { return x.id === scheda.scelta; })) || (varianti ? varianti[0] : p);
     const attributi = (varianti ? v.attributi : null) || p.attributi || [];
     let html = testa + '<div class="bc-foglio-corpo">' +
       '<div class="bc-scheda-foto' + (p.foto_url ? '' : ' vuota') + (scheda.sorgi ? ' sorge' : '') + '">' + (p.foto_url ? '<img src="' + esc(p.foto_url) + '" alt="">' : iconaVuota) + '</div>' +
       '<div class="bc-scheda-testa"><h2 id="bc-scheda-nome">' + esc(p.nome) + '</h2><p>Cod. ' + esc(v.codice) + (p.macro_nome ? ' · ' + esc(p.macro_nome) : '') + '</p>' +
       (v.disponibilita !== 'disponibile' ? '<span class="badge badge-' + esc(v.disponibilita) + '">' + esc(v.disponibilita_testo) + '</span>' : '') + '</div>';
-    if (varianti) {
+    if (varianti && varianti.length === 1) {
+      // Una sola misura adatta: si legge, non c'è niente da scegliere.
+      html += '<div class="bc-blocco"><p class="bc-occhiello">' + esc((p.varianti_info && p.varianti_info.occhiello) || 'Variante') + '</p>' +
+        '<div class="bc-tendina bc-fissa"><span>' + esc(v.etichetta) + '</span></div></div>';
+    } else if (varianti) {
       const info = p.varianti_info || { occhiello: 'Variante' };
       html += '<div class="bc-blocco"><p class="bc-occhiello">' + esc(info.occhiello || 'Variante') + ' · ' + varianti.length + '</p>' +
         '<button type="button" class="bc-tendina" data-bc-tendina aria-expanded="false"><span>' + esc(v.etichetta) + '</span>' + ico.giu + '</button>' +
@@ -440,12 +507,16 @@
       if (window.scrollY > sopra) window.scrollTo(0, Math.max(0, sopra));
       return;
     }
+    // ✕ di un gettone «Ho capito»: si cerca la frase senza quella parola (un passo della cronologia, le risposte date ripartono da zero).
+    if (b.dataset.bcTogli) { scrivi({ q: b.dataset.bcTogli }, true); seguiIndirizzo(); return; }
     if (b.dataset.bcScheda) { scrivi({ q: s.q, r: s.r, v: s.v, p: b.dataset.bcScheda }, true); seguiIndirizzo(); return; }
     if (b.hasAttribute('data-bc-indietro')) {
       if (profondita() > 0) window.history.back();
       else { scrivi({ q: s.q, r: senzaUltima(s.r) }); seguiIndirizzo(); }
       return;
     }
+    // Un passo del percorso: si rifà quella scelta (un passo della cronologia: indietro rimette le risposte di prima).
+    if (b.hasAttribute('data-bc-rifai')) { scrivi({ q: s.q, r: b.dataset.bcRifai }, true); seguiIndirizzo(); return; }
     if (b.hasAttribute('data-bc-ricomincia')) { scrivi({ q: s.q }, true); seguiIndirizzo(); return; }
     if (b.hasAttribute('data-bc-altre')) { scrivi({ q: s.q, r: s.r, v: 'altre' }); seguiIndirizzo(); return; }
     if (b.hasAttribute('data-bc-tutti')) { scrivi({ q: s.q, r: s.r, v: 'tutti' }, true); seguiIndirizzo(); window.scrollTo(0, 0); return; }

@@ -55,6 +55,16 @@ Richiesta esplicita. In «La mia anagrafica» l'installatore modifica da sé **d
 
 Si collega un telefono dedicato che manda solo il codice «Password dimenticata?». Nel `.env` del server: `WHATSAPP_CODICI=1`, `WHATSAPP_NUMERO=39…` (il numero del telefono dedicato), `WHATSAPP_AUTH_DIR=whatsapp_auth_codici`. Riavvio con pm2, poi nel log compare il codice di collegamento: sul telefono WhatsApp → Dispositivi collegati → Collega un dispositivo → Collega con numero di telefono. La cartella `whatsapp_auth_codici` è la sessione: non va in git, non si copia su un secondo server. Il gruppo dei corrieri resta spento (non serve `WHATSAPP_ATTIVO`). Se il telefono non è collegato o il numero dell'account non ha WhatsApp, il codice parte per email. Il codice usa WhatsApp non ufficiale (baileys): il numero può essere bloccato, per questo è un telefono a parte.
 
+## Profilo allineato fra dispositivi (19/12/2026)
+
+Cambiando dati, contatti o nome utente (`src/logica/account/modifica_profilo.js`) un altro dispositivo li vedeva vecchi per ore o giorni. Le cause e come sono chiuse:
+
+- **Sito, sessioni degli altri dispositivi**: `ragione_sociale` e `username` stanno in `req.session.user` dal giorno dell'accesso e la route aggiornava solo la sessione di chi modificava. Ora `src/middleware/contesto_viste.js` li confronta, a ogni pagina del cliente, con `profiloCliente` (`anagrafiche.intestazioneCliente`, che adesso legge anche `ragione_sociale` e `username`) e riscrive la sessione se sono cambiati. Il nome utente di un dipendente (`membro`) non si tocca.
+- **Memorie di un minuto**: l'intestazione del profilo (`conCache`, `src/comune/memo.js`) e l'utente dell'accesso dell'app (`token_app.js`, `ricordati`: `/me` e `/profilo` lo leggono da lì) restavano vecchi fino a un minuto, anche per chi aveva appena salvato. Ogni modifica riuscita chiama `datiCambiati()`: `intestazioneCliente.dimentica(id)` (nuovo metodo di `conCache`) e `tokenApp.dimenticaUtente(id)`.
+- **App**: l'utente si leggeva da `/me` solo all'avvio e il profilo (`useProfilo`) ogni 5 minuti, mai al ritorno in primo piano. Ora `SessioneProvider.aggiorna()` rilegge `/me` (al massimo ogni 15 s, senza ridisegnare se non cambia niente) e `Navigazione` in `app/_layout.tsx` lo chiama, insieme a `invalidateQueries(['profilo'])`, quando l'app torna `active`; `useProfilo` ha `staleTime` di 1 minuto.
+- Prove: `test/account/modifica_profilo.test.js` (memorie svuotate solo a modifica riuscita, `conCache.dimentica`).
+- **Non toccato**: i dati cambiati dall'amministrazione con script o dal banco restano dietro la memoria di un minuto (nessuno chiama `dimentica`); la cosa non è stata provata su due telefoni veri, solo con i test e il controllo dei tipi dell'app.
+
 ## La mia squadra
 
 `/account/squadra` (12/12/2026): l'impresa crea gli accessi dei dipendenti (tabella `membri_squadra`, `src/logica/account/squadra.js`; nessuno è creato in automatico).

@@ -82,6 +82,19 @@ async function contestoViste(req, res, next) {
         : Promise.resolve([]),
     ]);
 
+  // Sincronia fra dispositivi (19/12/2026): ragione sociale e nome utente stanno nella sessione di ognuno dal giorno dell'accesso, e una modifica fatta da
+  // un altro dispositivo (o dall'amministrazione) aggiornava solo la sessione di quello. L'intestazione appena letta ha i dati veri: se sono cambiati si
+  // riscrivono nella sessione (che si salva da sola a fine richiesta). Il nome utente di un dipendente è il suo, non quello dell'impresa: resta com'è.
+  if (utente && utente.ruolo === 'cliente' && profiloCliente) {
+    const aggiornato = {};
+    if (profiloCliente.ragione_sociale && profiloCliente.ragione_sociale !== utente.ragione_sociale) aggiornato.ragione_sociale = profiloCliente.ragione_sociale;
+    if (!utente.membro && profiloCliente.username && profiloCliente.username !== utente.username) aggiornato.username = profiloCliente.username;
+    if (Object.keys(aggiornato).length) {
+      req.session.user = { ...utente, ...aggiornato };
+      res.locals.currentUser = req.session.user;
+    }
+  }
+
   // Il prezzo di un articolo che vede l'installatore (catalogo, categoria, ricerca, varianti, carrello) è il PREZZO DEL BANCO: listino meno lo sconto
   // del banco, senza il 10% di servizio, che sta solo nella voce "Servizio" del riepilogo (vedi pricing.dividiTotale). Funzione pura (niente DB): i
   // template EJS non possono fare "await". `totaleRigaBanco` è prezzo × quantità arrotondato come `subtotale` dell'ordine.
@@ -118,7 +131,8 @@ async function contestoViste(req, res, next) {
   res.locals.primaScadeSec = letturaContatori ? letturaContatori.primaScadeSec : null;
   // Pagine e risposte dell'app sono dati di chi è collegato: il browser (o un proxy davanti alla VPS) non deve riproporre una copia vecchia, altrimenti
   // richieste e ordini nuovi non si vedono finché non si forza il refresh. Con ETag il ricontrollo costa poco.
-  res.set('Cache-Control', 'private, no-cache');
+  // `no-store` in più: dopo il logout il tasto «indietro» di Android (cache avanti/indietro) non deve riaprire la copia della pagina da collegato, nemmeno per un attimo.
+  res.set('Cache-Control', 'private, no-cache, no-store');
   next();
 }
 

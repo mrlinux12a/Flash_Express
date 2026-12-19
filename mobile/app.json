@@ -19,7 +19,7 @@
       "package": "it.minuteria.ordini",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#245a8f",
+        "backgroundColor": "#1d4f8a",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -57,9 +57,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#245a8f",
+          "backgroundColor": "#0c2544",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 180
+          "imageWidth": 220
         }
       ],
       [

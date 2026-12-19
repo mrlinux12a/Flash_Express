@@ -177,17 +177,17 @@
 
 /* Ogni palco è un gruppo a sé (isolation): la foto «si fonde» (multiply) solo col fondo chiaro del palco. Senza, dentro il foglio della scheda
    (fisso e che scorre) Chrome non disegnava proprio la foto. */
-.rilievo :is(.cat-img, .cat-ico, .po-palco, .riga-palco, .bc-anteprima button, .bc-scheda-foto) { isolation: isolate; }
+.rilievo :is(.cat-img, .cat-ico, .po-palco, .riga-palco, .bc-scheda-foto) { isolation: isolate; }
 
 /* La figura che si solleva: col dito (sempre) e col mouse (solo dove c'è il passaggio del mouse, così sul telefono non resta su). */
 .rilievo .cat:active .cat-img img, .rilievo .cat:active .cat-ico svg,
-.rilievo .riga-palco:active img, .rilievo .bc-anteprima button:active img { transform: translateY(-7px) scale(1.07) rotate(-2deg); }
-.rilievo .cat:active :is(.cat-img, .cat-ico)::after, .rilievo .riga-palco:active::after, .rilievo .bc-anteprima button:active::after { transform: scaleX(0.7); opacity: 0.45; }
+.rilievo .riga-palco:active img { transform: translateY(-7px) scale(1.07) rotate(-2deg); }
+.rilievo .cat:active :is(.cat-img, .cat-ico)::after, .rilievo .riga-palco:active::after { transform: scaleX(0.7); opacity: 0.45; }
 @media (hover: hover) {
   .rilievo .cat:hover .cat-img img, .rilievo .cat:hover .cat-ico svg, .rilievo .po-voce:hover .po-foto,
-  .rilievo .riga-palco:hover img, .rilievo .bc-anteprima button:hover img { transform: translateY(-7px) scale(1.07) rotate(-2deg); }
+  .rilievo .riga-palco:hover img { transform: translateY(-7px) scale(1.07) rotate(-2deg); }
   .rilievo .cat:hover :is(.cat-img, .cat-ico)::after, .rilievo .po-voce:hover .po-palco::after,
-  .rilievo .riga-palco:hover::after, .rilievo .bc-anteprima button:hover::after { transform: scaleX(0.7); opacity: 0.45; }
+  .rilievo .riga-palco:hover::after { transform: scaleX(0.7); opacity: 0.45; }
 }
 
 /* ---------- Barra «N pezzi · Vai al carrello»: tasto blu che sale quando compare; il numero fa un saltino quando cambia (27_rilievo.js) ---------- */
@@ -207,32 +207,18 @@
 
 /* ---------- La ricerca con le domande (il banconista, 26_banconista.js) in rilievo ---------- */
 
-/* Risposte date: «‹» è un tasto chiaro; l'ultima risposta data si accende un attimo. */
-.rilievo .bc-date { gap: 10px; margin: 0 0 10px; }
+/* Risposte date: «‹» è un tasto chiaro; l'ultimo passo del percorso si accende un attimo. */
+.rilievo .bc-date { gap: 6px; margin: 0 0 12px; }
 .rilievo .bc-date-indietro { width: 42px; height: 42px; margin-bottom: 4px; }
-.rilievo .bc-date-testo { font-weight: 700; }
 .rilievo .bc-date-ricomincia { font-size: 15px; font-weight: 700; }
-.rilievo .bc-ultima { border-radius: 4px; animation: rl-lampo 1.4s ease-out; }
+.rilievo .bc-ultima { animation: rl-lampo 1.4s ease-out; }
 @keyframes rl-lampo { from { background: #c9dcf0; } }
 
-/* La domanda: una scheda alta, il titolo grande; ogni risposta è un tasto bianco col suo gradino, il numero dei pezzi in un pozzetto. */
+/* La domanda: una scheda alta, il titolo grande; le righe delle risposte (bianche col gradino) sono in assets/css/29_banconista.css. */
 .rilievo .bc-banco { padding: 18px 14px 16px; border-radius: 22px; background: linear-gradient(#fff, #faf8f4); }
 .rilievo .bc-banco h2 { font-size: 21px; font-weight: 800; letter-spacing: -0.01em; }
 .rilievo .bc-aiuto { font-size: 14px; color: #5f5d53; }
 .rilievo .bc-risposte { gap: 12px; margin-top: 14px; }
-.rilievo .bc-risp { border: 0; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px #eeeae2, 0 4px 0 #e3ded3, 0 7px 12px -6px rgba(45, 38, 22, 0.25); transition: transform 0.14s, box-shadow 0.14s; }
-.rilievo .bc-risp:has(> .bc-risp-btn:active) { transform: translateY(3px); box-shadow: inset 0 0 0 1px #eeeae2, 0 1px 0 #e3ded3, 0 2px 4px -2px rgba(45, 38, 22, 0.2); }
-.rilievo .bc-risp-btn { min-height: 54px; padding: 8px 12px 8px 16px; }
-.rilievo .bc-risp-btn:active { background: #f6f8fb; }
-.rilievo .bc-risp-testo { font-weight: 700; }
-.rilievo .bc-risp-n { display: flex; align-items: center; justify-content: center; min-width: 36px; height: 28px; padding: 0 9px; border-radius: 999px; background: var(--rl-pozzo); box-shadow: var(--rl-pozzo-ombra); color: #4a483f; font-size: 14px; }
-.rilievo .bc-risp-btn svg { color: #5f5d53; }
-/* Le foto sotto la risposta: piccoli palchi; al tocco la foto si solleva. */
-.rilievo .bc-anteprima { gap: 8px; padding: 6px 12px 14px; }
-.rilievo .bc-anteprima button { position: relative; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 12px; background: radial-gradient(ellipse 70% 60% at 50% 58%, #fff, #f1eee8); box-shadow: inset 0 0 0 1px #ebe7df; }
-.rilievo .bc-anteprima button::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 5px; height: 7px; border-radius: 50%; background: radial-gradient(closest-side, rgba(45, 38, 22, 0.3), rgba(45, 38, 22, 0)); transition: transform 0.45s, opacity 0.45s; }
-.rilievo .bc-anteprima img { position: absolute; z-index: 1; left: 7px; top: 4px; width: 50px; height: 50px; mix-blend-mode: multiply; transition: transform 0.45s cubic-bezier(0.25, 1.7, 0.45, 1); }
-.rilievo .bc-anteprima .bc-foto-vuota { position: relative; z-index: 1; background: transparent; }
 .rilievo .bc-fondo { gap: 10px; margin-top: 16px; }
 .rilievo .bc-fondo button { min-height: 48px; margin-bottom: 3px; border-radius: 999px; color: #4a483f; }
 
@@ -274,11 +260,11 @@
 .rilievo .bc-verso-indietro .bc-banco { animation: rl-da-sinistra 0.45s cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes rl-da-destra { from { opacity: 0; transform: translateX(48px); } }
 @keyframes rl-da-sinistra { from { opacity: 0; transform: translateX(-48px); } }
-.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) :is(.bc-risp, .bc-sezione, .bc-elenco) { animation: rl-sali 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
-.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) .bc-risp:nth-child(1) { animation-delay: 80ms; }
-.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) .bc-risp:nth-child(2) { animation-delay: 130ms; }
-.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) .bc-risp:nth-child(3) { animation-delay: 180ms; }
-.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) .bc-risp:nth-child(n + 4) { animation-delay: 230ms; }
+.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) :is(.bc-riga, .bc-sezione, .bc-elenco) { animation: rl-sali 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) .bc-riga:nth-child(1) { animation-delay: 80ms; }
+.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) .bc-riga:nth-child(2) { animation-delay: 130ms; }
+.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) .bc-riga:nth-child(3) { animation-delay: 180ms; }
+.rilievo :is(.bc-verso-avanti, .bc-verso-indietro) .bc-riga:nth-child(n + 4) { animation-delay: 230ms; }
 .rilievo :is(.bc-verso-avanti, .bc-verso-indietro) :is(.bc-sezione, .bc-elenco) { animation-delay: 260ms; }
 .rilievo .bc-verso-nuova { animation: rl-sfuma 0.25s ease-out; }
 @keyframes rl-sfuma { from { opacity: 0; } }
@@ -306,6 +292,8 @@
 .rilievo .bc-tendina:active { transform: translateY(3px); box-shadow: inset 0 0 0 1px #e8e3d9, 0 1px 0 #e2ddd1; }
 .rilievo .bc-tendina[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--blu), 0 4px 0 #c9d8e8, 0 7px 12px -6px rgba(36, 90, 143, 0.3); }
 .rilievo .bc-tendina svg { flex: none; transition: transform 0.25s; }
+/* Una sola misura adatta alle risposte: stesso riquadro, ma fermo (non si tocca). */
+.rilievo .bc-tendina.bc-fissa, .rilievo .bc-tendina.bc-fissa:active { cursor: default; transform: none; box-shadow: inset 0 0 0 1px #e8e3d9; }
 .rilievo .bc-scelte { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; border: 0; border-radius: 0; overflow: visible; }
 .rilievo .bc-scelte:not([hidden]) { animation: rl-giu 0.3s ease-out; }
 @keyframes rl-giu { from { opacity: 0; transform: translateY(-8px); } }

@@ -235,8 +235,8 @@ test('push: con l\'app in secondo piano mostra la notifica di sistema con titolo
   assert.ok(Array.isArray(opzioni.vibrate) && opzioni.vibrate.length > 0);
   assert.equal(opzioni.data.link, '/richieste/7');
   assert.equal(opzioni.requireInteraction, false);
-  assert.equal(opzioni.icon, '/icons/icona-192.png', 'la "M" blu');
-  assert.equal(opzioni.badge, '/icons/icona-distintivo-96.png', 'la "M" bianca su trasparente per la barra di stato di Android');
+  assert.equal(opzioni.icon, '/icons/icona-192.png?v=2', 'il logo');
+  assert.equal(opzioni.badge, '/icons/icona-distintivo-96.png?v=2', 'la forma del logo per la barra di stato di Android');
   assert.deepEqual(sw.chiamate.chiuse, [], 'non si chiude: resta sullo schermo');
   // il sito non fa nessun suono suo: al posto del vecchio "ding" nessun messaggio alle pagine
   assert.deepEqual(sw.chiamate.messaggi, []);

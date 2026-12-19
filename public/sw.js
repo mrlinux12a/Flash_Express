@@ -78,8 +78,8 @@ self.addEventListener('push', function (evento) {
   const tag = typeof dati.tag === 'string' && dati.tag ? dati.tag : '';
   const base = {
     body: typeof dati.testo === 'string' ? dati.testo : '',
-    icon: '/icons/icona-192.png', // la "M" blu della notifica
-    badge: '/icons/icona-distintivo-96.png', // la "M" bianca su trasparente, per la barra di stato di Android
+    icon: '/icons/icona-192.png?v=2', // il logo nella notifica
+    badge: '/icons/icona-distintivo-96.png?v=2', // la sua forma bianca su trasparente, per la barra di stato di Android
     data: { link: typeof dati.link === 'string' ? dati.link : '/', tipo: dati.tipo || null },
   };
   const opzioni = Object.assign({

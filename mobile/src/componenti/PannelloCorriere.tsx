@@ -1,12 +1,11 @@
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { chiamaApi, ErroreApi, SERVER } from '@/api';
 import { AvvisoAcc, ErroriAcc, PannelloAcc, PulsanteAcc } from '@/componenti/acc';
 import { Campo } from '@/componenti/Campo';
-import { Icona } from '@/componenti/Icona';
 import { useSessione } from '@/sessione';
 import { FONT, TEMI_ACCESSO, TemaAccessoProvider, useTema } from '@/tema';
 
@@ -60,9 +59,7 @@ export function PannelloCorriere({ larghezza, attivo }: { larghezza: number; att
     <TemaAccessoProvider profilo="corriere">
       <PannelloAcc larghezza={larghezza} attivo={attivo}>
         <View>
-          <View style={[stili.icona, { backgroundColor: T.accento, shadowColor: T.ombra.colore, shadowOpacity: T.ombra.opacita }]}>
-            <Icona nome="furgone" colore={T.suAccento} dimensione={26} />
-          </View>
+          <Image source={require('../../assets/logo.png')} style={stili.logo} />
           <Text style={[stili.occhiello, { color: T.testoAccento }]}>FLASH DELIVERY · CORRIERI</Text>
           <Text style={[stili.titolo, { color: c.testo }]}>Consegne in cantiere, quando sei libero.</Text>
           <Text style={[stili.sotto, { color: c.grigio }]}>Ricevi le consegne da fare: ritiri al banco e porti il materiale in cantiere.</Text>
@@ -133,17 +130,7 @@ export function PannelloCorriere({ larghezza, attivo }: { larghezza: number; att
 
 // Le stesse misure di `PannelloInstallatore`.
 const stili = StyleSheet.create({
-  icona: {
-    width: 52,
-    height: 52,
-    marginBottom: 14,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
-  },
+  logo: { width: 64, height: 64, marginBottom: 14 },
   occhiello: { fontFamily: FONT.titolo, fontSize: 13, letterSpacing: 1.3, textTransform: 'uppercase' },
   titolo: { marginTop: 6, marginBottom: 10, fontFamily: FONT.titoloForte, fontSize: 28, lineHeight: 32 },
   sotto: { marginBottom: 24, fontFamily: FONT.testo, fontSize: 15, lineHeight: 22 },

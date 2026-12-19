@@ -36,7 +36,7 @@ Questa pagina dice cosa è già stato adattato e, soprattutto, cosa dipende da t
 - Informativa sulla privacy `https://tuodominio.it/privacy` ed eliminazione dell'account (c'è già nell'app: Profilo → Elimina account; Apple la richiede per le app con registrazione).
 - **Account di prova per chi controlla l'app**: Apple lo chiede come Google (cliente dedicato, non un'impresa vera).
 - "App Privacy" (le etichette sui dati): gli stessi dati dichiarati per Google Play (dati dell'impresa, ordini, identificativo del dispositivo per le notifiche, nessuna posizione né pubblicità).
-- Screenshot da iPhone, icona e testi: l'icona di ora è il segnaposto (la "M" su blu).
+- Screenshot da iPhone, icona e testi: l'icona viene dal logo (`scripts/genera/genera_icone_android.js`).
 
 ## 5. Apple Pay (facoltativo, oggi spento)
 

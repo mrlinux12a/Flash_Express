@@ -8,7 +8,7 @@
 // fra le richieste: chi li usa non deve modificarli.
 function conCache(ttlMs, leggi) {
   const voci = new Map();
-  return function letturaInCache(...args) {
+  const letturaInCache = function letturaInCache(...args) {
     const chiave = JSON.stringify(args);
     const adesso = Date.now();
     const voce = voci.get(chiave);
@@ -24,6 +24,9 @@ function conCache(ttlMs, leggi) {
     }
     return valore;
   };
+  // Toglie dalla memoria la voce di questi argomenti: chi modifica il dato la chiama subito dopo la scrittura, così nessun altro lo vede vecchio per `ttlMs`.
+  letturaInCache.dimentica = (...args) => { voci.delete(JSON.stringify(args)); };
+  return letturaInCache;
 }
 
 module.exports = { conCache };

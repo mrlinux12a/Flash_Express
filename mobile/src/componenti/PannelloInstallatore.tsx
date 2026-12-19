@@ -1,12 +1,11 @@
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ErroreApi, SERVER } from '@/api';
 import { ErroriAcc, PannelloAcc, PulsanteAcc } from '@/componenti/acc';
 import { Campo } from '@/componenti/Campo';
-import { Icona } from '@/componenti/Icona';
 import { useSessione } from '@/sessione';
 import { FONT, useTema } from '@/tema';
 
@@ -38,9 +37,7 @@ export function PannelloInstallatore({ larghezza, attivo }: { larghezza: number;
   return (
     <PannelloAcc larghezza={larghezza} attivo={attivo}>
       <View>
-        <View style={[stili.icona, { backgroundColor: c.accento }]}>
-          <Icona nome="ordini" colore={c.suAccento} dimensione={26} />
-        </View>
+        <Image source={require('../../assets/logo.png')} style={stili.logo} />
         <Text style={[stili.occhiello, { color: c.accento }]}>Flash Delivery</Text>
         <Text style={[stili.titolo, { color: c.testo }]}>Il pezzo che ti manca, in cantiere.</Text>
         <Text style={[stili.sotto, { color: c.grigio }]}>Chiedi la disponibilità al banco e ricevi il materiale dove lavori.</Text>
@@ -110,19 +107,7 @@ export function PannelloInstallatore({ larghezza, attivo }: { larghezza: number;
 }
 
 const stili = StyleSheet.create({
-  icona: {
-    width: 52,
-    height: 52,
-    marginBottom: 14,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#245a8f',
-    shadowOpacity: 0.28,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
-  },
+  logo: { width: 64, height: 64, marginBottom: 14 },
   occhiello: { fontFamily: FONT.titolo, fontSize: 13, letterSpacing: 1.3, textTransform: 'uppercase' },
   titolo: { marginTop: 6, marginBottom: 10, fontFamily: FONT.titoloForte, fontSize: 28, lineHeight: 32 },
   sotto: { marginBottom: 24, fontFamily: FONT.testo, fontSize: 15, lineHeight: 22 },

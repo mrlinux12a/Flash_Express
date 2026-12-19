@@ -15,13 +15,18 @@ const articoli = {
   G1: { id: 13, codice: 'G1', nome: 'Tee gas 16', foto_url: '/img/prodotti/nuovo/g1.webp' },
 };
 const base = { categoria: 'Tee', macro_slug: 'raccordi', brand_slug: null, prezzo_listino: 10, sconto_base_pct: 0, raee: 0, attivo: 1, disponibilita: 'disponibile', gruppo_id: null };
+// un gruppo di tre misure (stesso articolo): V1 la più economica
+const misure = Object.fromEntries(
+  [1, 2, 3].map((n) => ['V' + n, { id: 20 + n, codice: 'V' + n, nome: 'Tubo ' + n, gruppo_id: 5, prezzo_listino: 10 * n }])
+);
 const query = [];
 const dbFinto = {
   prepare: (sql) => {
     const s = sql.replace(/\s+/g, ' ');
     const all = async (...p) => {
       query.push({ s, p });
-      if (/p\.codice IN \(/.test(s)) return p.filter((c) => articoli[c]).map((c) => ({ ...base, ...articoli[c] }));
+      if (/p\.codice IN \(/.test(s)) return p.filter((c) => articoli[c] || misure[c]).map((c) => ({ ...base, ...(articoli[c] || misure[c]) }));
+      if (/FROM product_groups g/.test(s)) return Object.values(misure).map((m) => ({ ...base, ...m, id: 5, prodotto_id: m.id, nome_rappresentativo: 'Tubo' }));
       if (/FROM product_attributi/.test(s)) return [{ product_id: 11, etichetta: 'Diametro', valore: '16 mm' }];
       if (/WHERE p\.id = \? AND p\.attivo = 1/.test(s)) {
         const a = Object.values(articoli).find((x) => x.id === Number(p[0]));
@@ -73,7 +78,9 @@ const motoreFinto = http.createServer((req, res) => {
   else if (u.pathname === '/api/suggerisci') corpo = { capito: [{ giusta: a.q.replace('teee', 'tee') }], famiglie: [] }; // corregge solo «teee»
   else if (u.pathname === '/api/banco') {
     const r = a.r || '';
-    corpo = r.startsWith('impianto:')
+    corpo = r === 'impianto:Gruppo'
+      ? { n: 2, np: 1, finito: true, domanda: null, risposte: [], prodotti: [pezzo('V2', ['V2', 'V3'])] }
+      : r.startsWith('impianto:')
       ? {
           n: 3, np: 2, np_sicuri: 2, finito: true, domanda: null,
           risposte: [{ dim: 'impianto', nome: 'Impianto', v: r.slice(9), testo: r.slice(9) === '*' ? '*' : 'Acqua' }],
@@ -147,6 +154,7 @@ test('la prima domanda: tipi dal blocco della pagina, risposte con le foto dell\
   assert.deepEqual(d.prodotti.map((p) => p.codice), ['T1', 'G1']);
   assert.equal(d.n, 3);
   assert.match(d.nota, /«16» letto come «Ø16»/);
+  assert.deepEqual(d.capito.map((g) => [g.tipo, g.testo, g.q_senza]), [['misura', '16', 'te']]); // il gettone «Ho capito» (capito.js)
   assert.deepEqual(d.altri_pezzi, ['curva']);
   // una sola lettura del database per tutti i codici (pezzi + foto sotto le risposte)
   assert.equal(query.filter((q) => /p\.codice IN/.test(q.s)).length >= 1, true);
@@ -160,6 +168,16 @@ test('le risposte date vanno al motore e tornano come riga sopra la domanda; «*
   assert.equal(d.r, 'impianto:Acqua');
   const nonSo = await banconista.domande('tee 16', 'impianto:*');
   assert.equal(nonSo.risposte_date[0].testo, 'Non so');
+});
+
+test('dei gruppi di misure restano solo le varianti che vanno bene con le risposte, e quella scelta è una di loro', async () => {
+  const d = await banconista.domande('tee 16', 'impianto:Gruppo');
+  assert.equal(d.prodotti.length, 1);
+  const [p] = d.prodotti;
+  assert.deepEqual(p.varianti.map((v) => v.codice), ['V2', 'V3']); // V1 è esclusa, anche se è la più economica del gruppo
+  assert.equal(p.codice, 'V2');
+  assert.equal(p.id, 22);
+  assert.equal(p.prezzo_listino, 20);
 });
 
 test('leggiRisposte / scriviRisposte: «dim:valore;dim:valore», il «;» dentro un valore diventa «,»', () => {

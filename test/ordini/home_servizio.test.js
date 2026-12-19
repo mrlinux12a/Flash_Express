@@ -1,5 +1,4 @@
-// Home dell'installatore (richiesta esplicita dell'11/12/2026, docs/aspetto-grafico.md «Home dell'installatore»): la striscia del servizio (aperto con la promessa
-// «In massimo 1 ora…», in chiusura, chiuso) e «Il tuo ultimo ordine» solo dopo il primo ordine consegnato. Le viste sono quelle vere, rese con ejs. Si lancia con `npm test`.
+// Home dell'installatore (richiesta esplicita dell'11/12/2026, docs/aspetto-grafico.md «Home dell'installatore»): la striscia del servizio (aperto senza banner, in chiusura, chiuso) e «Il tuo ultimo ordine» solo dopo il primo ordine consegnato. Le viste sono quelle vere, rese con ejs. Si lancia con `npm test`.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
@@ -15,12 +14,12 @@ test('la promessa del servizio è «Il materiale sarà in cantiere entro 59 minu
   assert.equal(orari.PROMESSA_CONSEGNA, 'Il materiale sarà in cantiere entro 59 minuti');
 });
 
-test('striscia aperta: solo la promessa (niente «Ordini aperti»), zona data-orari-sync con i secondi al cambio', async () => {
+test('striscia aperta: nessun banner (19/12/2026 via «entro 59 minuti», anche nei primi 5 minuti), zona data-orari-sync con i secondi al cambio', async () => {
   const html = await resa('partials/cliente/servizio_home.ejs', { servizio: servizio({ cambiaSec: 900 }) });
   assert.match(html, /data-orari-sync="servizio"/);
   assert.match(html, /data-cambia-sec="900"/);
   assert.doesNotMatch(html, /Ordini aperti/);
-  assert.match(html, /Il materiale sarà in cantiere <strong>entro 59 minuti<\/strong>/);
+  assert.doesNotMatch(html, /entro 59 minuti|class="servizio |minuteria\.apertura\.app|promessa-scaduta/);
   assert.doesNotMatch(html, /href="\/orari"/);
 });
 
@@ -73,9 +72,11 @@ test('ordine già partito: niente striscia, anche col carrello pieno', async () 
   assert.doesNotMatch(html, /servizio-aperto/);
   html = await resa('partials/cliente/servizio_home.ejs', { servizio: servizio(), ...consegna, carrelloPezzi: 3 });
   assert.doesNotMatch(html, /servizio-aperto/);
-  assert.match(html, /minuteria\.apertura\.app/, 'lo script dei 5 minuti');
-  html = await resa('partials/cliente/servizio_home.ejs', { servizio: servizio(), statoOrdini: { voci: [] }, carrelloPezzi: 0 });
-  assert.match(html, /servizio-aperto/, 'senza ordini in corso c\'è sempre');
+  const chiusura = { avvisoChiusura: { ora: '18:30', mancanoMin: 22, secondi: 1300 } };
+  html = await resa('partials/cliente/servizio_home.ejs', { servizio: servizio(chiusura), ...consegna, carrelloPezzi: 0 });
+  assert.doesNotMatch(html, /servizio-aperto/, 'anche «Ancora N min» sparisce con un ordine in corso');
+  html = await resa('partials/cliente/servizio_home.ejs', { servizio: servizio(chiusura), statoOrdini: { voci: [] }, carrelloPezzi: 0 });
+  assert.match(html, /servizio-aperto/, 'senza ordini in corso «Ancora N min» c\'è');
 });
 
 test('«I pezzi che ordini di più»: un pezzo non più nel catalogo si vede senza «Aggiungi»', async () => {

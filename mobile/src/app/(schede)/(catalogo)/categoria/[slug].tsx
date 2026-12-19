@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SvgUri } from 'react-native-svg';
 
@@ -17,24 +17,35 @@ import { FONT, useTema } from '@/tema';
 function SchedaSotto({ s, macro, onPress }: { s: Sottocategoria; macro: { slug: string; immagine?: string | null }; onPress: () => void }) {
   const { c } = useTema();
   const [fotoRotta, setFotoRotta] = useState(false);
-  const conImmagine = !!macro.immagine;
+  const [svgRotto, setSvgRotto] = useState(false);
+  const conFoto = !!s.foto && !fotoRotta;
+  // L'immagine della categoria si mostra solo quando la scheda NON ha una foto sua (o non si carica): mentre la foto arriva sta il bianco, non la stessa immagine
+  // di tutte le altre schede che poi cambia. Se anche l'SVG non si carica, resta l'icona.
+  const conImmagine = !!macro.immagine && !svgRotto;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="link"
       style={[stili.sotto, { backgroundColor: c.superficie, borderColor: c.bordo }]}
     >
-      <View style={[stili.sottoFoto, { backgroundColor: conImmagine ? '#ffffff' : '#e7e3da' }]}>
-        {conImmagine ? (
+      <View style={[stili.sottoFoto, { backgroundColor: conFoto || conImmagine ? '#ffffff' : '#e7e3da' }]}>
+        {conFoto ? (
+          <Image
+            source={{ uri: s.foto as string }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            transition={150}
+            cachePolicy="memory-disk"
+            onError={() => setFotoRotta(true)}
+            accessibilityLabel={s.nome}
+          />
+        ) : conImmagine ? (
           <View style={stili.sottoImmagine}>
-            <SvgUri uri={macro.immagine as string} width="100%" height="100%" />
+            <SvgUri uri={macro.immagine as string} width="100%" height="100%" onError={() => setSvgRotto(true)} />
           </View>
         ) : (
           <IconaCategoria slug={macro.slug} colore="#8a887e" dimensione={32} />
         )}
-        {s.foto && !fotoRotta ? (
-          <Image source={{ uri: s.foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} onError={() => setFotoRotta(true)} accessibilityLabel={s.nome} />
-        ) : null}
       </View>
       <View style={stili.sottoNome}>
         <Text style={[stili.sottoTesto, { color: c.testo }]} numberOfLines={2}>
@@ -82,6 +93,11 @@ export default function CategoriaSchermata() {
   const elenco = useElencoPaginato(percorsoProdottiCategoria(slug, sotto), sfoglia && !ricerca.attiva);
   // Mentre si legge l'elenco delle sottocategorie si scarica già il primo elenco di ognuna.
   usePrecaricaSottocategorie(slug, sfoglia ? [] : sottocategorie);
+  // Le foto delle schede si scaricano subito, tutte insieme, così compaiono già pronte (e tornando indietro non si rifanno).
+  useEffect(() => {
+    const foto = sottocategorie.map((s) => s.foto).filter((f): f is string => !!f);
+    if (foto.length) Image.prefetch(foto, 'memory-disk');
+  }, [sottocategorie]);
 
   if (categoria.isPending) return <Caricamento />;
   if (categoria.isError) return <Errore messaggio={categoria.error.message} riprova={() => categoria.refetch()} />;

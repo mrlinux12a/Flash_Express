@@ -81,7 +81,7 @@ Aggiornato al 19/10/2026 (app Android completata; il resto com'era al 04/10/2026
 **App nativa** (Android pronta il 19/10/2026: vedi `mobile/ANDROID.md`)
 - Fatti: notifiche **push** (server e app; servono Firebase e il blocco di schema "Notifiche push" sul DB condiviso), **registrazione** in app, **eliminazione dell'account** (richiesta da Google Play e Apple),
   pagamento con carta (foglio di Stripe), pagine pubbliche `/privacy` e `/elimina-account` (bozza da far rileggere).
-- Da fare: **dominio HTTPS** (senza, la build non parla col server), account Expo/EAS e Firebase, **logo e splash veri** (oggi la "M" su blu), prova su un telefono vero (foglio di pagamento, Google Pay, push),
+- Da fare: **dominio HTTPS** (senza, la build non parla col server), account Expo/EAS e Firebase, la prova di icone e avvio su un telefono vero, prova su un telefono vero (foglio di pagamento, Google Pay, push),
   scheda su Google Play (account di prova per chi controlla, modulo "sicurezza dei dati"), versione iPhone (TestFlight: non fatta, il codice è lo stesso).
 - Versione "leggera" per il **banco**: push, accetta/rifiuta, elenco ordini con cambio stato.
 

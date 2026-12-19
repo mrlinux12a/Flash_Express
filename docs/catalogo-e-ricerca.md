@@ -64,3 +64,6 @@ Niente colonna "materiale", `misura` vuota: tutto estratto da `nome`.
 - **Ogni ricerca dell'installatore si salva** (dall'11/12/2026, sito e app) per l'area admin dei titolari: `src/logica/catalogo/ricerche.js`, tabella `ricerche`, una riga per ricerca anche mentre si scrive. Il salvataggio non si aspetta e non può far fallire la ricerca. Vedi «Ricerche degli idraulici» in [piano-admin.md](piano-admin.md).
 - **Niente chip di filtro cliccabili** (rimossi da /cerca e /categoria su richiesta esplicita,
   non riproporli): solo ricerca testuale libera.
+  Unica eccezione, scelta dall'utente il 19/12/2026: i gettoni «Ho capito» del banconista (home e `/cerca`), che mostrano le parole
+  della frase lette dal motore (la misura con la Ø, l'impianto) e hanno solo la ✕ per toglierle; non sono filtri da aggiungere.
+  Vedi «Gettoni della misura e domande con le icone» in [piano-ricerca-catalogo.md](piano-ricerca-catalogo.md).

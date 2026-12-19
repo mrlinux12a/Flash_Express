@@ -329,6 +329,63 @@ Stato al 17/12/2026 (col via dell'utente):
   `MOTORE_CARTELLA=/var/www/Database`; copia di prima in `/root/APP.2.env.prima_motore_20261217`. `motore.js` toglie nome e
   password dall'indirizzo e li manda come autenticazione Basic (`test/catalogo/motore_password.test.js`).
 
+## Gettoni della misura e domande con le icone (19/12/2026, fatto sul PC)
+
+Richiesta: «se scrivo 1/2 pollice o altre misure il motore le capisce: si deve vedere, come una piccola card col simbolo del diametro e la
+misura»; e «le domande sono bruttine e poco comprensibili». Proposte nel canvas https://claude.ai/artifact/7Nwve8zEQ9y39s7tF5wECb
+(tre per la misura, tre per le domande). **Scelte dall'utente: Misura A «Gettoni sotto la barra» e Domande B «Righe con icona e spiegazione».**
+
+- **Server**: `src/logica/catalogo/capito.js` (`gettoni(q, lette, detti)`, niente database né rete) trasforma le letture del motore
+  (`lette`: «16» → «solo i pezzi con questa misura (62 … tolti)», «gas» → «impianto: Gas», «3/4"» → «filettato») in un gettone per parola:
+  `{ tipo: 'misura' | 'impianto' | 'altro', da, testo, sotto, tolti, q_senza }`. Quando il motore dice «misura» fra i `detti` ma non scrive
+  quale (succede se non ha tolto pezzi, es. «tubo multistrato 16x2»), la misura si prende dalla frase (un 90/45 con l'angolo detto resta
+  fuori). `q_senza` = la frase senza quella parola, ritrovata anche scritta un po' diversa («3/4» per «3/4"», «dn 50» per «DN50»); null se
+  non si ritrova o se non resterebbe niente. `/api/ricerca` ha due campi nuovi: `capito` e `nota_altre` (la nota senza le letture); `nota`
+  resta com'era. Il motore di db_serio **non** è cambiato.
+- **Pagina** (`assets/js/26_banconista.js`, stile in `assets/css/29_banconista.css`): sotto la barra «HO CAPITO» e i gettoni (la misura con
+  la Ø in un cerchio blu, l'impianto con la sua icona), poi «Solo pezzi da 16: 62 di altre misure nascosti. Tocca la ✕ se ho capito male.».
+  La ✕ cerca `q_senza` come passo nuovo della cronologia (indietro rimette la parola) e le risposte date ripartono da zero. Senza gettoni
+  resta la nota accorciata di prima.
+- **Domande**: le parole e le icone stanno in `assets/js/28_banconista_parole.js` (`window.BanconistaParole`), solo per come si mostrano:
+  il valore che torna al motore resta il suo. Domande con parole da cantiere («Cosa ci passa dentro?», «Come lo attacchi al tubo?», «Le uscite
+  sono tutte uguali?», «Filetto fuori o dentro?», «Quale di questi pezzi?»…); le altre restano quelle del motore. Ogni risposta è una riga
+  con l'icona in un riquadro colorato, il nome senza la parte fra parentesi, una riga che spiega (quella del motore se c'è, poi la nostra, poi
+  la parte fra parentesi), fino a 4 foto piccole (40 px) e a destra «N pezzi»; tutta la riga, foto comprese, sceglie la risposta.
+  «Non so / tutti» ora si chiama «Non so, mostra tutto».
+- **Risposte date**: non più la riga di testo «Acqua · A pressare» ma un percorso a passi (icona + nome, linee fra i passi, «?» tratteggiato
+  = «adesso»), con «‹» e «Ricomincia» come prima; scorre di lato e si apre sull'ultimo passo. «Non so» è il passo «Tutti» (icona a quadretti).
+- **Icone «che fanno capire» (19/12/2026, proposta 1 scelta dall'utente; canvas https://claude.ai/artifact/SbMfxuTQy7LHxackKKSYAT con oggi,
+  proposta 1 e proposta 2 «immagini realistiche» a confronto)**: le icone astratte (frecce, linee) sono state ridisegnate in
+  `assets/js/28_banconista_parole.js` come disegni su 32×32 che mostrano il pezzo sul tubo e l'attrezzo: ganasce della pressatrice, chiave sul
+  dado, cannello, anello da spingere, tubo svasato a cartella, flange, polifusore, manicotto a elettrofusione, bicchiere con guarnizione, eurocono;
+  rubinetto con goccia, fiamma sul fornello, split del clima, lavandino e sifone, caldaia con la goccia, comignolo, griglia VMC, vapore, pannello
+  solare; tee uguale / ridotto / con uscita filettata; tubo in sezione (parete sottile, tre strati, parete spessa); filetto maschio, femmina,
+  M/F, F/F; curve a 45°, 90°, 180°; collettori a 4, 6, 8 uscite. Colore e finitura mostrano il riquadro del colore vero (campione, senza
+  icona). Le icone che non hanno un disegno nuovo (pezzo, misura, marca, materiale…) restano le vecchie, ingrandite allo stesso riquadro da
+  `svg()`. Riquadro dell'icona nelle righe da 52 a 56 px, icona da 28 a 38 px; nel percorso 24 px, nei gettoni 20 px. **Non rimettere le frecce.**
+  Provato nel browser a 375 px («raccordo», «tee» → Acqua → «Come lo attacchi al tubo?») e con tutte le risposte del motore disegnate in una
+  griglia; `test/catalogo` e `test/sito` 275 passate.
+- **Rifare una scelta dal percorso (19/12/2026, richiesta dell'utente)**: ogni passo del percorso è un pulsante (`data-bc-rifai`); toccarlo torna
+  alla sua domanda con le sole risposte date prima di lei (quelle dopo si tolgono) e aggiunge un passo alla cronologia, così indietro rimette
+  tutto com'era. Provato nel browser con «raccordo»: Raccordo diritto → Acqua → toccando «Raccordo diritto» torna «Quale di questi pezzi?»,
+  toccando «Acqua» torna «Cosa ci passa dentro?»; indietro riporta a «Come lo attacchi al tubo?».
+- **Prove**: `test/catalogo/capito.test.js` (le letture vere del motore di oggi per «tee 16», «raccordo gas 3/4 f», «curva dn 50», «tubo
+  multistrato 16x2»…) e una riga in `test/catalogo/banconista.test.js`; `npm test` 793 passate, 0 fallite. Nel browser pane a 390×844 (server
+  `server-prova` su 3001, `database_unito`, utente `rossi`): «tee 16» → gettone «Ø 16 misura» e «62 … nascosti», Acqua → A pressare → percorso
+  a tre passi con «adesso»; la ✕ porta a «tee» (131 pezzi, nessun gettone); «raccordo gas 3/4 f» → gettoni «Gas» e «3/4″ misura · filettato»;
+  «pompa» → «Quale di questi pezzi?»; «Non so» → passo «Tutti». Nessun errore nella console. Su un telefono vero lo prova l'utente.
+- Sulla VPS: niente di nuovo oltre al deploy del codice (nessuno schema, nessun cambio nel motore).
+
+## Solo le varianti adatte (19/12/2026, fatto sul PC)
+
+Richiesta dell'utente: dopo le domande «non voglio che vengano mostrate le varianti non pertinenti nella selezione». **Non rimettere il gruppo intero.**
+
+- Il gruppo dell'app ha tutte le misure dell'articolo; ora nei «Pezzi adatti» restano solo quelle che il motore dà come buone (`codici` di ogni
+  prodotto di `/api/banco`): `schedePertinenti` in `src/logica/catalogo/banconista.js`. La variante scelta, il prezzo e la disponibilità sono di una di quelle.
+- La scheda del pezzo aperta dalla ricerca mostra le stesse (`variantiMostrate` in `assets/js/26_banconista.js`; `/api/prodotto/:id` resta col gruppo intero);
+  con una sola misura adatta si legge e basta, senza tendina.
+- Restano col gruppo intero «Vedi tutti i risultati della ricerca» e la ricerca a motore spento: lì non ci sono domande.
+
 ## Punti aperti
 
 - **Velocità della ricerca (17/12/2026, fatto sul PC, non committato)**: risposte preparate in anticipo nel telefono, memoria delle risposte del motore,

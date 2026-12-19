@@ -309,6 +309,8 @@ provvisorie). Variabili CSS in cima a `assets/css`.
 
 ## Striscia «entro 59 minuti» e conferme dentro la pagina (11/12/2026, sera)
 
+> **TOLTA il 19/12/2026 (richiesta esplicita: «elimina banner nei primi 5 m che dice merce in arrivo in 59m»)**: la promessa «Il materiale sarà in cantiere entro 59 minuti» non compare più, nemmeno nei primi 5 minuti dall'apertura dell'app. Via anche lo script con `minuteria.apertura.app` e la classe `promessa-scaduta`. Restano «Ordini chiusi…» e «Ancora N min per ordinare» (`partials/cliente/servizio_home.ejs`). La costante `orari.PROMESSA_CONSEGNA` e il testo `servizio.promessa` restano (usati altrove e nelle prove), ma la home non li scrive. Il paragrafo qui sotto descrive com'era.
+
 - La striscia in cima alla home («Il materiale sarà in cantiere entro 59 minuti») **non c'è quando un ordine è partito** (richiesta in attesa o in consegna), anche col carrello pieno. Senza ordini in corso resta **solo nei primi 5 minuti dall'apertura dell'app**: l'istante sta in `sessionStorage` (`minuteria.apertura.app`, si azzera chiudendo l'app), lo script è in `partials/cliente/servizio_home.ejs`, la classe `promessa-scaduta` su `<html>` la nasconde. «Ordini chiusi» e «Ancora N min per ordinare» restano sempre.
 - Le conferme «Svuotare il carrello?», «Abbandonare l'ordine?» ed «Eliminare definitivamente questa richiesta?» non usano più `confirm()` del browser (su alcuni browser e nel pannello dell'app di sviluppo veniva annullata da sola): i form hanno `data-conferma` e `data-conferma-si`, il foglio in basso è in `assets/js/18_conferma.js` e `assets/css/24_conferma.css`.
 - Nella fila «I pezzi che ordini di più» un pezzo già nel carrello mostra il contatore **«− quantità +»** (non più «Nel carrello: N»); i tasti usano `/api/carrello/imposta`, a 0 torna «Aggiungi». Vista `partials/cliente/piu_ordinati.ejs`, script in `assets/js/02_catalogo_e_carrello.js`, CSS `.po-qta`.
@@ -360,6 +362,14 @@ Richiesta: «migliorare lo stile grafico, deve essere semplice, ma più tridimen
 - **Riduci movimento**: con `prefers-reduced-motion: reduce` niente animazioni né passaggi dentro `.rilievo`.
 - **Provato** (17/12/2026): `npm test` 768 superati, 0 falliti; nel browser a 375 px sulla copia locale del database, col motore acceso: home con una consegna in corso, `tee 16` → «Per che impianto?» → «Acqua» (la domanda entra da destra, la risposta si accende), righe sul palco, «+» (contatore azzurro, saltino del numero), scheda del pezzo con la foto e la tendina, `/cerca?q=valvola 3/4`. Nessun errore in console. Non provato su un telefono vero.
 
+## Ricerca: gettoni «Ho capito» e domande con le icone (19/12/2026, scelta dall'utente)
+
+Scelte nel canvas https://claude.ai/artifact/7Nwve8zEQ9y39s7tF5wECb la Misura A «Gettoni sotto la barra» e le Domande B «Righe con icona e
+spiegazione». Sopra la domanda i gettoni bianchi col gradino (Ø in un cerchio blu per la misura, l'icona dell'impianto) con la ✕; le risposte sono
+righe bianche col gradino, icona in un riquadro colorato da 52 px, foto da 40 px dentro la riga, «N pezzi» a destra; le risposte date sono un percorso
+a passi con le icone. Prima (fino al 18/12) le risposte erano tasti col numero in un pozzetto e la fila di foto da 64 px sotto: quelle regole di
+`assets/css/30_rilievo.css` sono state tolte. Dettagli: [piano-ricerca-catalogo.md](piano-ricerca-catalogo.md), «Gettoni della misura e domande con le icone».
+
 ## Home più sobria e passo Continua del carrello (17/12/2026, sera, richieste esplicite)
 
 - **Home**: tolta l'immagine degli articoli sopra «Flash Delivery» (resta solo il titolo; `.hero-articoli` e il suo CSS non ci sono più), tolta l'animazione d'ingresso (le parti che salivano una dopo l'altra, in `30_rilievo.css`; `rl-sali` resta solo per le domande della ricerca) e tolta la scheda «La tua posizione» (`partials/cliente/posizione_home.ejs` eliminato; `19_posizione.js` continua a leggere la posizione in silenzio se il permesso c'è, per precompilare l'indirizzo). Il riquadro «Attiva la posizione» (Consenti / Non ora) resta. Non rimetterli.
@@ -384,7 +394,19 @@ Richiesta: «un animazione per la nostra app, per quando entri qualcosa di veloc
 - **Dove**: `public/apertura.js` nella `<head>` di `partials/comune/app_head.ejs` (per chi non è collegato, l'installatore e il corriere; non per banco, agente e admin, come era il video) e di `auth/landing.ejs`. È un file a sé con il suo CSS dentro, come era `lancio.js`, perché la landing non usa `style.css` né `app.js`; versionato con `asset()` e tenuto un anno dal browser (`ASSET_VERSIONATI` in `src/middleware/file_statici.js`).
 - **Quando**: una volta per sessione del browser (`sessionStorage`, chiave `fd.apertura.vista`): aprendo la web app installata o una scheda nuova si rivede, navigando fra le pagine no. Non parte dentro il foglio del catalogo (iframe) né con «riduci movimento».
 - **Come**: lo script mette `fd-apertura` su `<html>` (pagina nascosta sotto il blu notte, senza scorrere), colora di blu notte `theme-color` (la barra di stato del telefono) e comincia a scaricare il logo; mette il velo appena c'è il `<body>`, senza aspettare `app.js`, e fa partire la corsa quando il logo è pronto. Alla fine toglie la classe, rimette `theme-color` com'era e toglie il velo. Se il logo non è pronto entro 1,5 s l'animazione si salta, un tocco la chiude subito e dopo 4 s la pagina torna comunque.
-- **Il logo**: `public/img/apertura/icona.webp` (355×355, 17 KB, angoli trasparenti), ritagliato dallo screenshot mandato in chat. Il browser lo tiene 7 giorni (`/img`): se si cambia l'immagine va cambiato anche `?v=` in `apertura.js`. È piccolo per un telefono (a 220 px su uno schermo 3× si vede un po' morbido): da rifare col file originale in alta risoluzione appena c'è.
+- **Il logo**: `public/img/apertura/icona.webp` (610×610, angoli trasparenti), generato dall'originale da `scripts/genera/genera_icone_pwa.js`. Il browser lo tiene 7 giorni (`/img`): se si cambia l'immagine va cambiato anche `?v=` in `apertura.js` (ora 2).
 - **Il nome**: il logo dice «Flash Express», il resto del sito «Flash Delivery» (docs/landing.md, «Il nome»). Nessuna decisione ancora.
 - **Non c'è** nell'app nativa (`mobile/`, che ha la schermata d'avvio di Expo).
 - **Provato** (18/12/2026): `test/sito/apertura.test.js` (script nella `<head>` di accesso, registrazione e landing, dopo `theme-color`; installatore e corriere sì, banco no; niente `lancio.js`; script con la cache lunga e logo servito); nel browser a 375 px sul server locale: landing e accesso, fotogrammi a 120, 300, 450 e 780 ms, dissolvenza sulla pagina, `theme-color` rimesso com'era, navigando fra le pagine non riparte, nessun errore in console. Non provato su un telefono vero.
+
+## Niente quadrato blu al tocco (19/12/2026, richiesta esplicita)
+Non deve comparire da nessuna parte il quadrato blu dove si tocca o si clicca. In `assets/css/01_base.css`, `public/landing.css` e `public/admin.css`: `-webkit-tap-highlight-color: transparent` su tutto e `:focus:not(:focus-visible) { outline: none }`. Il bordo di focus resta solo per chi usa la tastiera (`:focus-visible`). Non rimetterlo.
+
+## Il logo nelle icone (19/12/2026, richiesta esplicita)
+
+Richiesta: «aggiorna dove è presente il logo dell'app con quello nuovo, anche nell'icona dell'app». Il logo nuovo è quello col furgone di «Animazione d'apertura».
+
+- **Dove**: icone della PWA e delle notifiche (`public/icons/`, indirizzi con `?v=2`), immagini dell'app in `mobile/assets/`, accesso e registrazione del corriere (`.acc-logo`; le pagine della password tengono il lucchetto), landing (barra, fondo, telefono della simulazione), area direzione, accesso dell'app.
+- **Senza scritta nelle icone**: in piccolo «FLASH EXPRESS — CONSEGNE URGENTI» non si legge e il nome sotto l'icona è «Flash Delivery». Il logo intero resta nell'animazione d'apertura e nella schermata d'avvio dell'app.
+- **Come si rifanno**: `node scripts/genera/genera_icone_pwa.js` e `genera_icone_android.js` (il ritaglio sta in `scripts/genera/logo.js`). L'originale è `scripts/genera/logo_originale.jpg` (1024 px, mandato dall'utente il 19/12/2026); con un altro file vanno ricontrollate le misure in `logo.js` e alzato il `?v=`.
+- Sui telefoni dove la web app è già installata l'icona vecchia può restare finché non la si toglie e rimette.

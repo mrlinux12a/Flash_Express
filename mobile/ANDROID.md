@@ -50,7 +50,7 @@ npx eas-cli submit --platform android --profile production   # invio a Google Pl
 - **Sicurezza dei dati** (modulo): l'app raccoglie dati dell'impresa (nome, email, telefono, indirizzo, partita IVA), cronologia degli ordini, identificativo del dispositivo per le notifiche;
   i pagamenti sono gestiti da Stripe (il numero della carta non passa dai nostri server); dati cifrati in transito (HTTPS); l'utente può chiedere la cancellazione. Nessuna posizione, nessuna pubblicità.
 - **Account di prova per chi controlla l'app**: Google lo chiede. Crea un cliente dedicato (non un'impresa vera) e scrivine le credenziali nella scheda; con `STRIPE_SECRET_KEY` di prova (`sk_test_`) non si addebita niente.
-- Icona 512×512, immagine di presentazione 1024×500 e gli screenshot: l'icona e la schermata di avvio di ora sono un segnaposto (la "M" su blu, `node scripts/genera/genera_icone_android.js`); quando c'è il logo vero si sostituiscono i file in `mobile/assets`.
+- Icona 512×512, immagine di presentazione 1024×500 e gli screenshot: l'icona e la schermata di avvio vengono dal logo (`node scripts/genera/genera_icone_android.js`); l'originale è `scripts/genera/logo_originale.jpg`.
 - Classificazione dei contenuti e pubblico di destinazione: app per professionisti, nessun contenuto per minori.
 
 ## 5. Cosa è stato verificato e cosa no

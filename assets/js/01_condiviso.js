@@ -49,7 +49,7 @@ const Minuteria = (function () {
   // Se la notifica con lo stesso tag ("minuteria-<id>") è già sullo schermo (per esempio perché è arrivata come push ad app chiusa un attimo prima) non se ne
   // fa una seconda, che con `renotify` farebbe suonare di nuovo.
   function mostraNotifica(titolo, testo, link, tag) {
-    const opzioni = Object.assign({ body: testo, data: { link: link || '/' }, icon: '/icons/icona-192.png', badge: '/icons/icona-distintivo-96.png' }, OPZIONI_SUONO);
+    const opzioni = Object.assign({ body: testo, data: { link: link || '/' }, icon: '/icons/icona-192.png?v=2', badge: '/icons/icona-distintivo-96.png?v=2' }, OPZIONI_SUONO);
     if (tag) opzioni.tag = tag;
     else delete opzioni.renotify; // `renotify` senza `tag` è un errore del browser
     const comeFinestra = function () {

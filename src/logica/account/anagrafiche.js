@@ -311,15 +311,20 @@ function distributoreDiRiferimento(legami) {
 
 // Referente e distributore di riferimento per l'intestazione del menu del profilo, che sta su ogni pagina del
 // cliente: letti una volta al minuto per cliente invece che a ogni pagina (vedi memo.js). Una modifica (per
-// esempio la prima approvazione di un banco) compare entro un minuto.
+// esempio la prima approvazione di un banco) compare entro un minuto; quelle ai dati dell'account (modifica_profilo.js) subito, con
+// `intestazioneCliente.dimentica(id)`.
+// `ragione_sociale` e `username` servono a tenere allineate le sessioni degli altri dispositivi (src/middleware/contesto_viste.js): la sessione di ognuno li
+// porta con sé dal giorno dell'accesso e, senza questa lettura, restavano quelli vecchi dopo una modifica fatta altrove (19/12/2026).
 const intestazioneCliente = conCache(60 * 1000, async function intestazioneCliente(clienteId) {
   const [utente, legami] = await Promise.all([
-    db.prepare('SELECT referente FROM users WHERE id = ?').get(clienteId),
+    db.prepare('SELECT referente, ragione_sociale, username FROM users WHERE id = ?').get(clienteId),
     legamiDelCliente(clienteId),
   ]);
   const distributore = distributoreDiRiferimento(legami);
   return {
     referente: pulisci(utente && utente.referente),
+    ragione_sociale: pulisci(utente && utente.ragione_sociale),
+    username: pulisci(utente && utente.username),
     distributore: distributore ? distributore.distributore : '',
   };
 });
